@@ -83,12 +83,12 @@ const (
 
 	GeminiVideoOmni12Flash = "gemini-omni-1.2-flash"
 
-	ModelGPT52      = "gpt-5.2"
-	ModelGPT52Pro   = "gpt-5.2-pro"
-	ModelGPT51      = "gpt-5.1"
-	ModelGPT5Mini   = "gpt-5-mini"
-	ModelGPT5Nano   = "gpt-5-nano"
-	ModelGPT6Luna   = "gpt-6-luna"
+	ModelGPT52    = "gpt-5.2"
+	ModelGPT52Pro = "gpt-5.2-pro"
+	ModelGPT51    = "gpt-5.1"
+	ModelGPT5Mini = "gpt-5-mini"
+	ModelGPT5Nano = "gpt-5-nano"
+	ModelGPT6Luna = "gpt-6-luna"
 
 	ModelImageGPT26Sunburst = "gpt-image-2.6-sunburst"
 	ModelImageGPT26Flare    = "gpt-image-2.6-flare"
