@@ -855,7 +855,7 @@ func Communicate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetSSERequest(ctx, http.MethodPost,
+	resp, err := adminUtils.GetSSECrtClient(botInfo).Do(GetSSERequest(ctx, http.MethodPost,
 		strings.TrimSuffix(botInfo.Address, "/")+
 			fmt.Sprintf("/communicate?prompt=%s&user_id=-%d",
 				url.QueryEscape(r.URL.Query().Get("prompt")), userIDValue), bytes.NewBuffer(data)))
@@ -870,7 +870,9 @@ func Communicate(w http.ResponseWriter, r *http.Request) {
 
 	for {
 		line, err := reader.ReadString('\n')
-		fmt.Fprint(w, line)
+		if _, writeErr := fmt.Fprint(w, line); writeErr != nil {
+			return
+		}
 		flusher.Flush()
 		if err != nil {
 			if err != io.EOF {
@@ -900,7 +902,7 @@ func Log(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetSSERequest(ctx, http.MethodGet,
+	resp, err := adminUtils.GetSSECrtClient(botInfo).Do(GetSSERequest(ctx, http.MethodGet,
 		strings.TrimSuffix(botInfo.Address, "/")+"/log?type="+typ,
 		bytes.NewBuffer(nil)))
 	if err != nil {
@@ -916,7 +918,9 @@ func Log(w http.ResponseWriter, r *http.Request) {
 		line, err := reader.ReadString('\n')
 		if len(line) > 0 {
 			// 每条日志前加 data:，后面要两个换行
-			fmt.Fprintf(w, "data: %s\n\n", strings.TrimRight(line, "\n"))
+			if _, writeErr := fmt.Fprintf(w, "data: %s\n\n", strings.TrimRight(line, "\n")); writeErr != nil {
+				return
+			}
 			flusher.Flush()
 		}
 		if err != nil {
@@ -1019,14 +1023,14 @@ func InsertUserRecord(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetRequest(ctx context.Context, method, path string, body io.Reader) *http.Request {
-	req, _ := http.NewRequest(method, path, body)
+	req, _ := http.NewRequestWithContext(ctx, method, path, body)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("LogId", ctx.Value("log_id").(string))
 	return req
 }
 
 func GetSSERequest(ctx context.Context, method, path string, body io.Reader) *http.Request {
-	req, _ := http.NewRequest(method, path, body)
+	req, _ := http.NewRequestWithContext(ctx, method, path, body)
 	req.Header.Set("Content-Type", "text/event-stream")
 	req.Header.Set("LogId", ctx.Value("log_id").(string))
 	req.Header.Set("Accept", "text/event-stream")

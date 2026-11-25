@@ -176,3 +176,16 @@ func UserLogout(w http.ResponseWriter, r *http.Request) {
 
 	utils.Success(ctx, w, r, "success")
 }
+
+// RequireWriteMethod prevents safe browser navigations from changing state.
+// Origin protection is applied to the complete Admin router.
+func RequireWriteMethod(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost && r.Method != http.MethodDelete {
+			w.Header().Set("Allow", "POST, DELETE")
+			http.Error(w, "Use POST or DELETE for this operation", http.StatusMethodNotAllowed)
+			return
+		}
+		next(w, r)
+	}
+}

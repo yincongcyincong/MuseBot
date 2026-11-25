@@ -83,3 +83,18 @@ func TestGetCrtClient(t *testing.T) {
 		}
 	})
 }
+
+func TestProxyClientTimeouts(t *testing.T) {
+	client := GetCrtClient(&db.Bot{})
+	if client.Timeout <= 0 {
+		t.Fatal("ordinary requests need an overall timeout")
+	}
+	stream := GetSSECrtClient(&db.Bot{})
+	if stream.Timeout != 0 {
+		t.Fatal("stream lifetime must follow its request context")
+	}
+	transport := stream.Transport.(*http.Transport)
+	if transport.DialContext == nil || transport.TLSHandshakeTimeout <= 0 || transport.ResponseHeaderTimeout <= 0 {
+		t.Fatal("stream connection and header waits need bounded timeouts")
+	}
+}

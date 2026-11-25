@@ -52,7 +52,7 @@ func (d *OpenAIReq) GetModel(l *LLM) {
 
 func (d *OpenAIReq) Send(ctx context.Context, l *LLM) error {
 	if l.OverLoop() {
-		return errors.New("too many loops")
+		return errTooManyLoops
 	}
 
 	start := time.Now()
@@ -180,6 +180,10 @@ func (d *OpenAIReq) GetMessage(role, msg string) {
 }
 
 func (d *OpenAIReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
+	if l.OverLoop() {
+		return "", errTooManyLoops
+	}
+
 	start := time.Now()
 
 	client := GetOpenAIClientForType(l.txtProviderType())

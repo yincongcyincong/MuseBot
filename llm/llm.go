@@ -33,7 +33,8 @@ const (
 )
 
 var (
-	ToolsJsonErr = errors.New("tools json error")
+	ToolsJsonErr    = errors.New("tools json error")
+	errTooManyLoops = errors.New("too many loops")
 )
 
 type LLM struct {

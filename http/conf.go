@@ -50,7 +50,10 @@ func UpdateConf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handleSpecialData(&updateConfParam)
+	if err := handleSpecialData(&updateConfParam); err != nil {
+		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+		return
+	}
 
 	var err error
 	switch updateConfParam.Type {
@@ -303,10 +306,14 @@ func updateMCPConf(ctx context.Context, name string, mcpClientConf *mcpParam.MCP
 	return
 }
 
-func handleSpecialData(updateConfParam *UpdateConfParam) {
+func handleSpecialData(updateConfParam *UpdateConfParam) error {
 	switch updateConfParam.Key {
 	case "allowed_user_ids", "allowed_group_ids", "admin_user_ids":
-		ids := strings.Split(updateConfParam.Value.(string), ",")
+		text, ok := updateConfParam.Value.(string)
+		if !ok {
+			return fmt.Errorf("%s must be a comma-separated string", updateConfParam.Key)
+		}
+		ids := strings.Split(text, ",")
 		// the whitelist fields are map[string]bool, so the value must match that
 		// type or SetStructFieldByJSONTag rejects the update
 		idMap := make(map[string]bool)
@@ -322,8 +329,13 @@ func handleSpecialData(updateConfParam *UpdateConfParam) {
 		}
 		updateConfParam.Value = idMap
 	case "stop":
-		updateConfParam.Value = strings.Split(updateConfParam.Value.(string), ",")
+		text, ok := updateConfParam.Value.(string)
+		if !ok {
+			return fmt.Errorf("stop must be a comma-separated string")
+		}
+		updateConfParam.Value = strings.Split(text, ",")
 	}
+	return nil
 }
 
 func CompareFlagsWithStructTags(cfg interface{}) string {

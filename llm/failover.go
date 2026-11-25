@@ -39,6 +39,12 @@ func (l *LLM) sendWithFailover() error {
 		if err == nil {
 			return nil
 		}
+		// Once content has streamed, restarting the round would duplicate it.
+		// Reaching the tool-round limit is terminal for this turn as well.
+		if errors.Is(err, errTooManyLoops) ||
+			(conf.BaseConfInfo.IsStreaming && l.WholeContent != "") {
+			return err
+		}
 		// a cancelled or expired context fails every attempt instantly, so
 		// retrying cannot succeed; surface the error right away
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -77,7 +83,7 @@ func (l *LLM) sendWithFailover() error {
 			logger.InfoCtx(l.Ctx, "failover success", "from", primary, "to", target.Type)
 			return nil
 		}
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if errors.Is(err, errTooManyLoops) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
 	}

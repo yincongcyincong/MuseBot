@@ -45,7 +45,7 @@ func (o OllamaReq) GetModel(l *LLM) {
 
 func (o *OllamaReq) Send(ctx context.Context, l *LLM) error {
 	if l.OverLoop() {
-		return errors.New("too many loops")
+		return errTooManyLoops
 	}
 	start := time.Now()
 
@@ -199,6 +199,9 @@ func (o *OllamaReq) GetMessage(role, msg string) {
 }
 
 func (o *OllamaReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
+	if l.OverLoop() {
+		return "", errTooManyLoops
+	}
 
 	start := time.Now()
 

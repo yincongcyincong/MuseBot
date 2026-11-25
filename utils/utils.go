@@ -6,6 +6,7 @@ import (
 	"crypto/md5"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -190,28 +191,41 @@ func SetStructFieldByJSONTag(s interface{}, key string, value interface{}) error
 				return fmt.Errorf("field %s can't be set", field.Name)
 			}
 
-			setValue := reflect.ValueOf(value)
-			if fieldValue.Kind() == reflect.Ptr {
-				elemType := fieldValue.Type().Elem()
-
-				// 检查传入的值是否可转换为元素类型
-				if !setValue.Type().ConvertibleTo(elemType) {
-					return fmt.Errorf("can't put %T change to field %s with %s type", value, field.Name, elemType)
-				}
-
-				newValue := reflect.New(elemType)
-				newValue.Elem().Set(setValue.Convert(elemType))
-
-				fieldValue.Set(newValue)
-				return nil
-			} else {
-				if setValue.Type().ConvertibleTo(fieldValue.Type()) {
-					fieldValue.Set(setValue.Convert(fieldValue.Type()))
-					return nil
-				} else {
-					return fmt.Errorf("can't put %T change to field %s with %s type", value, field.Name, fieldValue.Type())
+			if value == nil {
+				return fmt.Errorf("field %s cannot be null", field.Name)
+			}
+			fieldType := fieldValue.Type()
+			if fieldType.Kind() == reflect.Ptr {
+				fieldType = fieldType.Elem()
+			}
+			data, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			if text, ok := value.(string); ok {
+				switch fieldType.Kind() {
+				case reflect.Bool:
+					parsed, err := strconv.ParseBool(strings.TrimSpace(text))
+					if err != nil {
+						return fmt.Errorf("invalid boolean for %s: %w", field.Name, err)
+					}
+					data = []byte(strconv.FormatBool(parsed))
+				case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+					parsed, err := strconv.ParseInt(strings.TrimSpace(text), 10, fieldType.Bits())
+					if err != nil {
+						return fmt.Errorf("invalid integer for %s: %w", field.Name, err)
+					}
+					data = []byte(strconv.FormatInt(parsed, 10))
+				case reflect.Float32, reflect.Float64:
+					data = []byte(strings.TrimSpace(text))
 				}
 			}
+			converted := reflect.New(fieldValue.Type())
+			if err := json.Unmarshal(data, converted.Interface()); err != nil {
+				return fmt.Errorf("invalid value for %s: %w", field.Name, err)
+			}
+			fieldValue.Set(converted.Elem())
+			return nil
 		}
 	}
 

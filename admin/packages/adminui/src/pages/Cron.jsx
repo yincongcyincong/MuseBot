@@ -193,7 +193,7 @@ function Cron() {
     const confirmDelete = async () => {
         if (!CRONToDelete) return;
         try {
-            const res = await fetch(`/bot/cron/delete?id=${botId}&cron_id=${CRONToDelete}`, {method: "GET"});
+            const res = await fetch(`/bot/cron/delete?id=${botId}&cron_id=${CRONToDelete}`, {method: "POST"});
             const data = await res.json();
 
             if (data.code !== 0) {

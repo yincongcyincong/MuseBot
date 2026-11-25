@@ -151,7 +151,7 @@ function BotMcpListPage() {
     const toggleDisableService = async (name, disable) => {
         try {
             const params = new URLSearchParams({ id: botId, name, disable: disable ? "1" : "0" });
-            const res = await fetch(`/bot/mcp/disable?${params.toString()}`);
+            const res = await fetch(`/bot/mcp/disable?${params.toString()}`, {method: "POST"});
             const data = await res.json();
             if (data.code !== 0) return showToast(data.message || "Failed to toggle");
             showToast(disable ? "Disabled" : "Enabled", "success");

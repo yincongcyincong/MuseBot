@@ -75,7 +75,7 @@ function Bots() {
         try {
             const res = await fetch(
                 `/bot/restart?id=${botToRestart}&params=${encodeURIComponent(rawConfigText)}`,
-                { method: "GET" }
+                { method: "POST" }
             );
             const data = await res.json();
             if (data.code !== 0) {

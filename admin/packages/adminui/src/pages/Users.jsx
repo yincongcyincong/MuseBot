@@ -78,7 +78,7 @@ function Users() {
         if (!userToDelete) return;
         try {
             const res = await fetch(`/user/delete?id=${userToDelete}`, {
-                method: "GET",
+                method: "POST",
             });
             const data = await res.json();
             if (data.code !== 0) {

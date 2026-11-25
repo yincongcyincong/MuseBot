@@ -124,8 +124,8 @@ func UpdateUserMode(w http.ResponseWriter, r *http.Request) {
 	userId := r.URL.Query().Get("userId")
 	mode := r.URL.Query().Get("mode")
 
-	resp, err := adminUtils.GetCrtClient(botInfo).Get(strings.TrimSuffix(botInfo.Address, "/") +
-		fmt.Sprintf("/user/mode/update?userId=%s&mode=%s", userId, mode))
+	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
+		fmt.Sprintf("/user/mode/update?userId=%s&mode=%s", userId, mode), nil))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
