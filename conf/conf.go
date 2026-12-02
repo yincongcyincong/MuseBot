@@ -117,16 +117,6 @@ var (
 
 func InitConf() {
 	BaseConfInfo.StartTime = time.Now().Unix()
-	if loadConf() {
-		EnvToolsConf()
-		adminUserIds := os.Getenv("ADMIN_USER_IDS")
-		logConf("", "", adminUserIds)
-		if adminUserIds != "" {
-			SaveConf()
-		}
-		return
-	}
-
 	flag.StringVar(&BaseConfInfo.TelegramBotToken, "telegram_bot_token", "", "Telegram bot tokens")
 	flag.StringVar(&BaseConfInfo.DiscordBotToken, "discord_bot_token", "", "Discord bot tokens")
 	flag.StringVar(&BaseConfInfo.SlackBotToken, "slack_bot_token", "", "Slack bot tokens")
@@ -234,6 +224,7 @@ func InitConf() {
 	flag.Parse()
 	applyParsedToolsFlags(flag.CommandLine)
 
+	loadConf()
 	loadCustomConf(*confPath)
 
 	applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds)
@@ -663,13 +654,16 @@ func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 	}
 
 	if os.Getenv("ALLOWED_USER_IDS") != "" {
+		BaseConfInfo.AllowedUserIds = make(map[string]bool)
 		*allowedUserIds = os.Getenv("ALLOWED_USER_IDS")
 	}
 
 	if os.Getenv("ALLOWED_GROUP_IDS") != "" {
+		BaseConfInfo.AllowedGroupIds = make(map[string]bool)
 		*allowedGroupIds = os.Getenv("ALLOWED_GROUP_IDS")
 	}
 	if os.Getenv("ADMIN_USER_IDS") != "" {
+		BaseConfInfo.AdminUserIds = make(map[string]bool)
 		*adminUserIds = os.Getenv("ADMIN_USER_IDS")
 	}
 
@@ -697,8 +691,8 @@ func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 		BaseConfInfo.HTTPHost = os.Getenv("HTTP_HOST")
 	}
 
-	if os.Getenv("ENABLE_WEBHOOK") == "false" {
-		BaseConfInfo.EnableWebhook = false
+	if os.Getenv("ENABLE_WEBHOOK") != "" {
+		BaseConfInfo.EnableWebhook = os.Getenv("ENABLE_WEBHOOK") == "true"
 	}
 
 	if os.Getenv("WEBHOOK_PAYLOAD_MB") != "" {
@@ -851,8 +845,8 @@ func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 		}
 	}
 
-	if os.Getenv("SEND_MCP_MEDIA_TO_LLM") == "true" {
-		BaseConfInfo.SendMcpMediaToLLM = true
+	if os.Getenv("SEND_MCP_MEDIA_TO_LLM") != "" {
+		BaseConfInfo.SendMcpMediaToLLM = os.Getenv("SEND_MCP_MEDIA_TO_LLM") == "true"
 	}
 }
 
@@ -867,6 +861,10 @@ func GetAbsPath(relPath string) string {
 }
 
 func loadConf() bool {
+	// An explicit environment file has the same precedence as -conf.
+	if strings.TrimSpace(os.Getenv("CONFIG")) != "" {
+		return false
+	}
 	m := make(map[string]string)
 	for _, part := range os.Args {
 		if strings.HasPrefix(part, "-") {

@@ -69,11 +69,12 @@ func EnvLLMConf() {
 		LLMConfInfo.TopLogProbs, _ = strconv.Atoi(os.Getenv("TOP_LOG_PROBS"))
 	}
 
-	for _, s := range strings.Split(LLMConfInfo.stop, ",") {
-		if s != "" {
-			LLMConfInfo.Stop = append(LLMConfInfo.Stop, s)
+	if LLMConfInfo.stop != "" {
+		LLMConfInfo.Stop = nil
+		for _, s := range strings.Split(LLMConfInfo.stop, ",") {
+			if s != "" {
+				LLMConfInfo.Stop = append(LLMConfInfo.Stop, s)
+			}
 		}
-
 	}
-
 }
