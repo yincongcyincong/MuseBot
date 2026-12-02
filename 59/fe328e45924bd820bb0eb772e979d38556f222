@@ -1,0 +1,23 @@
+conf/conf.go
+  s_bd5ee8d813ba6b::t_0fe3d83cdabe32 227,657,662,666,694-695,848-849,864-867
+conf/llm_conf.go
+  s_bd5ee8d813ba6b::t_9b4c29bf45d029 72-77
+conf/startup_conf_test.go
+  s_bd5ee8d813ba6b::t_d8911b879c80e5 1-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612021111.44",
+  "base_commit_sha": "59fe328e45924bd820bb0eb772e979d38556f222",
+  "prompts": {},
+  "sessions": {
+    "s_bd5ee8d813ba6b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d2b9-70bb-72e3-b6e1-36589a4505b6",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
