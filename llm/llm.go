@@ -569,6 +569,8 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 			return utils.KeenableWebSearch(ctx, query)
 		case "sofya":
 			return utils.SofyaWebSearch(ctx, query)
+		case "webrouter":
+			return utils.WebRouterWebSearch(ctx, query)
 		case "disabled":
 			return "", errors.New("web search is disabled")
 		default:

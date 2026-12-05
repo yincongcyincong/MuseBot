@@ -441,6 +441,16 @@ agent receives titles, source URLs and snippets in the same result format. Sofya
 is pay as you go and does not charge for a failed request. A missing key or an
 API error is returned to the task without switching providers.
 
+To use [WebRouter](https://docs.webrouter.net/cli) instead, set
+`WEB_SEARCH_PROVIDER=webrouter` (or `-web_search_provider=webrouter`). It needs no
+account or API key: MuseBot runs `webrouter search` with `--max-cost 0`, so only
+WebRouter's free keyless backends are used, and the command gets a minimal
+environment without MuseBot's API keys. Install it with `pip install webrouter`, or
+set `WEBROUTER_COMMAND="uvx --from webrouter webrouter"` to run it without
+installing. The task agent receives titles, source URLs and snippets in the same
+result format. Search queries are sent to the backend WebRouter picks. Errors are
+returned to the task without switching providers.
+
 Use `default` to retain DuckDuckGo/Bing, or `disabled` to block built-in web
 search. Custom MCP servers and their tool settings are separate. Each `/task`
 or `/mcp` research run has its own opaque Parallel session identifier, reused by
