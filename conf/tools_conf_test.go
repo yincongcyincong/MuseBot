@@ -176,3 +176,38 @@ func TestRebuildChatToolSetsIsIdempotent(t *testing.T) {
 		t.Errorf("tools kept after UseTools disabled: %d, want 0", got)
 	}
 }
+
+func TestWebReadToolFollowsWebRouterProvider(t *testing.T) {
+	previous := ToolsConfInfo
+	t.Cleanup(func() { ToolsConfInfo = previous })
+	RegisterBuiltinTools()
+	value, _ := TaskTools.Load(BuiltinWebSearchTool)
+	searchAgent := value.(*AgentInfo)
+	names := func(info *AgentInfo) []string {
+		list := make([]string, 0)
+		for _, tool := range info.OpenAITools {
+			list = append(list, tool.Function.Name)
+		}
+		return list
+	}
+
+	ToolsConfInfo = &ToolsConf{WebSearchProvider: " WebRouter "}
+	merged := AgentTools(searchAgent)
+	if got := names(merged); len(got) != 2 || got[0] != BuiltinWebSearchTool || got[1] != BuiltinWebReadTool ||
+		len(merged.DeepseekTool) != 2 || len(merged.VolTool) != 2 || len(merged.GeminiTools) != 2 {
+		t.Fatalf("webrouter search agent tools = %v", got)
+	}
+	if len(searchAgent.OpenAITools) != 1 {
+		t.Fatal("AgentTools changed the registered agent")
+	}
+	shell, _ := TaskTools.Load(BuiltinShellTool)
+	if AgentTools(shell.(*AgentInfo)) != shell.(*AgentInfo) || AgentTools(nil) != nil {
+		t.Fatal("web_read was added to another agent")
+	}
+	for _, provider := range []string{"", "default", "parallel", "sofya", "disabled"} {
+		ToolsConfInfo = &ToolsConf{WebSearchProvider: provider}
+		if got := names(AgentTools(searchAgent)); len(got) != 1 || got[0] != BuiltinWebSearchTool {
+			t.Fatalf("provider %q search agent tools = %v", provider, got)
+		}
+	}
+}

@@ -75,7 +75,7 @@ func WebRouterWebSearch(ctx context.Context, query string) (string, error) {
 		return "", fmt.Errorf("WebRouter search stopped: %w", ctxErr)
 	}
 	if runErr != nil {
-		return "", webRouterSearchError(runErr, stderr.Bytes())
+		return "", webRouterError("search", runErr, stderr.Bytes())
 	}
 	if stdout.overflow {
 		return "", fmt.Errorf("WebRouter search response exceeds %d bytes", webSearchMaxBytes)
@@ -93,11 +93,11 @@ func webRouterCommandEnvironment() []string {
 	return environment
 }
 
-// webRouterSearchError reads the JSON error the command prints on stderr and
-// names its exit status: 2 refused before sending, 3 not set up on this machine.
-func webRouterSearchError(runErr error, stderr []byte) error {
+// webRouterError reads the JSON error the command prints on stderr and names
+// its exit status: 2 refused before sending, 3 not set up on this machine.
+func webRouterError(method string, runErr error, stderr []byte) error {
 	if errors.Is(runErr, exec.ErrNotFound) {
-		return fmt.Errorf("WebRouter search: command not found; install it with `pip install webrouter` or set WEBROUTER_COMMAND")
+		return fmt.Errorf("WebRouter %s: command not found; install it with `pip install webrouter` or set WEBROUTER_COMMAND", method)
 	}
 	var body struct {
 		Error struct {
@@ -120,12 +120,12 @@ func webRouterSearchError(runErr error, stderr []byte) error {
 	if errors.As(runErr, &exitErr) {
 		switch exitErr.ExitCode() {
 		case 2:
-			return fmt.Errorf("WebRouter search was refused: %s", message)
+			return fmt.Errorf("WebRouter %s was refused: %s", method, message)
 		case 3:
-			return fmt.Errorf("WebRouter is not set up for search: %s", message)
+			return fmt.Errorf("WebRouter is not set up for %s: %s", method, message)
 		}
 	}
-	return fmt.Errorf("WebRouter search failed: %s", message)
+	return fmt.Errorf("WebRouter %s failed: %s", method, message)
 }
 
 func parseWebRouterSearch(query string, content []byte) (string, error) {

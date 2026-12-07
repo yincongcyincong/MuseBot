@@ -451,6 +451,16 @@ installing. The task agent receives titles, source URLs and snippets in the same
 result format. Search queries are sent to the backend WebRouter picks. Errors are
 returned to the task without switching providers.
 
+With `webrouter` selected, the web research agent also gets a `web_read` tool, so
+it can read the full page behind a search result instead of only its snippet.
+MuseBot runs `webrouter extract --format markdown` on one public http(s) URL with
+the same minimal environment, so only WebRouter's keyless extract backends are
+used, and WebRouter tries the next keyless backend when one fails. The page
+comes back as markdown, capped at 20,000 characters. Local and private addresses
+are refused before the command runs. The page URL is sent to the backend
+WebRouter picks. If every backend fails, the error is returned to the task, which
+keeps the search snippets. Other providers do not offer `web_read`.
+
 Use `default` to retain DuckDuckGo/Bing, or `disabled` to block built-in web
 search. Custom MCP servers and their tool settings are separate. Each `/task`
 or `/mcp` research run has its own opaque Parallel session identifier, reused by
