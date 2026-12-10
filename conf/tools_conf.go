@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/cohesion-org/deepseek-go"
@@ -25,6 +26,7 @@ const (
 	BuiltinWebSearchTool = "web_search"
 	BuiltinShellTool     = "shell"
 	BuiltinConfigTool    = "bot_config"
+	BuiltinWebReadTool   = "web_read"
 )
 
 type AgentInfo struct {
@@ -58,6 +60,11 @@ var (
 	TaskTools     = sync.Map{}
 	SkillTools    = sync.Map{}
 	ToolsConfInfo = new(ToolsConf)
+
+	// webSearchAgent is the registered web_search agent; webReadAgent holds the
+	// web_read tool added to it when the webrouter provider is selected.
+	webSearchAgent atomic.Pointer[AgentInfo]
+	webReadAgent   atomic.Pointer[AgentInfo]
 )
 
 func InitToolsConf() {
@@ -185,13 +192,36 @@ func RegisterBuiltinTools() {
 		},
 	}
 
-	TaskTools.Store(BuiltinWebSearchTool, &AgentInfo{
-		Description:  "Web research agent. Assign it as a plan step only when the task needs external facts, current data, or source links; skip it when no external information is required. It calls web_search.",
+	searchAgent := &AgentInfo{
+		Description:  "Web research agent. Assign it as a plan step only when the task needs external facts, current data, or source links; skip it when no external information is required. It calls web_search, and web_read to read a result page in full when that is enabled.",
 		IsBuiltin:    true,
 		DeepseekTool: clients.TransToolsToDPFunctionCall([]*mcp.Tool{searchTool}),
 		VolTool:      clients.TransToolsToVolFunctionCall([]*mcp.Tool{searchTool}),
 		OpenAITools:  clients.TransToolsToChatGPTFunctionCall([]*mcp.Tool{searchTool}),
 		GeminiTools:  clients.TransToolsToGeminiFunctionCall([]*mcp.Tool{searchTool}),
+	}
+	TaskTools.Store(BuiltinWebSearchTool, searchAgent)
+	webSearchAgent.Store(searchAgent)
+
+	readTool := &mcp.Tool{
+		Name:        BuiltinWebReadTool,
+		Description: "Read the full text of one public web page as markdown. Use it on a web_search result URL when its snippet is not enough.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"url": map[string]any{
+					"type":        "string",
+					"description": "Absolute http or https URL of the page, usually from a web_search result",
+				},
+			},
+			"required": []any{"url"},
+		},
+	}
+	webReadAgent.Store(&AgentInfo{
+		DeepseekTool: clients.TransToolsToDPFunctionCall([]*mcp.Tool{readTool}),
+		VolTool:      clients.TransToolsToVolFunctionCall([]*mcp.Tool{readTool}),
+		OpenAITools:  clients.TransToolsToChatGPTFunctionCall([]*mcp.Tool{readTool}),
+		GeminiTools:  clients.TransToolsToGeminiFunctionCall([]*mcp.Tool{readTool}),
 	})
 
 	shellTool := &mcp.Tool{
@@ -278,9 +308,30 @@ func RegisterBuiltinTools() {
 	})
 }
 
+// WebReadEnabled reports whether the web_read tool is offered: it reads pages
+// through WebRouter, so it follows WEB_SEARCH_PROVIDER=webrouter.
+func WebReadEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(ToolsConfInfo.WebSearchProvider)) == "webrouter"
+}
+
+// AgentTools returns the tools an agent runs with. The web_search agent also
+// gets web_read while WebReadEnabled is true; every other agent is unchanged.
+func AgentTools(info *AgentInfo) *AgentInfo {
+	read := webReadAgent.Load()
+	if info == nil || read == nil || info != webSearchAgent.Load() || !WebReadEnabled() {
+		return info
+	}
+	merged := *info
+	merged.DeepseekTool = append(append([]deepseek.Tool{}, info.DeepseekTool...), read.DeepseekTool...)
+	merged.VolTool = append(append([]*model.Tool{}, info.VolTool...), read.VolTool...)
+	merged.OpenAITools = append(append([]openai.Tool{}, info.OpenAITools...), read.OpenAITools...)
+	merged.GeminiTools = append(append([]*genai.Tool{}, info.GeminiTools...), read.GeminiTools...)
+	return &merged
+}
+
 func InsertTools(clientName string) {
 	if clientName == BuiltinWebSearchTool || clientName == BuiltinShellTool ||
-		clientName == BuiltinConfigTool {
+		clientName == BuiltinConfigTool || clientName == BuiltinWebReadTool {
 		logger.Error("built-in tool name is reserved", "tool", clientName)
 		return
 	}

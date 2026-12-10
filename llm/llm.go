@@ -505,6 +505,7 @@ func WithTaskTools(taskTool *conf.AgentInfo) Option {
 			p.GeminiTools = nil
 			return
 		}
+		taskTool = conf.AgentTools(taskTool)
 		p.DeepseekTools = taskTool.DeepseekTool
 		p.VolTools = taskTool.VolTool
 		p.OpenAITools = taskTool.OpenAITools
@@ -546,7 +547,7 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 	start := time.Now()
 	service, tool := "unresolved", "unknown"
 	switch funcName {
-	case conf.BuiltinWebSearchTool, conf.BuiltinConfigTool, conf.BuiltinShellTool:
+	case conf.BuiltinWebSearchTool, conf.BuiltinWebReadTool, conf.BuiltinConfigTool, conf.BuiltinShellTool:
 		service, tool = "builtin", funcName
 	}
 	defer func() { metrics.ObserveTool(ctx, service, tool, start, callErr) }()
@@ -576,6 +577,13 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 		default:
 			return "", errors.New("unknown web search provider")
 		}
+	}
+	if funcName == conf.BuiltinWebReadTool {
+		if !conf.WebReadEnabled() {
+			return "", errors.New("web_read needs the webrouter web search provider")
+		}
+		pageURL, _ := property["url"].(string)
+		return utils.WebRouterReadPage(ctx, pageURL)
 	}
 	if funcName == conf.BuiltinConfigTool {
 		return l.executeTaskConfigTool(ctx, property)
