@@ -218,6 +218,7 @@ If you use parameter. Please use lower letter and underscore. for example: ./Mus
 | **BOT_NAME**                    | Bot name                                                                                     | MuseBot                                                |
 | **CHAT_ANY_WHERE_TOKEN**        | ChatAnyWhere platform token                                                                  | -                                                      |
 | **SMART_MODE**                  | Automatically check what you want to generate (txt/photo/video) and route multi-step tasks to `/task` | true |
+| **WEB_SEARCH_PROVIDER** | Choose a provider for [task web search](#task-web-search) | `default` |
 | **SEND_MCP_RES**                | send mcp result to user                                                                      | false                                                  |
 | **TASK_AUTO_APPROVE**           | auto approve task tool operations (commands/config changes) without /y confirmation          | false                                                  |
 | **DEFAULT_MODEL**               | default txt model                                                                            | -                                                      |
@@ -400,51 +401,29 @@ the MuseBotAdmin management platform. Both restart automatically if they crash.
 
 ## Task web search
 
-The built-in `web_search` task agent uses DuckDuckGo with Bing fallback by default.
-To use [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp)
-instead, set `WEB_SEARCH_PROVIDER=parallel` before starting MuseBot, or pass
-`-web_search_provider=parallel` on a fresh installation. The setting is also saved
-as `tools.web_search_provider` in the bot configuration. Environment values
-override the saved setting.
+The built-in `web_search` tool returns up to eight results with titles, source URLs and optional snippets. It works without configuration.
 
-Parallel searches use Fast mode at `https://search.parallel.ai/mcp`, without an
-account or API key. The task agent receives titles, source URLs and relevant
-excerpts in the existing search result format. This provider supports search;
-it does not add a page-fetch tool. Anonymous usage is subject to service limits,
-and errors are returned to the task without switching providers.
+| `WEB_SEARCH_PROVIDER` | Service | API key |
+|---|---|---|
+| `default` | DuckDuckGo, then Bing if no usable results are available | None |
+| `parallel` | [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) (Fast mode, search only) | None |
+| `keenable` | [Keenable](https://docs.keenable.ai/api-reference/search) | Optional `KEENABLE_API_KEY` |
+| `outcrawl` | [Outcrawl](https://outcrawl.ai) | Required `OUTCRAWL_API_KEY` |
+| `specstream` | [SpecStream](https://specstream.ai/search-api) | Required `SPECSTREAM_API_KEY` |
+| `sofya` | [Sofya](https://sofya.co/docs) | Required `SOFYA_API_KEY` |
+| `disabled` | Disable built-in search without affecting custom MCP servers | — |
 
-To use [Outcrawl](https://outcrawl.ai) instead, set `WEB_SEARCH_PROVIDER=outcrawl`
-(or `-web_search_provider=outcrawl`) and put your key in `OUTCRAWL_API_KEY`. The
-task agent receives titles, source URLs and snippets in the same result format.
-Outcrawl needs an API key (there is a free tier of 1,000 credits a month). A
-missing key or an API error is returned to the task without switching providers.
+To use Outcrawl, set these variables before starting MuseBot.
 
-To use the [SpecStream](https://specstream.ai/search-api) Search API instead, set
-`WEB_SEARCH_PROVIDER=specstream` (or `-web_search_provider=specstream`) and put your
-key in `SPECSTREAM_API_KEY`. The task agent receives titles, source URLs and snippets
-in the same result format. A missing key or an API error is returned to the task
-without switching providers.
+```bash
+export WEB_SEARCH_PROVIDER=outcrawl
+export OUTCRAWL_API_KEY="your-api-key"
+```
 
-To use [Keenable](https://docs.keenable.ai/api-reference/search) instead, set
-`WEB_SEARCH_PROVIDER=keenable` (or `-web_search_provider=keenable`). It works
-without an account or API key: keyless requests go to the public endpoint, which
-Keenable rate limits per IP address. Set `KEENABLE_API_KEY` to use the keyed
-endpoint instead. The task agent receives titles, source URLs and snippets in the
-same result format. Search queries are sent to Keenable; keyless requests are
-logged with the query, IP address and user agent
-([details](https://docs.keenable.ai/authentication#try-it-without-a-key)). Errors
-are returned to the task without switching providers.
+`WEB_SEARCH_PROVIDER` overrides the saved `tools.web_search_provider` setting. On a fresh installation you can also pass `-web_search_provider=outcrawl`. Only `default` falls back to another service. Other providers return missing-key and API errors to the task.
 
-To use [Sofya](https://sofya.co/docs) instead, set `WEB_SEARCH_PROVIDER=sofya`
-(or `-web_search_provider=sofya`) and put your key in `SOFYA_API_KEY`. The task
-agent receives titles, source URLs and snippets in the same result format. Sofya
-is pay as you go and does not charge for a failed request. A missing key or an
-API error is returned to the task without switching providers.
-
-Use `default` to retain DuckDuckGo/Bing, or `disabled` to block built-in web
-search. Custom MCP servers and their tool settings are separate. Each `/task`
-or `/mcp` research run has its own opaque Parallel session identifier, reused by
-its agents and subsequent searches within that run.
+- Parallel uses `https://search.parallel.ai/mcp`. Agents and retries within one `/task` or `/mcp` run share an anonymous session ID. Anonymous usage is subject to service limits.
+- Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
 
 ## Contributing
 

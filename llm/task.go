@@ -17,11 +17,12 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 	"github.com/yincongcyincong/MuseBot/taskflow"
 	"github.com/yincongcyincong/MuseBot/utils"
+	"github.com/yincongcyincong/MuseBot/websearch"
 )
 
 type LLMTaskReq struct {
 	// One identity per standalone research run, shared by all of its agents.
-	searchSession utils.WebSearchSession
+	searchSession websearch.Session
 
 	MessageChan chan *param.MsgInfo
 	HTTPMsgChan chan string

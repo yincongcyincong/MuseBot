@@ -199,6 +199,7 @@ docker run -d -v /home/user/data:/app/data -e TELEGRAM_BOT_TOKEN="telegram-bot-t
 | **BOT_NAME**                    | Bot 名称                                                                              | MuseBot               |
 | **CHAT_ANY_WHERE_TOKEN**        | ChatAnyWhere 平台 Token                                                               | -                     |
 | **SMART_MODE**                  | 自动检测你想生成什么样的内容，并将多步骤任务自动路由到 `/task`                                                | true                  |
+| **WEB_SEARCH_PROVIDER** | 选择[任务联网搜索](#任务联网搜索)服务 | `default` |
 | **SEND_MCP_RES**                | 是否发送mcp的请求结果                                                                        | false                 |
 | **TASK_AUTO_APPROVE**           | 任务工具操作（命令执行、配置修改）自动同意，无需输入 /y 确认                                | false                 |
 | **DEFAULT_MODEL**               | 用户默认使用的文本模型                                                                         | -                     |
@@ -357,6 +358,32 @@ docker run -d -v /home/user/data:/app/data \
    访问 `http://<host>:18080` 登录（详见[管理平台文档](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin_ZH.md)）。
 
 ---
+
+## 任务联网搜索
+
+内置工具 `web_search` 默认可用，每次最多返回 8 条结果，包含标题、来源链接和可选摘要。
+
+| `WEB_SEARCH_PROVIDER` | 搜索服务 | API 密钥 |
+|---|---|---|
+| `default` | 优先使用 DuckDuckGo，没有可用结果时尝试 Bing | 无需 |
+| `parallel` | [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp)，仅搜索，使用 Fast 模式 | 无需 |
+| `keenable` | [Keenable](https://docs.keenable.ai/api-reference/search) | 可选 `KEENABLE_API_KEY` |
+| `outcrawl` | [Outcrawl](https://outcrawl.ai) | 必填 `OUTCRAWL_API_KEY` |
+| `specstream` | [SpecStream](https://specstream.ai/search-api) | 必填 `SPECSTREAM_API_KEY` |
+| `sofya` | [Sofya](https://sofya.co/docs) | 必填 `SOFYA_API_KEY` |
+| `disabled` | 关闭内置搜索，不影响自定义 MCP 服务 | — |
+
+以 Outcrawl 为例，在启动 MuseBot 前设置以下环境变量。
+
+```bash
+export WEB_SEARCH_PROVIDER=outcrawl
+export OUTCRAWL_API_KEY="your-api-key"
+```
+
+环境变量 `WEB_SEARCH_PROVIDER` 优先于已保存的 `tools.web_search_provider` 配置。首次安装时也可以传入启动参数 `-web_search_provider=outcrawl`。只有 `default` 会自动切换搜索服务。其他服务缺少必填密钥或请求失败时，会直接向任务返回错误。
+
+- Parallel 在同一次 `/task` 或 `/mcp` 运行中为各个智能体和重试请求复用同一个匿名会话 ID，匿名调用受服务方限制。
+- Keenable 未配置密钥时按 IP 限流，并[记录查询内容、IP 地址和 User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key)。
 
 ## 🤝 贡献
 

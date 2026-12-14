@@ -1,4 +1,4 @@
-package utils
+package websearch
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func TestWebSearchParsesResults(t *testing.T) {
 	webSearchURL = server.URL
 	t.Cleanup(func() { webSearchURL = previousURL })
 
-	response, err := WebSearch(context.Background(), "mcp function calling")
+	response, err := Search(context.Background(), "default", Request{Query: "mcp function calling"})
 	if err != nil {
 		t.Fatalf("WebSearch() error = %v", err)
 	}
@@ -54,7 +54,7 @@ func TestWebSearchFallsBackToBing(t *testing.T) {
 		bingWebSearchURL = previousBingURL
 	})
 
-	response, err := WebSearch(context.Background(), "fallback search")
+	response, err := Search(context.Background(), "default", Request{Query: "fallback search"})
 	if err != nil {
 		t.Fatalf("WebSearch() error = %v", err)
 	}
@@ -64,7 +64,7 @@ func TestWebSearchFallsBackToBing(t *testing.T) {
 }
 
 func TestWebSearchRejectsEmptyQuery(t *testing.T) {
-	if _, err := WebSearch(context.Background(), "  "); err == nil {
+	if _, err := Search(context.Background(), "default", Request{Query: "  "}); err == nil {
 		t.Fatal("WebSearch() expected empty query error")
 	}
 }
@@ -102,7 +102,7 @@ func TestWebSearchFallsBackWhenDuckDuckGoBlocks(t *testing.T) {
 				bingWebSearchURL = previousBingURL
 			})
 
-			response, err := WebSearch(context.Background(), "blocked search")
+			response, err := Search(context.Background(), "default", Request{Query: "blocked search"})
 			if err != nil {
 				t.Fatalf("WebSearch() error = %v", err)
 			}
@@ -129,7 +129,7 @@ func TestWebSearchSendsBrowserUserAgentToDuckDuckGo(t *testing.T) {
 	webSearchURL = server.URL
 	t.Cleanup(func() { webSearchURL = previousURL })
 
-	if _, err := WebSearch(context.Background(), "user agent check"); err != nil {
+	if _, err := Search(context.Background(), "default", Request{Query: "user agent check"}); err != nil {
 		t.Fatalf("WebSearch() error = %v", err)
 	}
 	if !strings.Contains(duckUA, "Mozilla/5.0") || !strings.Contains(duckUA, "Chrome/") {

@@ -185,6 +185,7 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
 | **BOT\_NAME**                       | Имя бота                                                                                                                | MuseBot                                                |
 | **CHAT\_ANY\_WHERE\_TOKEN**         | Токен платформы ChatAnyWhere                                                                                            | -                                                      |
 | **SMART\_MODE**                     | Автоматически определять намерение (txt/фото/видео) и направлять многошаговые задачи в `/task`                          | true                                                   |
+| **WEB_SEARCH_PROVIDER** | Выбор сервиса для [веб-поиска](#веб-поиск-в-задачах) | `default` |
 | **SEND\_MCP\_RES**                  | Отправлять пользователю результаты MCP-инструментов                                                                    | false                                                  |
 | **TASK\_AUTO\_APPROVE**             | Автоматическое подтверждение операций task-инструментов (команды/изменения конфигурации) без ввода /y                   | false                                                  |
 | **DEFAULT\_MODEL**                  | Модель текста по умолчанию                                                                                              | -                                                      |
@@ -321,6 +322,32 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
    сменить пароль сразу).
    Войдите на `http://<host>:18080` (см.
    [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md)).
+
+## Веб-поиск в задачах
+
+Встроенный инструмент `web_search` работает без настройки и возвращает до восьми результатов с заголовками, ссылками и краткими описаниями, если они доступны.
+
+| `WEB_SEARCH_PROVIDER` | Сервис | Ключ API |
+|---|---|---|
+| `default` | DuckDuckGo, затем Bing при отсутствии подходящих результатов | Не нужен |
+| `parallel` | [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp), только поиск в режиме Fast | Не нужен |
+| `keenable` | [Keenable](https://docs.keenable.ai/api-reference/search) | Необязательный `KEENABLE_API_KEY` |
+| `outcrawl` | [Outcrawl](https://outcrawl.ai) | Обязательный `OUTCRAWL_API_KEY` |
+| `specstream` | [SpecStream](https://specstream.ai/search-api) | Обязательный `SPECSTREAM_API_KEY` |
+| `sofya` | [Sofya](https://sofya.co/docs) | Обязательный `SOFYA_API_KEY` |
+| `disabled` | Отключить встроенный поиск, сохранив пользовательские серверы MCP | — |
+
+Чтобы использовать Outcrawl, задайте переменные перед запуском MuseBot.
+
+```bash
+export WEB_SEARCH_PROVIDER=outcrawl
+export OUTCRAWL_API_KEY="your-api-key"
+```
+
+Переменная `WEB_SEARCH_PROVIDER` имеет приоритет над сохранённым значением `tools.web_search_provider`. При первой установке можно передать `-web_search_provider=outcrawl`. Только `default` переключается на другой сервис. Остальные возвращают ошибку при отсутствии обязательного ключа или сбое API.
+
+- В Parallel все агенты и повторные запросы одного запуска `/task` или `/mcp` используют общий анонимный идентификатор сеанса. Сервис ограничивает анонимные запросы.
+- Без ключа Keenable ограничивает запросы по IP и [записывает запрос, IP-адрес и User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
 
 ## Участие
 

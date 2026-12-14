@@ -18,6 +18,7 @@ import (
 	"github.com/volcengine/volcengine-go-sdk/service/arkruntime/model"
 	"github.com/yincongcyincong/MuseBot/logger"
 	clients "github.com/yincongcyincong/MuseBot/mcpclient"
+	"github.com/yincongcyincong/MuseBot/websearch"
 	"google.golang.org/genai"
 )
 
@@ -61,7 +62,7 @@ var (
 )
 
 func InitToolsConf() {
-	flag.StringVar(&ToolsConfInfo.WebSearchProvider, "web_search_provider", "default", "task web search provider: default, parallel, outcrawl, specstream, keenable, sofya, or disabled")
+	flag.StringVar(&ToolsConfInfo.WebSearchProvider, "web_search_provider", "default", "task web search provider: "+strings.Join(websearch.Providers(), ", ")+", or disabled")
 	flag.String("allowed_commands", "", "comma-separated executable allowlist")
 	flag.Int("command_timeout_sec", 60, "built-in command timeout in seconds")
 
