@@ -1,0 +1,51 @@
+README.md
+  s_cf9a385da56fba::t_510f059135bbbb 221,404-426
+README_ZH.md
+  s_cf9a385da56fba::t_c59925c9d591f4 202,362-387
+README_RU.md
+  s_cf9a385da56fba::t_7e99ad72cbfdf0 188,326-351,362
+conf/tools_conf.go
+  s_cf9a385da56fba::t_860bedd8d027d2 21,65
+llm/llm.go
+  s_cf9a385da56fba::t_2615837b96b404 25,70,184,557
+llm/task.go
+  s_cf9a385da56fba::t_e3c6af4ab874bb 20,25
+utils/web_search.go
+  s_cf9a385da56fba::t_86af48992f04a0 6,9-12,15,18-19,22-23,26-27,30-31,34-35
+websearch/default.go
+  s_cf9a385da56fba::t_6992ecee2bee03 1-211
+websearch/default_test.go
+  s_cf9a385da56fba::t_b21fdc3255f85b 1,33,57,67,105,132
+websearch/http.go
+  s_cf9a385da56fba::t_3c45c98ede8763 1-72
+websearch/keenable.go
+  s_cf9a385da56fba::t_f81405d0ec8d12 1,7,21-47,52,63
+websearch/outcrawl.go
+  s_cf9a385da56fba::t_9c8e21fa8e5000 1,7,13-26,31
+websearch/parallel.go
+  s_cf9a385da56fba::t_c11f01024f3ae2 1,17,19,24-32,53-55,57,59,65,73,79,82,92,95,97,134-136,146,148,150,152
+websearch/search.go
+  s_cf9a385da56fba::t_290962e285e124 1-114
+websearch/search_test.go
+  s_cf9a385da56fba::t_f54b35f6529304 1-43
+websearch/sofya.go
+  s_cf9a385da56fba::t_8a71247222bb1f 1,7,13-41,47
+websearch/specstream.go
+  s_cf9a385da56fba::t_ffb80f494908d4 1,7,15-31,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "fe62b525f9c84337e361ed9e3329365a74bbe04e",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
