@@ -1,0 +1,131 @@
+ARCHITECTURE.md
+  s_cf9a385da56fba::t_a75f0b7def3412 1-5,49-52,59-61,63,65-73,90,94,96-104,111,113,121,126-129,132,149,156-161,171-172,179,196,199-200,203-206,209-238
+admin/controller/bot.go
+  s_cf9a385da56fba::t_174a36d2963dd8 366-373,375-377,379-380,382-390,392-402,405-411,413-423,425,461-462,465,470-471,474,480-481,497-498,501-502,507-508,511,517-518,542-543,546,551-552,555-556,559,562,580-581,584,588-589,592,596-597,600-601,604,606,610-611,614-615,618,620,625-626,629-630,633,635,666-667,670,831-836,842-843,846
+admin/controller/config_fields_test.go
+  s_cf9a385da56fba::t_f0fdf32ecdeb2f 1-25
+admin/controller/proxy_test.go
+  s_cf9a385da56fba::t_8a5e1752271348 5,7-9,13-14,25-82
+conf/audio_conf.go
+  s_cf9a385da56fba::t_ca0db352beae03 3,60-77
+conf/conf.go
+  s_cf9a385da56fba::t_3d2dff8d459af7 239-242,246-248,250-252,255-256,258,423-442,470-472,474-478,481-488,499-541,543,546,548,550,552,555-559,561,563-564,566,568-569,572-577,579-584,586-587,589,591-592,594-595,600-601,612-615,617-618,620,622-623,625-626,628-629,631-632,635-636,638,640-641,693-703,724-726
+conf/env.go
+  s_cf9a385da56fba::t_b37486f2682cff 1-45
+conf/env_conf_test.go
+  s_cf9a385da56fba::t_e93cbab3029d6f 144-172
+conf/llm_conf.go
+  s_cf9a385da56fba::t_96d51c6716446f 38-45
+conf/photo_conf.go
+  s_cf9a385da56fba::t_ab2018172fd062 82-107
+conf/rag_conf.go
+  s_cf9a385da56fba::t_a07315db6bf074 70-84
+conf/register_conf.go
+  s_cf9a385da56fba::t_d9fc11922cfc64 31,33-34,36-37
+conf/startup_conf_test.go
+  s_cf9a385da56fba::t_40ce4c63a91898 73-91
+conf/tools_conf.go
+  s_cf9a385da56fba::t_b9ce9156ff9f13 13,35-43,56,87-92,114-120,129,161-177,194-196,222-224,260-268,272,280-287,289-292,294,297,299,303-304,309
+conf/tools_conf_test.go
+  s_cf9a385da56fba::t_d3a0cae9e83408 7-8,114,118,120,125,127,129,133,138,159,162-168
+conf/video_conf.go
+  s_cf9a385da56fba::t_2be8c522923670 3,35-41
+db/msgrecord.go
+  s_cf9a385da56fba::t_0d4d2ce5902835 327,329-330,332,340-342,345-346,348-349,351-354,359,362-363
+db/query.go
+  s_cf9a385da56fba::t_38d6c0e703602f 1-61
+db/query_test.go
+  s_cf9a385da56fba::t_351624cfc1281f 1-79
+db/user.go
+  s_cf9a385da56fba::t_8680ffdfd3be30 124-126,128-129,131-133,135-136,164,166
+http/conf.go
+  s_cf9a385da56fba::t_05b8534649d77e 101-102,117-118,128,132,144-145,150,159,170-171,175-181,183-188,190,193,203,207-209,211-213,215,218-220,222-226,228-231,233,287-291,293-295,297
+http/config_fields_test.go
+  s_cf9a385da56fba::t_d5963c7b474cb7 1-29
+http/mcp_config_test.go
+  s_cf9a385da56fba::t_bbf1d99a76e44d 1-43
+llm/llm.go
+  s_cf9a385da56fba::t_ff6b0b96f1f4f1 58,494-495,531
+llm/mcp.go
+  s_cf9a385da56fba::t_88480dcd123e92 72
+llm/ollama.go
+  s_cf9a385da56fba::t_869b362c998504 76,82-83,86-89,91-94
+llm/openai.go
+  s_cf9a385da56fba::t_f10ec9e71b651f 83,91,98-99,102-105,107-110,184-190,192-195,197-201,203-205,223,226-229,231
+llm/protocol.go
+  s_cf9a385da56fba::t_9f1336820bf27f 486-497
+llm/task.go
+  s_cf9a385da56fba::t_67d0c6e9c246d4 269
+llm/tool_replay_test.go
+  s_cf9a385da56fba::t_bb27a6bd8c2572 1-82
+mcpclient/client.go
+  s_cf9a385da56fba::t_52bf65afe6ffcf 67-68,79-89
+mcpclient/client_test.go
+  s_cf9a385da56fba::t_b39e1a81d5114b 244-245,252,257,264,423-438
+mcpclient/param/param.go
+  s_cf9a385da56fba::t_6205797e95a069 27-35
+mcpclient/tools.go
+  s_cf9a385da56fba::t_4ee13fe0bd4c4a 59-65,68-72,75-82,85-92,94-98,101-112,115
+rag/document.go
+  s_cf9a385da56fba::t_c18aa7f94f7610 25-37,52-57,61,63
+rag/knowledge_test.go
+  s_cf9a385da56fba::t_ce006f1c266bb7 1-63
+rag/rag.go
+  s_cf9a385da56fba::t_5833b500808b42 193,195,197,262,296-300,302-305,307,309-310,313,317-324,326,335-336,344,436
+robot/command_dispatch_test.go
+  s_cf9a385da56fba::t_db41dfb6c09dfc 1-56
+robot/comwechat.go
+  s_cf9a385da56fba::t_127093034d0f51 260-283
+robot/config_command.go
+  s_cf9a385da56fba::t_50df20690ebfab 9,15,293,323,335,370,404,409,420
+robot/ding.go
+  s_cf9a385da56fba::t_ef2f86766a0e63 519-535
+robot/discord.go
+  s_cf9a385da56fba::t_46110aee97ddc4 560-625
+robot/lark.go
+  s_cf9a385da56fba::t_0ce6ef05157b44 442-484
+robot/mcp_config_test.go
+  s_cf9a385da56fba::t_8c3c3c934834e6 1-27
+robot/model_menu.go
+  s_cf9a385da56fba::t_9dd40ff016bf63 1-140
+robot/model_menu_test.go
+  s_cf9a385da56fba::t_72df3b3cfd1c8d 1-47
+robot/personalqq.go
+  s_cf9a385da56fba::t_0d295a5ce26272 187-201
+robot/qq.go
+  s_cf9a385da56fba::t_f6a004149f05de 508-552
+robot/robot.go
+  s_cf9a385da56fba::t_69facc611bb615 81-88,90-92,94,96,99-101,107-112,340-341,343,346,348-349,351,363-364,366-372,639-646,651-653,655,657,659,661,667,673,675,677,679,682,685,687,689,691,693,695,881
+robot/routing_test.go
+  s_cf9a385da56fba::t_bf1fc6f34fc7a9 1-111
+robot/slack.go
+  s_cf9a385da56fba::t_85dc75405a6532 380-408
+robot/telegram.go
+  s_cf9a385da56fba::t_ca2272f6df34e2 434-435,438-439,442-444,447-449,451-452,455-459,461-462,973-1009
+robot/web.go
+  s_cf9a385da56fba::t_f8ef669c26d949 275-285
+robot/wechat.go
+  s_cf9a385da56fba::t_6cf1b04a3af09d 298-343
+utils/audio.go
+  s_cf9a385da56fba::t_c1994e22bb287c 328-338,345,358,369,378,392,406,418,429,439,475
+utils/audio_conversion_test.go
+  s_cf9a385da56fba::t_fa114c5628b3af 1-58
+utils/config_fields.go
+  s_cf9a385da56fba::t_e609721abcf633 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "c04011cebf805f4e4b36f976cbe748f443145279",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
