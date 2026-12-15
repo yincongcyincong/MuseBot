@@ -45,3 +45,32 @@ func TestModelMenuUsesProviderForEachModality(t *testing.T) {
 		})
 	}
 }
+
+func TestModelMenuRelayLinks(t *testing.T) {
+	base, audio := conf.BaseConfInfo, conf.AudioConfInfo
+	t.Cleanup(func() { conf.BaseConfInfo, conf.AudioConfInfo = base, audio })
+	const openAI = "https://platform.openai.com/"
+	const ollama = "https://ollama.com/"
+	for _, tc := range []struct {
+		provider string
+		links    map[string]string
+	}{
+		{param.OpenAi, map[string]string{param.TxtModel: openAI, param.PhotoModel: openAI, param.RecModel: openAI, param.TtsModel: openAI}},
+		{param.Ollama, map[string]string{param.TxtModel: ollama, param.PhotoModel: ollama}},
+		{param.ChatAnyWhere, nil},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			conf.BaseConfInfo = &conf.BaseConf{Type: tc.provider, MediaType: tc.provider}
+			conf.AudioConfInfo = &conf.AudioConf{TTSType: tc.provider}
+			user := &db.User{LLMConfigRaw: &param.LLMConfig{TxtType: tc.provider}}
+			info := &RobotInfo{Ctx: context.WithValue(t.Context(), "user_info", user), Robot: &Web{}}
+			for _, command := range []string{param.TxtModel, param.PhotoModel, param.VideoModel, param.RecModel, param.TtsModel} {
+				var gotCmd, link string
+				info.handleModelCommand("/"+command, func(cmd string, menu modelMenu) { gotCmd, link = cmd, menu.link })
+				if gotCmd != "/"+command || link != tc.links[command] {
+					t.Errorf("%s: got command %q and link %q, want %q", command, gotCmd, link, tc.links[command])
+				}
+			}
+		})
+	}
+}

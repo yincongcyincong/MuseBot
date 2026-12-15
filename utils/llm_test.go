@@ -126,3 +126,64 @@ func TestGetUsingImgModel_OpenAIRetiredMapping(t *testing.T) {
 	// empty stored model falls back to the configured default
 	assert.Equal(t, "gpt-image-2.6-sunburst", GetUsingImgModel(param.OpenAi, ""))
 }
+
+func TestMediaProviderPriorityAndCredentials(t *testing.T) {
+	base, audio := conf.BaseConfInfo, conf.AudioConfInfo
+	t.Cleanup(func() { conf.BaseConfInfo, conf.AudioConfInfo = base, audio })
+	conf.BaseConfInfo = &conf.BaseConf{Type: param.Ollama, MediaType: "media", GeminiToken: "g", OpenAIToken: "o", AliyunToken: "a", VolToken: "v", ChatAnyWhereToken: "c", DeepseekToken: "d"}
+	conf.AudioConfInfo = &conf.AudioConf{TTSType: "speech", VolAudioAppID: "id"}
+
+	assert.Equal(t, []string{param.DeepSeek, param.Gemini, param.OpenAi, param.Aliyun, param.Vol, param.ChatAnyWhere, param.Ollama}, GetAvailTxtType())
+	assert.Equal(t, []string{param.Gemini, param.OpenAi, param.Aliyun, param.Vol, param.ChatAnyWhere}, GetAvailImgType())
+	assert.Equal(t, []string{param.Gemini, param.Aliyun, param.Vol}, GetAvailVideoType())
+	assert.Equal(t, []string{param.Gemini, param.Aliyun, param.OpenAi}, GetAvailTTSType())
+	assert.Equal(t, []string{param.Gemini, param.OpenAi, param.Aliyun}, GetAvailRecType())
+	assert.Equal(t, "media", GetImgType(nil))
+	assert.Equal(t, "speech", GetTTSType(nil))
+
+	user := &param.LLMConfig{ImgType: param.OpenAi, VideoType: param.OpenAi, TTSType: param.Vol, RecType: param.Vol}
+	assert.Equal(t, param.OpenAi, GetImgType(user))
+	assert.Equal(t, param.Gemini, GetVideoType(user))
+	assert.Equal(t, param.Gemini, GetTTSType(user))
+	assert.Equal(t, param.Gemini, GetRecType(user))
+
+	conf.AudioConfInfo.VolAudioToken = "audio"
+	conf.BaseConfInfo.VolToken = ""
+	assert.Equal(t, []string{param.Gemini, param.Aliyun, param.Vol, param.OpenAi}, GetAvailTTSType())
+	assert.Equal(t, []string{param.Gemini, param.OpenAi, param.Aliyun, param.Vol}, GetAvailRecType())
+	assert.Equal(t, param.Vol, GetRecType(user))
+	assert.Equal(t, param.Vol, GetTTSType(user))
+	assert.NotContains(t, GetAvailVideoType(), param.Vol)
+
+	conf.BaseConfInfo = &conf.BaseConf{MediaType: "media"}
+	conf.AudioConfInfo.VolAudioAppID = ""
+	assert.Equal(t, []string{}, GetAvailTTSType())
+	assert.Equal(t, "speech", GetTTSType(user))
+	assert.Equal(t, "media", GetRecType(user))
+}
+
+func TestModelResolutionByModality(t *testing.T) {
+	const custom = "relay/custom"
+	for _, tc := range []struct {
+		name              string
+		resolve           func(string, string) string
+		models            map[string]bool
+		fallback, unknown string
+	}{
+		{"text", GetUsingTxtModel, param.GeminiModels, param.ModelGemini38Flash, custom},
+		{"image", GetUsingImgModel, param.GeminiImageModels, param.GeminiImage31Flash, custom},
+		{"video", GetUsingVideoModel, param.GeminiVideoModels, param.GeminiVideoOmni12Flash, ""},
+		{"recognition", GetUsingRecModel, param.GeminiRecModels, param.ModelGemini35FlashLite, custom},
+		{"speech", GetUsingTTSModel, param.GeminiTTSModels, param.Gemini38FlashTTS, custom},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for model, enabled := range tc.models {
+				if enabled {
+					assert.Equal(t, model, tc.resolve(param.Gemini, model))
+				}
+			}
+			assert.Equal(t, tc.fallback, tc.resolve(param.Gemini, custom))
+			assert.Equal(t, tc.unknown, tc.resolve("relay", custom))
+		})
+	}
+}
