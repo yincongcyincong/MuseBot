@@ -49,66 +49,7 @@ func NewHTTPServer(addr string) *HTTPServer {
 func (p *HTTPServer) Start() {
 	go func() {
 		logger.Info("Starting pprof server on", "addr", p.Addr)
-		mux := http.NewServeMux()
-		mux.Handle("/metrics", promhttp.Handler())
-
-		mux.HandleFunc("/user/token/add", requireManagementAccess(AddUserToken))
-
-		mux.HandleFunc("/conf/update", requireManagementAccess(UpdateConf))
-		mux.HandleFunc("/conf/get", requireManagementAccess(GetConf))
-		mux.HandleFunc("/command/get", requireManagementAccess(GetCommand))
-		mux.HandleFunc("/restart", requireManagementAccess(Restart))
-		mux.HandleFunc("/stop", requireManagementAccess(Stop))
-		mux.HandleFunc("/log", requireManagementAccess(Log))
-
-		mux.HandleFunc("/mcp/get", requireManagementAccess(GetMCPConf))
-		mux.HandleFunc("/mcp/update", requireManagementAccess(UpdateMCPConf))
-		mux.HandleFunc("/mcp/disable", requireManagementAccess(DisableMCPConf))
-		mux.HandleFunc("/mcp/delete", requireManagementAccess(DeleteMCPConf))
-		mux.HandleFunc("/mcp/sync", requireManagementAccess(SyncMCPConf))
-
-		mux.HandleFunc("/user/list", requireManagementAccess(GetUsers))
-		mux.HandleFunc("/user/insert/record", requireManagementAccess(InsertUserRecords))
-		mux.HandleFunc("/record/list", requireManagementAccess(GetRecords))
-
-		mux.HandleFunc("/rag/list", requireManagementAccess(GetRagFile))
-		mux.HandleFunc("/rag/delete", requireManagementAccess(DeleteRagFile))
-		mux.HandleFunc("/rag/create", requireManagementAccess(CreateRagFile))
-		mux.HandleFunc("/rag/get", requireManagementAccess(GetRagFileContent))
-		mux.HandleFunc("/rag/clear", requireManagementAccess(ClearAllVectorData))
-
-		mux.HandleFunc("/pong", PongHandler)
-		mux.HandleFunc("/healthz", HealthzHandler)
-		mux.HandleFunc("/readyz", ReadyzHandler)
-		mux.HandleFunc("/dashboard", requireManagementAccess(DashboardHandler))
-
-		mux.HandleFunc("/communicate", requireManagementAccess(Communicate))
-		mux.HandleFunc("/com/wechat", ComWechatComm)
-		mux.HandleFunc("/wechat", WechatComm)
-		mux.HandleFunc("/qq", QQBotComm)
-		mux.HandleFunc("/onebot", OneBot)
-
-		mux.HandleFunc("/cron/create", requireManagementAccess(CreateCron))
-		mux.HandleFunc("/cron/update", requireManagementAccess(UpdateCron))
-		mux.HandleFunc("/cron/update_status", requireManagementAccess(UpdateCronStatus))
-		mux.HandleFunc("/cron/delete", requireManagementAccess(DeleteCron))
-		mux.HandleFunc("/cron/list", requireManagementAccess(GetCrons))
-
-		mux.HandleFunc("/task/list", requireManagementAccess(GetTaskList))
-		mux.HandleFunc("/task/get", requireManagementAccess(GetTaskRun))
-
-		// webhook trigger: POST /webhook/{token}; the exact management routes
-		// below win over the /webhook/ prefix pattern in ServeMux
-		mux.HandleFunc("/webhook/", TriggerWebhook)
-		mux.HandleFunc("/webhook/create", requireManagementAccess(CreateWebhook))
-		mux.HandleFunc("/webhook/update", requireManagementAccess(UpdateWebhook))
-		mux.HandleFunc("/webhook/update_status", requireManagementAccess(UpdateWebhookStatus))
-		mux.HandleFunc("/webhook/delete", requireManagementAccess(DeleteWebhook))
-		mux.HandleFunc("/webhook/list", requireManagementAccess(GetWebhooks))
-
-		mux.HandleFunc("/image", imageHandler)
-
-		wrappedMux := WithRequestContext(mux)
+		wrappedMux := newHTTPHandler()
 
 		var err error
 		if conf.BaseConfInfo.CrtFile == "" || conf.BaseConfInfo.KeyFile == "" {
@@ -120,6 +61,69 @@ func (p *HTTPServer) Start() {
 			logger.Fatal("pprof server failed", "err", err)
 		}
 	}()
+}
+
+func newHTTPHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.Handler())
+
+	mux.HandleFunc("/user/token/add", requireManagementAccess(AddUserToken))
+
+	mux.HandleFunc("/conf/update", requireManagementAccess(UpdateConf))
+	mux.HandleFunc("/conf/get", requireManagementAccess(GetConf))
+	mux.HandleFunc("/command/get", requireManagementAccess(GetCommand))
+	mux.HandleFunc("/restart", requireManagementAccess(Restart))
+	mux.HandleFunc("/stop", requireManagementAccess(Stop))
+	mux.HandleFunc("/log", requireManagementAccess(Log))
+
+	mux.HandleFunc("/mcp/get", requireManagementAccess(GetMCPConf))
+	mux.HandleFunc("/mcp/update", requireManagementAccess(UpdateMCPConf))
+	mux.HandleFunc("/mcp/disable", requireManagementAccess(DisableMCPConf))
+	mux.HandleFunc("/mcp/delete", requireManagementAccess(DeleteMCPConf))
+	mux.HandleFunc("/mcp/sync", requireManagementAccess(SyncMCPConf))
+
+	mux.HandleFunc("/user/list", requireManagementAccess(GetUsers))
+	mux.HandleFunc("/user/insert/record", requireManagementAccess(InsertUserRecords))
+	mux.HandleFunc("/record/list", requireManagementAccess(GetRecords))
+
+	mux.HandleFunc("/rag/list", requireManagementAccess(GetRagFile))
+	mux.HandleFunc("/rag/delete", requireManagementAccess(DeleteRagFile))
+	mux.HandleFunc("/rag/create", requireManagementAccess(CreateRagFile))
+	mux.HandleFunc("/rag/get", requireManagementAccess(GetRagFileContent))
+	mux.HandleFunc("/rag/clear", requireManagementAccess(ClearAllVectorData))
+
+	mux.HandleFunc("/pong", PongHandler)
+	mux.HandleFunc("/healthz", HealthzHandler)
+	mux.HandleFunc("/readyz", ReadyzHandler)
+	mux.HandleFunc("/dashboard", requireManagementAccess(DashboardHandler))
+
+	mux.HandleFunc("/communicate", requireManagementAccess(Communicate))
+	mux.HandleFunc("/com/wechat", ComWechatComm)
+	mux.HandleFunc("/wechat", WechatComm)
+	mux.HandleFunc("/qq", QQBotComm)
+	mux.HandleFunc("/onebot", OneBot)
+
+	mux.HandleFunc("/cron/create", requireManagementAccess(CreateCron))
+	mux.HandleFunc("/cron/update", requireManagementAccess(UpdateCron))
+	mux.HandleFunc("/cron/update_status", requireManagementAccess(UpdateCronStatus))
+	mux.HandleFunc("/cron/delete", requireManagementAccess(DeleteCron))
+	mux.HandleFunc("/cron/list", requireManagementAccess(GetCrons))
+
+	mux.HandleFunc("/task/list", requireManagementAccess(GetTaskList))
+	mux.HandleFunc("/task/get", requireManagementAccess(GetTaskRun))
+
+	// webhook trigger: POST /webhook/{token}; the exact management routes
+	// below win over the /webhook/ prefix pattern in ServeMux
+	mux.HandleFunc("/webhook/", TriggerWebhook)
+	mux.HandleFunc("/webhook/create", requireManagementAccess(CreateWebhook))
+	mux.HandleFunc("/webhook/update", requireManagementAccess(UpdateWebhook))
+	mux.HandleFunc("/webhook/update_status", requireManagementAccess(UpdateWebhookStatus))
+	mux.HandleFunc("/webhook/delete", requireManagementAccess(DeleteWebhook))
+	mux.HandleFunc("/webhook/list", requireManagementAccess(GetWebhooks))
+
+	mux.HandleFunc("/image", imageHandler)
+
+	return WithRequestContext(mux)
 }
 
 func runTLSServer(wrappedMux http.Handler) error {

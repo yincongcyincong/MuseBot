@@ -14,12 +14,14 @@ import (
 
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
+	"github.com/yincongcyincong/MuseBot/metrics"
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
 func TestMain(m *testing.M) {
 	conf.InitConf()
 	db.InitTable()
+	metrics.RegisterMetrics()
 	os.Exit(m.Run())
 }
 
@@ -116,7 +118,10 @@ func insertTestWebhook(t *testing.T, name, token, tmpl string, status int) int64
 }
 
 func TestTriggerWebhook(t *testing.T) {
-	token := strings.Repeat("ab", 32) // valid 64-char hex
+	token, _, err := generateWebhookToken()
+	if err != nil {
+		t.Fatal(err)
+	}
 	id := insertTestWebhook(t, "trigger_test", token, "event: {{.msg}}", 1)
 	defer func() { _ = db.DeleteWebhookByID(id) }()
 

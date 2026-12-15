@@ -1,0 +1,81 @@
+package websearch
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+type searchTransport func(*http.Request) (*http.Response, error)
+
+func (f searchTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func useSearchTransport(t *testing.T, transport searchTransport) {
+	t.Helper()
+	previous := http.DefaultTransport
+	http.DefaultTransport = transport
+	t.Cleanup(func() { http.DefaultTransport = previous })
+}
+
+func TestSearchHTTPResponseBoundary(t *testing.T) {
+	const limit = 512 * 1024
+	const item = `{"url":"https://example.org","title":"result","snippet":"text","description":"text"}`
+	query := strings.Repeat("搜", 256)
+	for _, tc := range []struct{ provider, key, body string }{
+		{"outcrawl", "OUTCRAWL_API_KEY", `{"hits":[` + item + `]}`},
+		{"sofya", "SOFYA_API_KEY", `{"results":[` + item + `]}`},
+		{"keenable", "KEENABLE_API_KEY", `{"results":[` + item + `]}`},
+		{"specstream", "SPECSTREAM_API_KEY", `{"data":{"sources":[` + item + `]}}`},
+	} {
+		t.Run(tc.provider, func(t *testing.T) {
+			t.Setenv(tc.key, "local-test")
+			body := tc.body + strings.Repeat(" ", limit-len(tc.body))
+			requests := 0
+			useSearchTransport(t, func(r *http.Request) (*http.Response, error) {
+				requests++
+				if r.Body != nil {
+					defer r.Body.Close()
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			run := func() (string, error) {
+				return Search(t.Context(), " "+strings.ToUpper(tc.provider)+" ", Request{Query: " " + query + " "})
+			}
+			output, err := run()
+			require.NoError(t, err)
+			var response Response
+			require.NoError(t, json.Unmarshal([]byte(output), &response))
+			require.Equal(t, query, response.Query)
+			require.Equal(t, []Result{{URL: "https://example.org", Title: "result", Snippet: "text"}}, response.Results)
+			body += " "
+			output, err = run()
+			require.ErrorContains(t, err, "exceeds 524288 bytes")
+			require.Empty(t, output)
+			require.Equal(t, 2, requests, "oversized responses must not trigger a provider switch")
+		})
+	}
+}
+
+func TestSearchRejectsBeforeTransport(t *testing.T) {
+	t.Setenv("OUTCRAWL_API_KEY", "  ")
+	useSearchTransport(t, func(*http.Request) (*http.Response, error) {
+		t.Fatal("invalid search reached transport")
+		return nil, nil
+	})
+	for _, tc := range []struct{ provider, query, reason string }{
+		{"disabled", "example", "disabled"},
+		{"unknown", "example", "unknown"},
+		{"outcrawl", "example", "OUTCRAWL_API_KEY"},
+		{"outcrawl", " ", "query is required"},
+		{"keenable", strings.Repeat("文", 257), "256"},
+	} {
+		output, err := Search(context.Background(), tc.provider, Request{Query: tc.query})
+		require.ErrorContains(t, err, tc.reason)
+		require.Empty(t, output)
+	}
+}

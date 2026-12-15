@@ -228,10 +228,11 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 | 范围 | 仓库内的测试 |
 |---|---|
-| 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [后台代理](admin/controller/proxy_test.go) |
-| 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
-| 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) |
-| MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) |
+| 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [内置工具](conf/builtin_tools_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [OpenAI 与 Ollama](llm/provider_contract_test.go) · [后台代理](admin/controller/proxy_test.go) |
+| 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
+| 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) |
+| MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
+| HTTP 与搜索 | [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [搜索请求与响应限制](websearch/http_test.go) |
 
 在仓库根目录运行 `go test ./... -count=1`。三轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
 

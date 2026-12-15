@@ -12,18 +12,24 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-func TestKnowledgeBaseFileDispatch(t *testing.T) {
+func setupKnowledgeBase(t *testing.T) (string, *sql.DB) {
+	t.Helper()
 	dir := t.TempDir()
 	mem, err := sql.Open("sqlite3", ":memory:")
 	require.NoError(t, err)
-	defer mem.Close()
+	t.Cleanup(func() { mem.Close() })
 	mem.SetMaxOpenConns(1)
 	_, err = mem.Exec(`CREATE TABLE rag_files(id INTEGER PRIMARY KEY, file_name TEXT, file_md5 TEXT, update_time INTEGER, create_time INTEGER, vector_id TEXT, from_bot TEXT, is_deleted INTEGER DEFAULT 0)`)
 	require.NoError(t, err)
 	oldDB, oldConf := db.DB, conf.RagConfInfo
-	defer func() { db.DB, conf.RagConfInfo = oldDB, oldConf }()
+	t.Cleanup(func() { db.DB, conf.RagConfInfo = oldDB, oldConf })
 	db.DB = mem
 	conf.RagConfInfo = &conf.RagConf{KnowledgePath: dir, ChunkSize: 512, ChunkOverlap: 10}
+	return dir, mem
+}
+
+func TestKnowledgeBaseFileDispatch(t *testing.T) {
+	dir, mem := setupKnowledgeBase(t)
 	for name, content := range map[string]string{
 		"a.TxT":       "alpha",
 		"b.csv":       "name,age\nalice,30\n",
