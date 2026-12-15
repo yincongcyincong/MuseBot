@@ -64,9 +64,8 @@ type MCPClient struct {
 	nextReconnect     time.Time
 }
 
-// InitByConfFile loads an mcp.json document and resolves every enabled server
-// into a connectable MCPClientConf.
-func InitByConfFile(configFilePath string) ([]*param.MCPClientConf, error) {
+// ReadConfigFile decodes the stored document without probing or connecting to servers.
+func ReadConfigFile(configFilePath string) (*param.McpClientGoConfig, error) {
 	data, err := os.ReadFile(configFilePath)
 	if err != nil {
 		return nil, err
@@ -74,6 +73,17 @@ func InitByConfFile(configFilePath string) ([]*param.MCPClientConf, error) {
 
 	config := new(param.McpClientGoConfig)
 	if err := json.Unmarshal(data, config); err != nil {
+		return nil, err
+	}
+
+	return config, nil
+}
+
+// InitByConfFile loads an mcp.json document and resolves every enabled server
+// into a connectable MCPClientConf.
+func InitByConfFile(configFilePath string) ([]*param.MCPClientConf, error) {
+	config, err := ReadConfigFile(configFilePath)
+	if err != nil {
 		return nil, err
 	}
 

@@ -483,6 +483,18 @@ func adoptInlineToolBlocks(l *LLM, tools *LLMToolState, blocks []string) bool {
 	return true
 }
 
+// streamRound publishes the current response and reports whether the provider
+// needs to replay tool results in a follow-up request.
+func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time, next func() (LLMStreamChunk, error)) (bool, error) {
+	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
+	msg, hasTools, err := receiveLLMStream(ctx, l, start, next, s)
+	if err != nil {
+		return false, err
+	}
+	sendLLMStreamOutput(l, msg, hasTools)
+	return hasTools && len(s.Results) != 0, nil
+}
+
 func receiveLLMStream(ctx context.Context, l *LLM, roundStart time.Time, next func() (LLMStreamChunk, error), tools *LLMToolState) (*param.MsgInfo, bool, error) {
 	provider, model := l.txtProviderType(), l.Model
 	streamStart := time.Now()

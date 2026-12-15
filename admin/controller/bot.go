@@ -11,7 +11,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -364,26 +363,66 @@ func ListBots(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type botProxy struct {
+	w   http.ResponseWriter
+	r   *http.Request
+	bot *db.Bot
+}
+
+func newBotProxy(w http.ResponseWriter, r *http.Request) *botProxy {
+	bot, err := getBot(r)
+	if err != nil {
+		logger.ErrorCtx(r.Context(), "get bot conf error", "err", err)
+		utils.Failure(r.Context(), w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+		return nil
+	}
+	return &botProxy{w: w, r: r, bot: bot}
+}
+
+// The caller owns the response body. A nil body means the error was already sent.
+func (p *botProxy) request(method, path string) io.ReadCloser {
+	ctx := p.r.Context()
+	var body io.Reader = bytes.NewBuffer(nil)
+	if method == http.MethodPost {
+		body = p.r.Body
+	}
+	req := GetRequest(ctx, method, strings.TrimSuffix(p.bot.Address, "/")+path, body)
+	resp, err := adminUtils.GetCrtClient(p.bot).Do(req)
+	if err != nil {
+		logger.ErrorCtx(ctx, "bot request error", "err", err)
+		utils.Failure(ctx, p.w, p.r, param.CodeServerFail, param.MsgServerFail, err)
+		return nil
+	}
+	return resp.Body
+}
+
+// The admin API passes through only the body, including for non-2xx replies.
+func (p *botProxy) forward(method, path string) {
+	body := p.request(method, path)
+	if body == nil {
+		return
+	}
+	defer body.Close()
+	if _, err := io.Copy(p.w, body); err != nil {
+		ctx := p.r.Context()
+		logger.ErrorCtx(ctx, "copy response body error", "err", err)
+		utils.Failure(ctx, p.w, p.r, param.CodeServerFail, param.MsgServerFail, err)
+	}
+}
+
 func GetBotConf(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/conf/get", bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	body := proxy.request(http.MethodGet, "/conf/get")
+	if body == nil {
 		return
 	}
+	defer body.Close()
 
-	defer resp.Body.Close()
-
-	bodyByte, err := io.ReadAll(resp.Body)
+	bodyByte, err := io.ReadAll(body)
 	httpRes := new(GetBotConfRes)
 	err = json.Unmarshal(bodyByte, httpRes)
 	if err != nil {
@@ -419,60 +458,27 @@ func GetBotConf(w http.ResponseWriter, r *http.Request) {
 }
 
 func AddUserToken(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost,
-		strings.TrimSuffix(botInfo.Address, "/")+"/user/token/add", r.Body))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodPost, "/user/token/add")
 }
 
 func GetBotUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-	err = r.ParseForm()
+	err := r.ParseForm()
 	if err != nil {
 		logger.ErrorCtx(ctx, "parse form error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
 		return
 	}
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/user/list?page=%s&page_size=%s&user_id=%s", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("userId")), bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	path := fmt.Sprintf("/user/list?page=%s&page_size=%s&user_id=%s", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("userId"))
+	proxy.forward(http.MethodGet, path)
 }
 
 func GetBotAdminRecord(w http.ResponseWriter, r *http.Request) {
@@ -488,61 +494,28 @@ func GetBotAdminRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user record error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%d&is_deleted=0&record_type=3",
-			r.FormValue("page"), r.FormValue("pageSize"), userIDValue.(int)*-1), bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user record error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%d&is_deleted=0&record_type=3", r.FormValue("page"), r.FormValue("pageSize"), userIDValue.(int)*-1)
+	proxy.forward(http.MethodGet, path)
 }
 
 func GetBotUserRecord(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user record error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-	err = r.ParseForm()
+	err := r.ParseForm()
 	if err != nil {
 		logger.ErrorCtx(ctx, "parse form error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
 		return
 	}
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%s&record_type=0,1,2,4", r.FormValue("page"),
-			r.FormValue("pageSize"), r.FormValue("userId")), bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot user record error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%s&record_type=0,1,2,4", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("userId"))
+	proxy.forward(http.MethodGet, path)
 }
 
 func GetAllOnlineBot(w http.ResponseWriter, r *http.Request) {
@@ -566,51 +539,27 @@ func GetAllOnlineBot(w http.ResponseWriter, r *http.Request) {
 }
 
 func UpdateBotConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost,
-		strings.TrimSuffix(botInfo.Address, "/")+"/conf/update", r.Body))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodPost, "/conf/update")
 }
 
 func GetBotCommand(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/command/get", bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	body := proxy.request(http.MethodGet, "/command/get")
+	if body == nil {
 		return
 	}
-	defer resp.Body.Close()
+	defer body.Close()
 
 	realRsp := new(utils.Response)
-	err = json.NewDecoder(resp.Body).Decode(realRsp)
+	err := json.NewDecoder(body).Decode(realRsp)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -625,126 +574,65 @@ func GetBotCommand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	utils.Success(ctx, w, r, realRsp.Data)
-
 }
 
 func GetBotMCPConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/get", bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodGet, "/mcp/get")
 }
 
 func UpdateBotMCPConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	name := r.URL.Query().Get("name")
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/update?name="+name, r.Body))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodPost, "/mcp/update?name="+r.URL.Query().Get("name"))
 }
 
 func DeleteBotMCPConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	name := r.URL.Query().Get("name")
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/delete?name="+name, bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "delete bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	body := proxy.request(http.MethodGet, "/mcp/delete?name="+r.URL.Query().Get("name"))
+	if body == nil {
 		return
 	}
+	defer body.Close()
 
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
+	_, _ = io.Copy(w, body)
 }
 
 func DisableBotMCPConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	name := r.URL.Query().Get("name")
-	disable := r.URL.Query().Get("disable")
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/disable?disable="+disable+"&name="+name, bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "delete bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	body := proxy.request(http.MethodGet, "/mcp/disable?disable="+r.URL.Query().Get("disable")+"&name="+r.URL.Query().Get("name"))
+	if body == nil {
 		return
 	}
+	defer body.Close()
 
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
+	_, _ = io.Copy(w, body)
 }
 
 func GetPrepareMCPServer(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/get", bytes.NewBuffer(nil)))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	body := proxy.request(http.MethodGet, "/mcp/get")
+	if body == nil {
 		return
 	}
-	defer resp.Body.Close()
+	defer body.Close()
 
-	byteBody, err := io.ReadAll(resp.Body)
+	byteBody, err := io.ReadAll(body)
 	if err != nil {
 		logger.ErrorCtx(ctx, "read response body error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -775,28 +663,11 @@ func GetPrepareMCPServer(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncMCPServer(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost,
-		strings.TrimSuffix(botInfo.Address, "/")+"/mcp/sync", r.Body))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodPost, "/mcp/sync")
 }
 
 func Communicate(w http.ResponseWriter, r *http.Request) {
@@ -956,70 +827,23 @@ func getBot(r *http.Request) (*db.Bot, error) {
 }
 
 func CompareFlagsWithStructTags(cfg interface{}) map[string]any {
-	v := reflect.ValueOf(cfg)
-	t := reflect.TypeOf(cfg)
-
-	// If it's a pointer, get the element it points to
-	if t.Kind() == reflect.Ptr {
-		if v.IsNil() {
-			logger.Warn("Input is a nil pointer")
-			return nil
-		}
-		v = v.Elem()
-		t = t.Elem()
-	}
-
-	if t.Kind() != reflect.Struct {
-		logger.Warn("Input must be a struct or pointer to struct")
+	res := make(map[string]any)
+	err := utils.VisitConfigFields(cfg, SkipKey, func(key, value string) {
+		res[key] = value
+	})
+	if err != nil {
+		logger.Warn(err.Error())
 		return nil
 	}
-
-	res := make(map[string]any)
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		jsonTag := field.Tag.Get("json")
-		if jsonTag == "" || SkipKey[jsonTag] || jsonTag == "-" {
-			continue
-		}
-
-		structValue := ""
-		switch jsonTag {
-		case "allowed_user_ids", "allowed_group_ids", "admin_user_ids":
-			structValue = utils.MapKeysToString(v.Field(i).Interface())
-		default:
-			structValue = utils.ValueToString(v.Field(i).Interface())
-		}
-
-		res[jsonTag] = structValue
-	}
-
 	return res
 }
 
 func InsertUserRecord(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	botInfo, err := getBot(r)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	proxy := newBotProxy(w, r)
+	if proxy == nil {
 		return
 	}
-
-	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost,
-		strings.TrimSuffix(botInfo.Address, "/")+"/user/insert/record", r.Body))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
-
-	defer resp.Body.Close()
-	_, err = io.Copy(w, resp.Body)
-	if err != nil {
-		logger.ErrorCtx(ctx, "copy response body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-		return
-	}
+	proxy.forward(http.MethodPost, "/user/insert/record")
 }
 
 func GetRequest(ctx context.Context, method, path string, body io.Reader) *http.Request {

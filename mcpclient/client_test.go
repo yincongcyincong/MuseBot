@@ -241,26 +241,27 @@ func TestInitByConfFile(t *testing.T) {
 func TestTransTools(t *testing.T) {
 	tools := []*mcp.Tool{echoTestTool}
 
-	oa := TransToolsToChatGPTFunctionCall(tools)
+	set := CompileTools(tools)
+	oa := set.OpenAITools
 	require.Len(t, oa, 1)
 	assert.Equal(t, "echo", oa[0].Function.Name)
 	oaParams, ok := oa[0].Function.Parameters.(*deepseek.FunctionParameters)
 	require.True(t, ok)
 	assert.Equal(t, []string{"msg"}, oaParams.Required)
 
-	dp := TransToolsToDPFunctionCall(tools)
+	dp := set.DeepseekTools
 	require.Len(t, dp, 1)
 	assert.Equal(t, "echo", dp[0].Function.Name)
 	assert.Equal(t, []string{"msg"}, dp[0].Function.Parameters.Required)
 
-	vol := TransToolsToVolFunctionCall(tools)
+	vol := set.VolTools
 	require.Len(t, vol, 1)
 	assert.Equal(t, "echo", vol[0].Function.Name)
 	volParams, ok := vol[0].Function.Parameters.(map[string]interface{})
 	require.True(t, ok)
 	assert.Equal(t, []string{"msg"}, volParams["required"])
 
-	gm := TransToolsToGeminiFunctionCall(tools)
+	gm := set.GeminiTools
 	require.Len(t, gm, 1)
 	assert.Equal(t, "echo", gm[0].FunctionDeclarations[0].Name)
 	assert.Equal(t, []string{"msg"}, gm[0].FunctionDeclarations[0].Parameters.Required)
@@ -418,4 +419,20 @@ func TestExecToolsHealsDeadConnection(t *testing.T) {
 	after := mc.session
 	mc.mu.RUnlock()
 	assert.NotSame(t, dead, after, "a fresh session must have taken over")
+}
+
+func TestCompileToolsProviderDifferences(t *testing.T) {
+	set := CompileTools([]*mcp.Tool{
+		{Name: "empty"},
+		{Name: "unsupported", InputSchema: map[string]any{"properties": map[string]any{"value": "invalid schema"}}},
+		echoTestTool,
+	})
+	require.Len(t, set.DeepseekTools, 3)
+	require.Len(t, set.VolTools, 3)
+	require.Len(t, set.OpenAITools, 3)
+	assert.Nil(t, set.OpenAITools[0].Function.Parameters)
+	assert.NotNil(t, set.DeepseekTools[0].Function.Parameters)
+	require.Len(t, set.GeminiTools, 2)
+	assert.Equal(t, "empty", set.GeminiTools[0].FunctionDeclarations[0].Name)
+	assert.Equal(t, "echo", set.GeminiTools[1].FunctionDeclarations[0].Name)
 }

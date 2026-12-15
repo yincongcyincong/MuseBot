@@ -295,6 +295,52 @@ func WechatMsgSent(msgId string) {
 	}
 }
 
+func (*WechatRobot) platform() string { return param.Wechat }
+
+func wechatMessageIDs(event contract.EventInterface, text *serverModel.MessageText, image *serverModel.MessageImage, voice *serverModel.MessageVoice) (chatID, msgID, userID string) {
+	if event != nil {
+		chatID = event.GetFromUserName()
+	}
+	switch {
+	case voice != nil:
+		msgID = voice.MsgID
+	case image != nil:
+		msgID = image.MsgID
+	case text != nil:
+		msgID = text.MsgID
+	}
+	return chatID, msgID, chatID
+}
+
+func (w *WechatRobot) messageIDs() (chatID, msgID, userID string) {
+	return wechatMessageIDs(w.Event, w.TextMsg, w.ImageMsg, w.VoiceMsg)
+}
+
+func (w *WechatRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	if conf.BaseConfInfo.WechatActive {
+		resp, err := w.App.CustomerService.Message(ctx, messages.NewText(out.text)).
+			SetTo(w.Event.GetFromUserName()).From(w.Event.GetToUserName()).Send(ctx)
+		if err != nil {
+			logger.ErrorCtx(ctx, "send image fail", "err", err, "resp", resp)
+			return ""
+		}
+	} else {
+		_, msgId, _ := w.Robot.GetChatIdAndMsgIdAndUserID()
+		// NewWechatRobot pre-stores a msgHandling entry for this msgId, so
+		// the finished answer must overwrite it; requiring the key to be
+		// absent made the reply unreachable and every passive answer 500.
+		if msgId != "" {
+			out.text = strings.ReplaceAll(strings.ReplaceAll(out.text, "https://", ""), "http://", "")
+			TencentMsgMap.Store(msgId, &TencentWechatMessage{
+				Msg:       out.text,
+				Status:    msgFinished,
+				StartTime: time.Now(),
+			})
+		}
+	}
+	return ""
+}
+
 func (w *WechatRobot) getPerMsgLen() int {
 	return 1800
 }

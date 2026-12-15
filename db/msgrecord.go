@@ -324,87 +324,43 @@ func GetLastImageRecord(userId string) (*Record, error) {
 	return &record, nil
 }
 
-func GetRecordCount(userId string, isDeleted int, recordType string) (int, error) {
-	var count int
-	query := "SELECT COUNT(*) FROM records"
-	var args []interface{}
+func recordFilter(userID string, isDeleted int, recordType string) (string, []any) {
 	var conditions []string
-
-	if userId != "" {
+	var args []any
+	if userID != "" {
 		conditions = append(conditions, "user_id = ?")
-		args = append(args, userId)
+		args = append(args, userID)
 	}
-
 	if isDeleted >= 0 {
 		conditions = append(conditions, "is_deleted = ?")
 		args = append(args, isDeleted)
 	}
-
 	if recordType != "" {
 		types := strings.Split(recordType, ",")
-		if len(types) > 0 {
-			placeholders := make([]string, len(types))
-			for i := range types {
-				placeholders[i] = "?"
-			}
-			conditions = append(conditions, "record_type IN ("+strings.Join(placeholders, ",")+")")
-			for _, t := range types {
-				args = append(args, strings.TrimSpace(t))
-			}
+		conditions = append(conditions, "record_type IN (?"+strings.Repeat(",?", len(types)-1)+")")
+		for _, t := range types {
+			args = append(args, strings.TrimSpace(t))
 		}
 	}
-
-	if len(conditions) > 0 {
-		query += " WHERE " + strings.Join(conditions, " AND ")
+	if len(conditions) == 0 {
+		return "", nil
 	}
+	return " WHERE " + strings.Join(conditions, " AND "), args
+}
 
-	err := DB.QueryRow(query, args...).Scan(&count)
+func GetRecordCount(userId string, isDeleted int, recordType string) (int, error) {
+	where, args := recordFilter(userId, isDeleted, recordType)
+	var count int
+	err := DB.QueryRow("SELECT COUNT(*) FROM records"+where, args...).Scan(&count)
 	return count, err
 }
 
 func GetRecordList(userId string, page, pageSize, isDeleted int, recordType string) ([]Record, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 10
-	}
-	offset := (page - 1) * pageSize
-
+	where, args := recordFilter(userId, isDeleted, recordType)
 	query := `
 		SELECT id, user_id, question, answer, content, token, is_deleted, create_time, mode, update_time
-		FROM records`
-	var args []interface{}
-	var conditions []string
-
-	if userId != "" {
-		conditions = append(conditions, "user_id = ?")
-		args = append(args, userId)
-	}
-	if isDeleted >= 0 {
-		conditions = append(conditions, "is_deleted = ?")
-		args = append(args, isDeleted)
-	}
-
-	if recordType != "" {
-		types := strings.Split(recordType, ",")
-		if len(types) > 0 {
-			placeholders := make([]string, len(types))
-			for i := range types {
-				placeholders[i] = "?"
-			}
-			conditions = append(conditions, "record_type IN ("+strings.Join(placeholders, ",")+")")
-			for _, t := range types {
-				args = append(args, strings.TrimSpace(t))
-			}
-		}
-	}
-
-	if len(conditions) > 0 {
-		query += " WHERE " + strings.Join(conditions, " AND ")
-	}
-
-	query += " ORDER BY id DESC LIMIT ? OFFSET ?"
+		FROM records` + where + " ORDER BY id DESC LIMIT ? OFFSET ?"
+	pageSize, offset := pageBounds(page, pageSize)
 	args = append(args, pageSize, offset)
 
 	rows, err := DB.Query(query, args...)
@@ -422,66 +378,6 @@ func GetRecordList(userId string, page, pageSize, isDeleted int, recordType stri
 		records = append(records, r)
 	}
 	return records, nil
-}
-
-func GetDailyNewRecords(days int) ([]DailyStat, error) {
-	var query string
-	var intervalSeconds int64
-
-	if days <= 3 {
-		intervalSeconds = 3600 // 每小时
-	} else if days <= 7 {
-		intervalSeconds = 3 * 3600 // 每3小时
-	} else {
-		intervalSeconds = 86400 // 每天
-	}
-
-	if conf.BaseConfInfo.DBType == "mysql" {
-		query = `
-			SELECT
-				FLOOR(create_time / ?) * ? AS time_group,
-				COUNT(*) AS new_count
-			FROM records
-			WHERE create_time >= UNIX_TIMESTAMP(DATE_SUB(NOW(), INTERVAL ? DAY))
-			GROUP BY time_group
-			ORDER BY time_group DESC;
-		`
-	} else if conf.BaseConfInfo.DBType == "sqlite3" {
-		query = `
-			SELECT
-				(create_time / ?) * ? AS time_group,
-				COUNT(*) AS new_count
-			FROM records
-			WHERE create_time >= strftime('%s', date('now', ? || ' days'))
-			GROUP BY time_group
-			ORDER BY time_group DESC;
-		`
-	} else {
-		return nil, fmt.Errorf("unsupported DBType: %s", conf.BaseConfInfo.DBType)
-	}
-
-	var rows *sql.Rows
-	var err error
-	if conf.BaseConfInfo.DBType == "sqlite3" {
-		rows, err = DB.Query(query, intervalSeconds, intervalSeconds, -days)
-	} else {
-		rows, err = DB.Query(query, intervalSeconds, intervalSeconds, days)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var stats []DailyStat
-	for rows.Next() {
-		var stat DailyStat
-		if err := rows.Scan(&stat.Date, &stat.NewCount); err != nil {
-			return nil, err
-		}
-		stats = append(stats, stat)
-	}
-
-	return stats, nil
 }
 
 func UpdateRecordInfo(record *Record) error {

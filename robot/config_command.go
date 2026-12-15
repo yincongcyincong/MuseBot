@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -288,11 +290,7 @@ func conversationMCPSummary() string {
 	if err != nil {
 		return "MCP config unavailable: " + err.Error()
 	}
-	names := make([]string, 0, len(config.McpServers))
-	for name := range config.McpServers {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(config.McpServers))
 	return "configured MCP servers: " + strings.Join(names, ", ")
 }
 
@@ -322,7 +320,7 @@ func (r *RobotInfo) executeMCPAction(action *param.ConversationConfigAction) (st
 	case "delete", "enable", "disable":
 		return changeConversationMCP(r.Ctx, action)
 	case "sync":
-		syncMCPAndSkills()
+		conf.ReloadTools()
 		return "synchronized MCP servers and skills", nil
 	default:
 		return "", fmt.Errorf("unsupported MCP operation %q", action.Operation)
@@ -334,11 +332,7 @@ func conversationMCPList() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	names := make([]string, 0, len(config.McpServers))
-	for name := range config.McpServers {
-		names = append(names, name)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(config.McpServers))
 	parts := make([]string, 0, len(names))
 	for _, name := range names {
 		server := config.McpServers[name]
@@ -370,11 +364,10 @@ func upsertConversationMCP(action *param.ConversationConfigAction) (string, erro
 		return "", fmt.Errorf("MCP url or command is required")
 	}
 	config.McpServers[action.Name] = server
-	server.Description = ""
 	if err := writeMCPConfig(config); err != nil {
 		return "", err
 	}
-	syncMCPAndSkills()
+	conf.ReloadTools()
 	return "set and synchronized MCP server " + action.Name, nil
 }
 
@@ -408,17 +401,13 @@ func changeConversationMCP(ctx context.Context, action *param.ConversationConfig
 	if err := writeMCPConfig(config); err != nil {
 		return "", err
 	}
-	syncMCPAndSkills()
+	conf.ReloadTools()
 	return action.Operation + "d MCP server " + action.Name, nil
 }
 
 func readMCPConfig() (*mcpParam.McpClientGoConfig, error) {
-	data, err := os.ReadFile(*conf.ToolsConfInfo.McpConfPath)
+	config, err := clients.ReadConfigFile(*conf.ToolsConfInfo.McpConfPath)
 	if err != nil {
-		return nil, err
-	}
-	config := new(mcpParam.McpClientGoConfig)
-	if err := json.Unmarshal(data, config); err != nil {
 		return nil, err
 	}
 	if config.McpServers == nil {
@@ -428,22 +417,12 @@ func readMCPConfig() (*mcpParam.McpClientGoConfig, error) {
 }
 
 func writeMCPConfig(config *mcpParam.McpClientGoConfig) error {
-	for _, server := range config.McpServers {
-		if server != nil {
-			server.Description = ""
-		}
-	}
+	config.ClearDescriptions()
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(*conf.ToolsConfInfo.McpConfPath, data, 0644)
-}
-
-func syncMCPAndSkills() {
-	clients.ClearAllMCPClient()
-	conf.TaskTools.Clear()
-	conf.InitTools()
 }
 
 func (r *RobotInfo) executeSkillAction(action *param.ConversationConfigAction, approve llm.TaskApprovalFunc) (string, error) {

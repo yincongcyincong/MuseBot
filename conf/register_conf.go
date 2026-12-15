@@ -28,21 +28,13 @@ func InitRegisterConf() {
 }
 
 func EnvRegisterConf() {
-	if os.Getenv("REGISTER_TYPE") != "" {
-		RegisterConfInfo.Type = os.Getenv("REGISTER_TYPE")
-	}
+	envString(&RegisterConfInfo.Type, "REGISTER_TYPE")
 
-	if os.Getenv("ETCD_URLS") != "" {
-		RegisterConfInfo.EtcdURLs = strings.Split(os.Getenv("ETCD_URLS"), ",")
+	if value := os.Getenv("ETCD_URLS"); value != "" {
+		RegisterConfInfo.EtcdURLs = strings.Split(value, ",")
 	}
-
-	if os.Getenv("ETCD_USERNAME") != "" {
-		RegisterConfInfo.EtcdUsername = os.Getenv("ETCD_USERNAME")
-	}
-
-	if os.Getenv("ETCD_PASSWORD") != "" {
-		RegisterConfInfo.EtcdPassword = os.Getenv("ETCD_PASSWORD")
-	}
+	envString(&RegisterConfInfo.EtcdUsername, "ETCD_USERNAME")
+	envString(&RegisterConfInfo.EtcdPassword, "ETCD_PASSWORD")
 
 	if RegisterConfInfo.Type == "etcd" {
 		RegisterConfInfo.EtcdURLs = strings.Split(RegisterConfInfo.etcdURLs, ",")

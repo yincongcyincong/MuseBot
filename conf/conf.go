@@ -7,7 +7,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -237,43 +236,26 @@ func InitConf() {
 	EnvVideoConf()
 	EnvRegisterConf()
 
-	logConf(*allowedUserIds, *allowedGroupIds, *adminUserIds)
+	BaseConfInfo.AllowedUserIds = mergeIDs(BaseConfInfo.AllowedUserIds, *allowedUserIds)
+	BaseConfInfo.AllowedGroupIds = mergeIDs(BaseConfInfo.AllowedGroupIds, *allowedGroupIds)
+	BaseConfInfo.AdminUserIds = mergeIDs(BaseConfInfo.AdminUserIds, *adminUserIds)
+	logConf()
 	SaveConf()
-
 }
 
-func logConf(allowedUserIds, allowedGroupIds, adminUserIds string) {
-	if BaseConfInfo.AllowedUserIds == nil {
-		BaseConfInfo.AllowedUserIds = make(map[string]bool)
+func mergeIDs(ids map[string]bool, raw string) map[string]bool {
+	if ids == nil {
+		ids = make(map[string]bool)
 	}
-	if BaseConfInfo.AllowedGroupIds == nil {
-		BaseConfInfo.AllowedGroupIds = make(map[string]bool)
-	}
-	if BaseConfInfo.AdminUserIds == nil {
-		BaseConfInfo.AdminUserIds = make(map[string]bool)
-	}
-
-	for _, userIdStr := range strings.Split(allowedUserIds, ",") {
-		if userIdStr == "" {
-			continue
+	for _, id := range strings.Split(raw, ",") {
+		if id != "" {
+			ids[id] = true
 		}
-		BaseConfInfo.AllowedUserIds[userIdStr] = true
 	}
+	return ids
+}
 
-	for _, groupIdStr := range strings.Split(allowedGroupIds, ",") {
-		if groupIdStr == "" {
-			continue
-		}
-		BaseConfInfo.AllowedGroupIds[groupIdStr] = true
-	}
-
-	for _, adminIdStr := range strings.Split(adminUserIds, ",") {
-		if adminIdStr == "" {
-			continue
-		}
-		BaseConfInfo.AdminUserIds[adminIdStr] = true
-	}
-
+func logConf() {
 	logger.Info("CONF", "TelegramBotToken", BaseConfInfo.TelegramBotToken)
 	logger.Info("CONF", "DiscordBotToken", BaseConfInfo.DiscordBotToken)
 	logger.Info("CONF", "SlackBotToken", BaseConfInfo.SlackBotToken)
@@ -438,6 +420,26 @@ func logConf(allowedUserIds, allowedGroupIds, adminUserIds string) {
 	logger.Info("TOOLS_CONF", "McpConfPath", *ToolsConfInfo.McpConfPath)
 }
 
+type configSection struct {
+	name   string
+	target any
+}
+
+// Resolve the current pointers each time. Loading and saving use the same
+// sections, in the order in which persisted settings have always been applied.
+func configSections() []configSection {
+	return []configSection{
+		{"base", BaseConfInfo},
+		{"audio", AudioConfInfo},
+		{"llm", LLMConfInfo},
+		{"photo", PhotoConfInfo},
+		{"rag", RagConfInfo},
+		{"video", VideoConfInfo},
+		{"register", RegisterConfInfo},
+		{"tools", ToolsConfInfo},
+	}
+}
+
 // loadCustomConf applies the json config file given via the -conf flag or the
 // CONFIG env var (the flag wins when both are set). A flat file (top-level
 // base keys only) or the same sectioned layout as the admin-persisted config
@@ -465,41 +467,25 @@ func loadCustomConf(flagValue string) {
 		return
 	}
 
-	section, nested := m["base"]
-	if !nested {
-		// flat file: every top-level key is a base config key
-		section = m
+	if _, nested := m["base"]; !nested {
+		// Flat files contain base settings only.
+		m = map[string]any{"base": m}
 	}
-	sectionMap, ok := section.(map[string]interface{})
-	if !ok {
-		logger.Fatal("invalid config file format", "path", path)
-		return
-	}
-
-	applyLegacyConfKeys(sectionMap)
-	if _, err := TransferMapToConf(sectionMap, BaseConfInfo); err != nil {
-		logger.Fatal("transfer config file to base conf fail", "path", path, "err", err)
-		return
-	}
-
-	if nested {
-		for name, target := range map[string]interface{}{
-			"audio":    AudioConfInfo,
-			"llm":      LLMConfInfo,
-			"photo":    PhotoConfInfo,
-			"rag":      RagConfInfo,
-			"video":    VideoConfInfo,
-			"register": RegisterConfInfo,
-			"tools":    ToolsConfInfo,
-		} {
-			v, ok := m[name].(map[string]interface{})
-			if !ok {
-				continue
-			}
-			if _, err := TransferMapToConf(v, target); err != nil {
-				logger.Fatal("transfer config file to conf fail", "path", path, "section", name, "err", err)
+	for _, section := range configSections() {
+		values, ok := m[section.name].(map[string]any)
+		if !ok {
+			if section.name == "base" {
+				logger.Fatal("invalid config file format", "path", path)
 				return
 			}
+			continue
+		}
+		if section.name == "base" {
+			applyLegacyConfKeys(values)
+		}
+		if _, err := TransferMapToConf(values, section.target); err != nil {
+			logger.Fatal("transfer config file to conf fail", "path", path, "section", section.name, "err", err)
+			return
 		}
 	}
 
@@ -510,276 +496,109 @@ func loadCustomConf(flagValue string) {
 // defaults and any loaded config file. Extracted from InitConf so tests
 // can exercise single variables in isolation.
 func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
-	if os.Getenv("TELEGRAM_BOT_TOKEN") != "" {
-		BaseConfInfo.TelegramBotToken = os.Getenv("TELEGRAM_BOT_TOKEN")
+	envString(&BaseConfInfo.TelegramBotToken, "TELEGRAM_BOT_TOKEN")
+	envString(&BaseConfInfo.ChatAnyWhereToken, "CHAT_ANY_WHERE_TOKEN")
+	envString(&BaseConfInfo.DiscordBotToken, "DISCORD_BOT_TOKEN")
+	envString(&BaseConfInfo.SlackBotToken, "SLACK_BOT_TOKEN")
+	envString(&BaseConfInfo.SlackAppToken, "SLACK_APP_TOKEN")
+	envString(&BaseConfInfo.LarkAPPID, "LARK_APP_ID")
+	envString(&BaseConfInfo.LarkAppSecret, "LARK_APP_SECRET")
+	envString(&BaseConfInfo.DingClientId, "DING_CLIENT_ID")
+	envString(&BaseConfInfo.DingClientSecret, "DING_CLIENT_SECRET")
+	envString(&BaseConfInfo.ComWechatToken, "COM_WECHAT_TOKEN")
+	envString(&BaseConfInfo.WechatToken, "WECHAT_TOKEN")
+	envString(&BaseConfInfo.WechatAppID, "WECHAT_APP_ID")
+	envString(&BaseConfInfo.WechatAppSecret, "WECHAT_APP_SECRET")
+	envString(&BaseConfInfo.WechatEncodingAESKey, "WECHAT_ENCODING_AES_KEY")
+
+	if value := os.Getenv("WECHAT_ACTIVE"); value != "" {
+		BaseConfInfo.WechatActive = value == "true"
 	}
 
-	if os.Getenv("CHAT_ANY_WHERE_TOKEN") != "" {
-		BaseConfInfo.ChatAnyWhereToken = os.Getenv("CHAT_ANY_WHERE_TOKEN")
-	}
+	envString(&BaseConfInfo.ComWechatEncodingAESKey, "COM_WECHAT_ENCODING_AES_KEY")
+	envString(&BaseConfInfo.ComWechatCorpID, "COM_WECHAT_CORP_ID")
+	envString(&BaseConfInfo.ComWechatSecret, "COM_WECHAT_SECRET")
+	envString(&BaseConfInfo.ComWechatAgentID, "COM_WECHAT_AGENT_ID")
 
-	if os.Getenv("DISCORD_BOT_TOKEN") != "" {
-		BaseConfInfo.DiscordBotToken = os.Getenv("DISCORD_BOT_TOKEN")
-	}
+	envString(&BaseConfInfo.QQAppID, "QQ_APP_ID")
+	envString(&BaseConfInfo.QQAppSecret, "QQ_APP_SECRET")
+	envString(&BaseConfInfo.QQOneBotSendToken, "QQ_ONEBOT_SEND_TOKEN", "QQ_ONE_BOT_SEND_TOKEN")
+	envString(&BaseConfInfo.QQOneBotReceiveToken, "QQ_ONEBOT_RECEIVE_TOKEN", "QQ_ONE_BOT_RECEIVE_TOKEN")
+	envString(&BaseConfInfo.QQOneBotHttpServer, "QQ_ONEBOT_HTTP_SERVER", "QQ_ONE_BOT_HTTP_SERVER")
 
-	if os.Getenv("SLACK_BOT_TOKEN") != "" {
-		BaseConfInfo.SlackBotToken = os.Getenv("SLACK_BOT_TOKEN")
-	}
+	envString(&BaseConfInfo.DeepseekToken, "DEEPSEEK_TOKEN")
+	envString(&BaseConfInfo.CustomUrl, "CUSTOM_URL")
+	envString(&BaseConfInfo.OllamaUrl, "OLLAMA_URL")
+	envString(&BaseConfInfo.CustomPath, "CUSTOM_PATH")
+	envString(&BaseConfInfo.BotName, "BOT_NAME")
+	envString(&BaseConfInfo.Type, "TYPE")
+	envString(&BaseConfInfo.VolcAK, "VOLC_AK")
+	envString(&BaseConfInfo.VolcSK, "VOLC_SK")
 
-	if os.Getenv("SLACK_APP_TOKEN") != "" {
-		BaseConfInfo.SlackAppToken = os.Getenv("SLACK_APP_TOKEN")
-	}
+	envString(&BaseConfInfo.DBType, "DB_TYPE")
+	envString(&BaseConfInfo.DBConf, "DB_CONF")
 
-	if os.Getenv("LARK_APP_ID") != "" {
-		BaseConfInfo.LarkAPPID = os.Getenv("LARK_APP_ID")
-	}
-
-	if os.Getenv("LARK_APP_SECRET") != "" {
-		BaseConfInfo.LarkAppSecret = os.Getenv("LARK_APP_SECRET")
-	}
-
-	if os.Getenv("DING_CLIENT_ID") != "" {
-		BaseConfInfo.DingClientId = os.Getenv("DING_CLIENT_ID")
-	}
-
-	if os.Getenv("DING_CLIENT_SECRET") != "" {
-		BaseConfInfo.DingClientSecret = os.Getenv("DING_CLIENT_SECRET")
-	}
-
-	if os.Getenv("COM_WECHAT_TOKEN") != "" {
-		BaseConfInfo.ComWechatToken = os.Getenv("COM_WECHAT_TOKEN")
-	}
-
-	if os.Getenv("WECHAT_TOKEN") != "" {
-		BaseConfInfo.WechatToken = os.Getenv("WECHAT_TOKEN")
-	}
-
-	if os.Getenv("WECHAT_APP_ID") != "" {
-		BaseConfInfo.WechatAppID = os.Getenv("WECHAT_APP_ID")
-	}
-
-	if os.Getenv("WECHAT_APP_SECRET") != "" {
-		BaseConfInfo.WechatAppSecret = os.Getenv("WECHAT_APP_SECRET")
-	}
-
-	if os.Getenv("WECHAT_ENCODING_AES_KEY") != "" {
-		BaseConfInfo.WechatEncodingAESKey = os.Getenv("WECHAT_ENCODING_AES_KEY")
-	}
-
-	if os.Getenv("WECHAT_ACTIVE") != "" {
-		BaseConfInfo.WechatActive = os.Getenv("WECHAT_ACTIVE") == "true"
-	}
-
-	if os.Getenv("COM_WECHAT_ENCODING_AES_KEY") != "" {
-		BaseConfInfo.ComWechatEncodingAESKey = os.Getenv("COM_WECHAT_ENCODING_AES_KEY")
-	}
-
-	if os.Getenv("COM_WECHAT_CORP_ID") != "" {
-		BaseConfInfo.ComWechatCorpID = os.Getenv("COM_WECHAT_CORP_ID")
-	}
-
-	if os.Getenv("COM_WECHAT_SECRET") != "" {
-		BaseConfInfo.ComWechatSecret = os.Getenv("COM_WECHAT_SECRET")
-	}
-
-	if os.Getenv("COM_WECHAT_AGENT_ID") != "" {
-		BaseConfInfo.ComWechatAgentID = os.Getenv("COM_WECHAT_AGENT_ID")
-	}
-
-	if os.Getenv("QQ_APP_ID") != "" {
-		BaseConfInfo.QQAppID = os.Getenv("QQ_APP_ID")
-	}
-
-	if os.Getenv("QQ_APP_SECRET") != "" {
-		BaseConfInfo.QQAppSecret = os.Getenv("QQ_APP_SECRET")
-	}
-
-	if os.Getenv("QQ_ONEBOT_SEND_TOKEN") != "" {
-		BaseConfInfo.QQOneBotSendToken = os.Getenv("QQ_ONEBOT_SEND_TOKEN")
-	} else if os.Getenv("QQ_ONE_BOT_SEND_TOKEN") != "" {
-		// alias matching the flag/json spelling qq_one_bot_send_token
-		BaseConfInfo.QQOneBotSendToken = os.Getenv("QQ_ONE_BOT_SEND_TOKEN")
-	}
-
-	if os.Getenv("QQ_ONEBOT_RECEIVE_TOKEN") != "" {
-		BaseConfInfo.QQOneBotReceiveToken = os.Getenv("QQ_ONEBOT_RECEIVE_TOKEN")
-	} else if os.Getenv("QQ_ONE_BOT_RECEIVE_TOKEN") != "" {
-		BaseConfInfo.QQOneBotReceiveToken = os.Getenv("QQ_ONE_BOT_RECEIVE_TOKEN")
-	}
-
-	if os.Getenv("QQ_ONEBOT_HTTP_SERVER") != "" {
-		BaseConfInfo.QQOneBotHttpServer = os.Getenv("QQ_ONEBOT_HTTP_SERVER")
-	} else if os.Getenv("QQ_ONE_BOT_HTTP_SERVER") != "" {
-		BaseConfInfo.QQOneBotHttpServer = os.Getenv("QQ_ONE_BOT_HTTP_SERVER")
-	}
-
-	if os.Getenv("DEEPSEEK_TOKEN") != "" {
-		BaseConfInfo.DeepseekToken = os.Getenv("DEEPSEEK_TOKEN")
-	}
-
-	if os.Getenv("CUSTOM_URL") != "" {
-		BaseConfInfo.CustomUrl = os.Getenv("CUSTOM_URL")
-	}
-
-	if os.Getenv("OLLAMA_URL") != "" {
-		BaseConfInfo.OllamaUrl = os.Getenv("OLLAMA_URL")
-	}
-
-	if os.Getenv("CUSTOM_PATH") != "" {
-		BaseConfInfo.CustomPath = os.Getenv("CUSTOM_PATH")
-	}
-
-	if os.Getenv("BOT_NAME") != "" {
-		BaseConfInfo.BotName = os.Getenv("BOT_NAME")
-	}
-
-	if os.Getenv("TYPE") != "" {
-		BaseConfInfo.Type = os.Getenv("TYPE")
-	}
-
-	if os.Getenv("VOLC_AK") != "" {
-		BaseConfInfo.VolcAK = os.Getenv("VOLC_AK")
-	}
-
-	if os.Getenv("VOLC_SK") != "" {
-		BaseConfInfo.VolcSK = os.Getenv("VOLC_SK")
-	}
-
-	if os.Getenv("DB_TYPE") != "" {
-		BaseConfInfo.DBType = os.Getenv("DB_TYPE")
-	}
-
-	if os.Getenv("DB_CONF") != "" {
-		BaseConfInfo.DBConf = os.Getenv("DB_CONF")
-	}
-
-	if os.Getenv("ALLOWED_USER_IDS") != "" {
+	if value := os.Getenv("ALLOWED_USER_IDS"); value != "" {
 		BaseConfInfo.AllowedUserIds = make(map[string]bool)
-		*allowedUserIds = os.Getenv("ALLOWED_USER_IDS")
+		*allowedUserIds = value
 	}
 
-	if os.Getenv("ALLOWED_GROUP_IDS") != "" {
+	if value := os.Getenv("ALLOWED_GROUP_IDS"); value != "" {
 		BaseConfInfo.AllowedGroupIds = make(map[string]bool)
-		*allowedGroupIds = os.Getenv("ALLOWED_GROUP_IDS")
+		*allowedGroupIds = value
 	}
-	if os.Getenv("ADMIN_USER_IDS") != "" {
+	if value := os.Getenv("ADMIN_USER_IDS"); value != "" {
 		BaseConfInfo.AdminUserIds = make(map[string]bool)
-		*adminUserIds = os.Getenv("ADMIN_USER_IDS")
+		*adminUserIds = value
 	}
 
-	if os.Getenv("LLM_PROXY") != "" {
-		BaseConfInfo.LLMProxy = os.Getenv("LLM_PROXY")
+	envString(&BaseConfInfo.LLMProxy, "LLM_PROXY")
+	envString(&BaseConfInfo.RobotProxy, "ROBOT_PROXY")
+	envString(&BaseConfInfo.Lang, "LANG")
+	envInt(&BaseConfInfo.TokenPerUser, "TOKEN_PER_USER")
+	envInt(&BaseConfInfo.MaxUserChat, "MAX_USER_CHAT")
+
+	envString(&BaseConfInfo.HTTPHost, "HTTP_HOST")
+
+	if value := os.Getenv("ENABLE_WEBHOOK"); value != "" {
+		BaseConfInfo.EnableWebhook = value == "true"
+	}
+	envInt(&BaseConfInfo.WebhookPayloadMB, "WEBHOOK_PAYLOAD_MB")
+
+	if value := os.Getenv("USE_TOOLS"); value != "" {
+		BaseConfInfo.UseTools = value == "true"
 	}
 
-	if os.Getenv("ROBOT_PROXY") != "" {
-		BaseConfInfo.RobotProxy = os.Getenv("ROBOT_PROXY")
-	}
+	envString(&BaseConfInfo.OpenAIToken, "OPENAI_TOKEN")
+	envString(&BaseConfInfo.GeminiToken, "GEMINI_TOKEN")
+	envString(&BaseConfInfo.VolToken, "VOL_TOKEN")
+	envString(&BaseConfInfo.AliyunToken, "ALIYUN_TOKEN")
+	envString(&BaseConfInfo.ErnieAK, "ERNIE_AK")
+	envString(&BaseConfInfo.ErnieSK, "ERNIE_SK")
 
-	if os.Getenv("LANG") != "" {
-		BaseConfInfo.Lang = os.Getenv("LANG")
-	}
+	envInt(&BaseConfInfo.MaxQAPair, "MAX_QA_PAIR")
+	envString(&BaseConfInfo.Character, "CHARACTER")
+	envString(&BaseConfInfo.CrtFile, "CRT_FILE")
+	envString(&BaseConfInfo.KeyFile, "KEY_FILE")
+	envString(&BaseConfInfo.CaFile, "CA_FILE")
+	envString(&BaseConfInfo.MediaType, "MEDIA_TYPE")
 
-	if os.Getenv("TOKEN_PER_USER") != "" {
-		BaseConfInfo.TokenPerUser, _ = strconv.Atoi(os.Getenv("TOKEN_PER_USER"))
+	if value := os.Getenv("SMART_MODE"); value != "" {
+		BaseConfInfo.SmartMode = value == "true"
 	}
+	envInt(&BaseConfInfo.ContextExpireTime, "CONTEXT_EXPIRE_TIME")
 
-	if os.Getenv("MAX_USER_CHAT") != "" {
-		BaseConfInfo.MaxUserChat, _ = strconv.Atoi(os.Getenv("MAX_USER_CHAT"))
+	if value := os.Getenv("ENABLE_AUTO_COMPRESS"); value != "" {
+		BaseConfInfo.EnableAutoCompress = value == "true"
 	}
-
-	if os.Getenv("HTTP_HOST") != "" {
-		BaseConfInfo.HTTPHost = os.Getenv("HTTP_HOST")
-	}
-
-	if os.Getenv("ENABLE_WEBHOOK") != "" {
-		BaseConfInfo.EnableWebhook = os.Getenv("ENABLE_WEBHOOK") == "true"
-	}
-
-	if os.Getenv("WEBHOOK_PAYLOAD_MB") != "" {
-		BaseConfInfo.WebhookPayloadMB, _ = strconv.Atoi(os.Getenv("WEBHOOK_PAYLOAD_MB"))
-	}
-
-	if os.Getenv("USE_TOOLS") != "" {
-		BaseConfInfo.UseTools = os.Getenv("USE_TOOLS") == "true"
-	}
-
-	if os.Getenv("OPENAI_TOKEN") != "" {
-		BaseConfInfo.OpenAIToken = os.Getenv("OPENAI_TOKEN")
-	}
-
-	if os.Getenv("GEMINI_TOKEN") != "" {
-		BaseConfInfo.GeminiToken = os.Getenv("GEMINI_TOKEN")
-	}
-
-	if os.Getenv("VOL_TOKEN") != "" {
-		BaseConfInfo.VolToken = os.Getenv("VOL_TOKEN")
-	}
-
-	if os.Getenv("ALIYUN_TOKEN") != "" {
-		BaseConfInfo.AliyunToken = os.Getenv("ALIYUN_TOKEN")
-	}
-
-	if os.Getenv("ERNIE_AK") != "" {
-		BaseConfInfo.ErnieAK = os.Getenv("ERNIE_AK")
-	}
-
-	if os.Getenv("ERNIE_SK") != "" {
-		BaseConfInfo.ErnieSK = os.Getenv("ERNIE_SK")
-	}
-
-	if os.Getenv("MAX_QA_PAIR") != "" {
-		BaseConfInfo.MaxQAPair, _ = strconv.Atoi(os.Getenv("MAX_QA_PAIR"))
-	}
-
-	if os.Getenv("CHARACTER") != "" {
-		BaseConfInfo.Character = os.Getenv("CHARACTER")
-	}
-
-	if os.Getenv("CRT_FILE") != "" {
-		BaseConfInfo.CrtFile = os.Getenv("CRT_FILE")
-	}
-
-	if os.Getenv("KEY_FILE") != "" {
-		BaseConfInfo.KeyFile = os.Getenv("KEY_FILE")
-	}
-
-	if os.Getenv("CA_FILE") != "" {
-		BaseConfInfo.CaFile = os.Getenv("CA_FILE")
-	}
-
-	if os.Getenv("MEDIA_TYPE") != "" {
-		BaseConfInfo.MediaType = os.Getenv("MEDIA_TYPE")
-	}
-
-	if os.Getenv("SMART_MODE") != "" {
-		BaseConfInfo.SmartMode = os.Getenv("SMART_MODE") == "true"
-	}
-
-	if os.Getenv("CONTEXT_EXPIRE_TIME") != "" {
-		BaseConfInfo.ContextExpireTime, _ = strconv.Atoi(os.Getenv("CONTEXT_EXPIRE_TIME"))
-	}
-
-	if os.Getenv("ENABLE_AUTO_COMPRESS") != "" {
-		BaseConfInfo.EnableAutoCompress = os.Getenv("ENABLE_AUTO_COMPRESS") == "true"
-	}
-
-	if os.Getenv("COMPRESS_THRESHOLD") != "" {
-		BaseConfInfo.CompressThreshold, _ = strconv.Atoi(os.Getenv("COMPRESS_THRESHOLD"))
-	}
-
-	if os.Getenv("COMPRESS_KEEP_PAIRS") != "" {
-		BaseConfInfo.CompressKeepPairs, _ = strconv.Atoi(os.Getenv("COMPRESS_KEEP_PAIRS"))
-	}
+	envInt(&BaseConfInfo.CompressThreshold, "COMPRESS_THRESHOLD")
+	envInt(&BaseConfInfo.CompressKeepPairs, "COMPRESS_KEEP_PAIRS")
 
 	if v := os.Getenv("ENABLE_MEMORY"); v != "" {
 		BaseConfInfo.EnableMemory = v != "false"
 	}
-	if os.Getenv("MEMORY_MAX_COUNT") != "" {
-		BaseConfInfo.MemoryMaxCount, _ = strconv.Atoi(os.Getenv("MEMORY_MAX_COUNT"))
-	}
-	if os.Getenv("MEMORY_INTERVAL") != "" {
-		BaseConfInfo.MemoryInterval, _ = strconv.Atoi(os.Getenv("MEMORY_INTERVAL"))
-	}
+	envInt(&BaseConfInfo.MemoryMaxCount, "MEMORY_MAX_COUNT")
+	envInt(&BaseConfInfo.MemoryInterval, "MEMORY_INTERVAL")
 	if v := os.Getenv("ENABLE_TYPING"); v != "" {
 		BaseConfInfo.EnableTyping = v != "false"
 	}
@@ -789,64 +608,37 @@ func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 	if v := os.Getenv("ENABLE_FAILOVER"); v != "" {
 		BaseConfInfo.EnableFailover = v != "false"
 	}
-	if os.Getenv("FAILOVER_PROVIDERS") != "" {
-		BaseConfInfo.FailoverProviders = os.Getenv("FAILOVER_PROVIDERS")
+
+	envString(&BaseConfInfo.FailoverProviders, "FAILOVER_PROVIDERS")
+	envString(&BaseConfInfo.UtilityType, "UTILITY_TYPE")
+	envString(&BaseConfInfo.UtilityModel, "UTILITY_MODEL")
+	envString(&BaseConfInfo.Powered, "POWERED")
+
+	if value := os.Getenv("SEND_MCP_RES"); value != "" {
+		BaseConfInfo.SendMcpRes = value == "true"
 	}
-	if os.Getenv("UTILITY_TYPE") != "" {
-		BaseConfInfo.UtilityType = os.Getenv("UTILITY_TYPE")
+	envString(&BaseConfInfo.DefaultModel, "DEFAULT_MODEL")
+
+	envInt(&BaseConfInfo.LLMRetryTimes, "LLM_RETRY_TIMES")
+	envInt(&BaseConfInfo.LLMRetryInterval, "LLM_RETRY_INTERVAL")
+
+	if value := os.Getenv("LLM_OPTION_PARAM"); value != "" {
+		BaseConfInfo.LLMOptionParam = value == "true"
 	}
-	if os.Getenv("UTILITY_MODEL") != "" {
-		BaseConfInfo.UtilityModel = os.Getenv("UTILITY_MODEL")
+	envString(&BaseConfInfo.ImagePath, "IMAGE_PATH")
+	envInt(&BaseConfInfo.MediaRetentionDays, "MEDIA_RETENTION_DAYS")
+
+	if value := os.Getenv("IS_STREAMING"); value != "" {
+		BaseConfInfo.IsStreaming = value == "true"
 	}
 
-	if os.Getenv("POWERED") != "" {
-		BaseConfInfo.Powered = os.Getenv("POWERED")
+	if value := os.Getenv("TASK_AUTO_APPROVE"); value != "" {
+		BaseConfInfo.TaskAutoApprove = value == "true"
 	}
+	envLimit(&BaseConfInfo.TaskMaxExecLoops, "TASK_MAX_EXECUTION_LOOPS")
 
-	if os.Getenv("SEND_MCP_RES") != "" {
-		BaseConfInfo.SendMcpRes = os.Getenv("SEND_MCP_RES") == "true"
-	}
-
-	if os.Getenv("DEFAULT_MODEL") != "" {
-		BaseConfInfo.DefaultModel = os.Getenv("DEFAULT_MODEL")
-	}
-
-	if os.Getenv("LLM_RETRY_TIMES") != "" {
-		BaseConfInfo.LLMRetryTimes, _ = strconv.Atoi(os.Getenv("LLM_RETRY_TIMES"))
-	}
-
-	if os.Getenv("LLM_RETRY_INTERVAL") != "" {
-		BaseConfInfo.LLMRetryInterval, _ = strconv.Atoi(os.Getenv("LLM_RETRY_INTERVAL"))
-	}
-
-	if os.Getenv("LLM_OPTION_PARAM") != "" {
-		BaseConfInfo.LLMOptionParam = os.Getenv("LLM_OPTION_PARAM") == "true"
-	}
-
-	if os.Getenv("IMAGE_PATH") != "" {
-		BaseConfInfo.ImagePath = os.Getenv("IMAGE_PATH")
-	}
-
-	if os.Getenv("MEDIA_RETENTION_DAYS") != "" {
-		BaseConfInfo.MediaRetentionDays, _ = strconv.Atoi(os.Getenv("MEDIA_RETENTION_DAYS"))
-	}
-
-	if os.Getenv("IS_STREAMING") != "" {
-		BaseConfInfo.IsStreaming = os.Getenv("IS_STREAMING") == "true"
-	}
-
-	if os.Getenv("TASK_AUTO_APPROVE") != "" {
-		BaseConfInfo.TaskAutoApprove = os.Getenv("TASK_AUTO_APPROVE") == "true"
-	}
-
-	if os.Getenv("TASK_MAX_EXECUTION_LOOPS") != "" {
-		if loops, err := strconv.Atoi(os.Getenv("TASK_MAX_EXECUTION_LOOPS")); err == nil {
-			BaseConfInfo.TaskMaxExecLoops = loops
-		}
-	}
-
-	if os.Getenv("SEND_MCP_MEDIA_TO_LLM") != "" {
-		BaseConfInfo.SendMcpMediaToLLM = os.Getenv("SEND_MCP_MEDIA_TO_LLM") == "true"
+	if value := os.Getenv("SEND_MCP_MEDIA_TO_LLM"); value != "" {
+		BaseConfInfo.SendMcpMediaToLLM = value == "true"
 	}
 }
 
@@ -898,62 +690,18 @@ func loadConf() bool {
 
 	hasNewField := false
 
-	applyLegacyConfKeys(AllConf["base"].(map[string]interface{}))
-	newField, err := TransferMapToConf(AllConf["base"].(map[string]interface{}), BaseConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to base conf", "err", err)
-		return false
+	for _, section := range configSections() {
+		values := AllConf[section.name].(map[string]any)
+		if section.name == "base" {
+			applyLegacyConfKeys(values)
+		}
+		newField, err := TransferMapToConf(values, section.target)
+		if err != nil {
+			logger.Error("Failed to transfer map to "+section.name+" conf", "err", err)
+			return false
+		}
+		hasNewField = hasNewField || newField
 	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["audio"].(map[string]interface{}), AudioConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to audio conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["llm"].(map[string]interface{}), LLMConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to llm conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["photo"].(map[string]interface{}), PhotoConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to photo conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["rag"].(map[string]interface{}), RagConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to rag conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["video"].(map[string]interface{}), VideoConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to video conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["register"].(map[string]interface{}), RegisterConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to register conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
-
-	newField, err = TransferMapToConf(AllConf["tools"].(map[string]interface{}), ToolsConfInfo)
-	if err != nil {
-		logger.Error("Failed to transfer map to tools conf", "err", err)
-		return false
-	}
-	hasNewField = hasNewField || newField
 
 	// New fields were added to the config structs but are missing from the
 	// persisted file. Re-write the file so the new fields are stored with their
@@ -973,14 +721,9 @@ func SaveConf() {
 	saveConfMutex.Lock()
 	defer saveConfMutex.Unlock()
 
-	AllConf["base"] = BaseConfInfo
-	AllConf["audio"] = AudioConfInfo
-	AllConf["llm"] = LLMConfInfo
-	AllConf["photo"] = PhotoConfInfo
-	AllConf["rag"] = RagConfInfo
-	AllConf["video"] = VideoConfInfo
-	AllConf["register"] = RegisterConfInfo
-	AllConf["tools"] = ToolsConfInfo
+	for _, section := range configSections() {
+		AllConf[section.name] = section.target
+	}
 
 	fileName := getSaveConf(map[string]string{
 		"bot_name":  BaseConfInfo.BotName,

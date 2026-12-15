@@ -22,6 +22,19 @@ func docExt(fileName string) string {
 	return strings.ToLower(filepath.Ext(fileName))
 }
 
+// Both chat attachments and knowledge files support random access for PDFs.
+type documentSource interface {
+	io.Reader
+	io.ReaderAt
+}
+
+var documentLoaders = map[string]func(documentSource, int64) documentloaders.Loader{
+	".txt":  func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewText(r) },
+	".pdf":  func(r documentSource, size int64) documentloaders.Loader { return documentloaders.NewPDF(r, size) },
+	".csv":  func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewCSV(r) },
+	".html": func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewHTML(r) },
+}
+
 // ParseDocument extracts the plain text of a chat document for LLM context.
 // It mirrors the loader choice of the rag knowledge base but skips chunking:
 // the whole text is returned, truncated to MaxDocTextLen. Unknown extensions
@@ -36,23 +49,18 @@ func ParseDocument(fileName string, r io.Reader) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	var loader documentloaders.Loader
-	switch docExt(fileName) {
-	case ".txt":
-		loader = documentloaders.NewText(bytes.NewReader(data))
-	case ".pdf":
-		loader = documentloaders.NewPDF(bytes.NewReader(data), int64(len(data)))
-	case ".csv":
-		loader = documentloaders.NewCSV(bytes.NewReader(data))
-	case ".html", ".htm":
-		loader = documentloaders.NewHTML(bytes.NewReader(data))
-	default:
+	ext := docExt(fileName)
+	if ext == ".htm" {
+		ext = ".html"
+	}
+	newLoader := documentLoaders[ext]
+	if newLoader == nil {
 		if !utils.LooksLikeText(data) {
 			return "", fmt.Errorf("unsupported document type: %s", fileName)
 		}
-		loader = documentloaders.NewText(bytes.NewReader(data))
+		newLoader = documentLoaders[".txt"]
 	}
-
+	loader := newLoader(bytes.NewReader(data), int64(len(data)))
 	docs, err := loader.Load(ctx)
 	if err != nil {
 		return "", fmt.Errorf("load document fail: %w", err)

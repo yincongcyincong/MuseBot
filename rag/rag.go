@@ -17,7 +17,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/logger"
 	"github.com/yincongcyincong/MuseBot/param"
 	"github.com/yincongcyincong/MuseBot/utils"
-	"github.com/yincongcyincong/langchaingo/documentloaders"
 	"github.com/yincongcyincong/langchaingo/embeddings"
 	"github.com/yincongcyincong/langchaingo/llms/ernie"
 	"github.com/yincongcyincong/langchaingo/llms/googleai"
@@ -191,45 +190,11 @@ func handleKnowledgeBase(ctx context.Context) ([]schema.Document, error) {
 		return nil, err
 	}
 
-	return handleEntry(ctx, entries)
-
-}
-
-func handleEntry(ctx context.Context, entries []os.DirEntry) ([]schema.Document, error) {
-	var err error
-	res := make([]schema.Document, 0)
+	docs := make([]schema.Document, 0)
 	for _, entry := range entries {
-		if !entry.IsDir() {
-			var docs []schema.Document
-			switch {
-			case strings.HasSuffix(strings.ToLower(entry.Name()), ".txt"):
-				docs, err = handleTextDoc(ctx, entry)
-				if err != nil {
-					logger.ErrorCtx(ctx, "handle text doc fail", "err", err)
-				}
-			case strings.HasSuffix(strings.ToLower(entry.Name()), ".pdf"):
-				docs, err = handlePDFDoc(ctx, entry)
-				if err != nil {
-					logger.ErrorCtx(ctx, "handle pdf doc fail", "err", err)
-				}
-			case strings.HasSuffix(strings.ToLower(entry.Name()), ".csv"):
-				docs, err = handleCSVDoc(ctx, entry)
-				if err != nil {
-					logger.ErrorCtx(ctx, "handle csv doc fail", "err", err)
-				}
-			case strings.HasSuffix(strings.ToLower(entry.Name()), ".html"):
-				docs, err = handleHTMLDoc(ctx, entry)
-				if err != nil {
-					logger.ErrorCtx(ctx, "handle html doc fail", "err", err)
-				}
-			}
-			if len(docs) > 0 {
-				res = append(res, docs...)
-			}
-		}
+		docs = append(docs, loadKnowledgeFile(ctx, entry)...)
 	}
-
-	return res, nil
+	return docs, nil
 }
 
 func initOpenAIEmbedding() (embeddings.Embedder, error) {
@@ -294,7 +259,7 @@ func initGeminiEmbedding(ctx context.Context) (embeddings.Embedder, error) {
 	return embedder, err
 }
 
-func getFileResource(ctx context.Context, entry os.DirEntry) (*os.File, string, error) {
+func getFileResource(entry os.DirEntry) (*os.File, string, error) {
 	fullPath := filepath.Join(conf.RagConfInfo.KnowledgePath, entry.Name())
 
 	fileMd5, err := utils.FileToMd5(fullPath)
@@ -328,72 +293,37 @@ func getFileResource(ctx context.Context, entry os.DirEntry) (*os.File, string, 
 	return f, fileMd5, err
 }
 
-func handleTextDoc(ctx context.Context, entry os.DirEntry) ([]schema.Document, error) {
-	f, fMd5, err := getFileResource(ctx, entry)
+// Unsupported entries must not create database records. A bad document
+// is logged and skipped without interrupting the rest of the scan.
+func loadKnowledgeFile(ctx context.Context, entry os.DirEntry) []schema.Document {
+	if entry.IsDir() {
+		return nil
+	}
+	ext := docExt(entry.Name())
+	newLoader := documentLoaders[ext]
+	if newLoader == nil {
+		return nil
+	}
+	f, fMd5, err := getFileResource(entry)
 	if err != nil {
-		logger.ErrorCtx(ctx, "read file fail", "err", err)
-		return nil, err
+		logger.ErrorCtx(ctx, "read file fail", "file", entry.Name(), "err", err)
+		return nil
 	}
 	if f == nil {
-		return nil, nil
+		return nil
 	}
 	defer f.Close()
 
-	loader := documentloaders.NewText(f)
-	return saveDocIntoStore(ctx, loader, fMd5, entry)
-}
-
-func handlePDFDoc(ctx context.Context, entry os.DirEntry) ([]schema.Document, error) {
-	f, fMd5, err := getFileResource(ctx, entry)
-	if err != nil {
-		logger.ErrorCtx(ctx, "read file fail", "err", err)
-		return nil, err
+	var size int64
+	if ext == ".pdf" {
+		info, err := f.Stat()
+		if err != nil {
+			logger.ErrorCtx(ctx, "get file stat fail", "err", err)
+			return nil
+		}
+		size = info.Size()
 	}
-	if f == nil {
-		return nil, nil
-	}
-	defer f.Close()
-
-	finfo, err := f.Stat()
-	if err != nil {
-		logger.ErrorCtx(ctx, "get file stat fail", "err", err)
-		return nil, err
-	}
-	loader := documentloaders.NewPDF(f, finfo.Size())
-	return saveDocIntoStore(ctx, loader, fMd5, entry)
-}
-
-func handleCSVDoc(ctx context.Context, entry os.DirEntry) ([]schema.Document, error) {
-	f, fMd5, err := getFileResource(ctx, entry)
-	if err != nil {
-		logger.ErrorCtx(ctx, "read file fail", "err", err)
-		return nil, err
-	}
-	if f == nil {
-		return nil, nil
-	}
-	defer f.Close()
-
-	loader := documentloaders.NewCSV(f)
-	return saveDocIntoStore(ctx, loader, fMd5, entry)
-}
-
-func handleHTMLDoc(ctx context.Context, entry os.DirEntry) ([]schema.Document, error) {
-	f, fMd5, err := getFileResource(ctx, entry)
-	if err != nil {
-		logger.ErrorCtx(ctx, "read file fail", "err", err)
-		return nil, err
-	}
-	if f == nil {
-		return nil, nil
-	}
-	defer f.Close()
-
-	loader := documentloaders.NewHTML(f)
-	return saveDocIntoStore(ctx, loader, fMd5, entry)
-}
-
-func saveDocIntoStore(ctx context.Context, loader documentloaders.Loader, fMd5 string, entry os.DirEntry) ([]schema.Document, error) {
+	loader := newLoader(f, size)
 	splitter := textsplitter.NewRecursiveCharacter(
 		textsplitter.WithChunkSize(conf.RagConfInfo.ChunkSize),
 		textsplitter.WithChunkOverlap(conf.RagConfInfo.ChunkOverlap),
@@ -402,8 +332,8 @@ func saveDocIntoStore(ctx context.Context, loader documentloaders.Loader, fMd5 s
 
 	docs, err := loader.LoadAndSplit(ctx, splitter)
 	if err != nil {
-		logger.ErrorCtx(ctx, "get rag docs fail: %v", err)
-		return nil, err
+		logger.ErrorCtx(ctx, "get rag docs fail", "file", entry.Name(), "err", err)
+		return nil
 	}
 
 	for _, doc := range docs {
@@ -411,7 +341,7 @@ func saveDocIntoStore(ctx context.Context, loader documentloaders.Loader, fMd5 s
 		doc.Metadata["file_md5"] = fMd5
 	}
 
-	return docs, nil
+	return docs
 }
 
 func CheckDirChange() {
@@ -503,11 +433,7 @@ func InsertDoc(ctx context.Context, event fsnotify.Event) {
 		logger.ErrorCtx(ctx, "find dir entry fail", "err", err)
 		return
 	}
-	docs, err := handleEntry(ctx, []os.DirEntry{entry})
-	if err != nil {
-		logger.ErrorCtx(ctx, "handle entry fail", "err", err)
-		return
-	}
+	docs := loadKnowledgeFile(ctx, entry)
 	if len(docs) > 0 {
 		if err = insertVectorDb(ctx, docs); err != nil {
 			logger.ErrorCtx(ctx, "insert vector data fail", "err", err)

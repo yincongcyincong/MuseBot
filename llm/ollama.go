@@ -73,33 +73,25 @@ func (o *OllamaReq) Send(ctx context.Context, l *LLM) error {
 	}
 	defer stream.Close()
 
-	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
-
-	msgInfoContent, hasTools, err := receiveLLMStream(ctx, l, start, func() (LLMStreamChunk, error) {
+	replay, err := o.Tools.streamRound(ctx, l, start, func() (LLMStreamChunk, error) {
 		response, err := Receive(stream)
 		if err != nil {
 			return LLMStreamChunk{}, err
 		}
 		return normalizeOllamaStreamChunk(response), nil
-	}, &o.Tools)
-	if err != nil {
+	})
+	if err != nil || !replay {
 		return err
 	}
-
-	sendLLMStreamOutput(l, msgInfoContent, hasTools)
-	if hasTools && len(o.Tools.Results) != 0 {
-		assistantMessage := deepseek.ChatCompletionMessage{
-			Role:      deepseek.ChatMessageRoleAssistant,
-			Content:   l.WholeContent,
-			ToolCalls: deepseekToolCalls(o.Tools.Calls),
-		}
-		o.OllamaMsgs = append(o.OllamaMsgs, assistantMessage)
-		o.OllamaMsgs = append(o.OllamaMsgs, deepseekToolMessages(o.Tools.Results)...)
-		o.Tools.reset()
-		return o.Send(ctx, l)
+	assistantMessage := deepseek.ChatCompletionMessage{
+		Role:      deepseek.ChatMessageRoleAssistant,
+		Content:   l.WholeContent,
+		ToolCalls: deepseekToolCalls(o.Tools.Calls),
 	}
-
-	return nil
+	o.OllamaMsgs = append(o.OllamaMsgs, assistantMessage)
+	o.OllamaMsgs = append(o.OllamaMsgs, deepseekToolMessages(o.Tools.Results)...)
+	o.Tools.reset()
+	return o.Send(ctx, l)
 }
 
 func deepseekToolCalls(calls []LLMToolCall) []deepseek.ToolCall {
@@ -182,16 +174,6 @@ func (o *OllamaReq) AppendMessages(client LLMClient) {
 }
 
 func (o *OllamaReq) GetMessage(role, msg string) {
-	if len(o.OllamaMsgs) == 0 {
-		o.OllamaMsgs = []deepseek.ChatCompletionMessage{
-			{
-				Role:    role,
-				Content: msg,
-			},
-		}
-		return
-	}
-
 	o.OllamaMsgs = append(o.OllamaMsgs, deepseek.ChatCompletionMessage{
 		Role:    role,
 		Content: msg,

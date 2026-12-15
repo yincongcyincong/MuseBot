@@ -325,13 +325,24 @@ func SilkToWav(silkBytes []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func runAudioFFmpeg(input []byte, stderrPrefix string, args ...string) ([]byte, error) {
+	cmd := exec.Command("ffmpeg", args...)
+	cmd.Stdin = bytes.NewReader(input)
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("ffmpeg error: %v, %s%s", err, stderrPrefix, stderr.String())
+	}
+	return out.Bytes(), nil
+}
+
 func SilkToMp3(silkBytes []byte) ([]byte, error) {
 	pcm, err := silk.DecodeSilkBuffToPcm(silkBytes, 16000)
 	if err != nil {
 		return nil, err
 	}
 
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(pcm, "details: ",
 		"-f", "s16le",
 		"-ar", "16000",
 		"-ac", "1",
@@ -341,22 +352,10 @@ func SilkToMp3(silkBytes []byte) ([]byte, error) {
 		"-f", "mp3",
 		"pipe:1",
 	)
-	cmd.Stdin = bytes.NewReader(pcm)
-
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, details: %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func AmrToOgg(amrData []byte) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(amrData, "details: ",
 		"-f", "amr",
 		"-i", "pipe:0",
 		"-ar", "16000",
@@ -364,45 +363,19 @@ func AmrToOgg(amrData []byte) ([]byte, error) {
 		"-f", "ogg",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(amrData)
-
-	var out bytes.Buffer
-	cmd.Stdout = &out
-
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, details: %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func OGGToMP3(oggBytes []byte) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(oggBytes, "",
 		"-i", "pipe:0",
 		"-acodec", "libmp3lame",
 		"-f", "mp3",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(oggBytes)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func PCMToAMR(pcmData []byte, sampleRate int, channels int) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(pcmData, "",
 		"-f", "s16le",
 		"-ar", fmt.Sprintf("%d", sampleRate),
 		"-ac", fmt.Sprintf("%d", channels),
@@ -413,23 +386,10 @@ func PCMToAMR(pcmData []byte, sampleRate int, channels int) ([]byte, error) {
 		"-f", "amr",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(pcmData)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func PCMToOpus(pcmData []byte, sampleRate int, channels int) ([]byte, error) {
-	cmd := exec.Command(
-		"ffmpeg",
+	return runAudioFFmpeg(pcmData, "",
 		"-f", "s16le",
 		"-ar", fmt.Sprintf("%d", sampleRate),
 		"-ac", fmt.Sprintf("%d", channels),
@@ -440,24 +400,10 @@ func PCMToOpus(pcmData []byte, sampleRate int, channels int) ([]byte, error) {
 		"-f", "opus",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(pcmData)
-
-	var out bytes.Buffer
-	cmd.Stdout = &out
-
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func PCMToOGG(pcmBytes []byte, sampleRate int) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(pcmBytes, "",
 		"-f", "s16le",
 		"-ar", fmt.Sprintf("%d", sampleRate),
 		"-ac", "1",
@@ -466,23 +412,10 @@ func PCMToOGG(pcmBytes []byte, sampleRate int) ([]byte, error) {
 		"-f", "ogg",
 		"-",
 	)
-
-	cmd.Stdin = bytes.NewReader(pcmBytes)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	err := cmd.Run()
-	if err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func PCMToMP3(pcmBytes []byte, sampleRate int, channels int) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(pcmBytes, "",
 		"-f", "s16le",
 		"-ar", fmt.Sprintf("%d", sampleRate),
 		"-ac", fmt.Sprintf("%d", channels),
@@ -490,44 +423,20 @@ func PCMToMP3(pcmBytes []byte, sampleRate int, channels int) ([]byte, error) {
 		"-f", "mp3",
 		"-",
 	)
-
-	cmd.Stdin = bytes.NewReader(pcmBytes)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func MP4ToMP3(mp4Bytes []byte) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(mp4Bytes, "",
 		"-i", "pipe:0",
 		"-vn",
 		"-acodec", "libmp3lame",
 		"-f", "mp3",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(mp4Bytes)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func AmrToMp3(amrData []byte) ([]byte, error) {
-	cmd := exec.Command("ffmpeg",
+	return runAudioFFmpeg(amrData, "details: ",
 		"-f", "amr",
 		"-i", "pipe:0",
 		"-ar", "16000",
@@ -537,20 +446,6 @@ func AmrToMp3(amrData []byte) ([]byte, error) {
 		"-f", "mp3",
 		"pipe:1",
 	)
-
-	cmd.Stdin = bytes.NewReader(amrData)
-
-	var out bytes.Buffer
-	cmd.Stdout = &out
-
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("ffmpeg error: %v, details: %s", err, stderr.String())
-	}
-
-	return out.Bytes(), nil
 }
 
 func TruncateText(text string, maxBytes int) string {
@@ -577,20 +472,7 @@ func PCMDuration(fileSize, sampleRate, channels, bitDepth int) int {
 }
 
 func GetAudioData(encoding string, data []byte) ([]byte, error) {
-	switch encoding {
-	case "amr":
-		return PCMToAMR(data, 24000, 1)
-	case "ogg_opus":
-		return PCMToOGG(data, 24000)
-	case "opus":
-		return PCMToOpus(data, 24000, 1)
-	case "mp3":
-		return PCMToMP3(data, 24000, 1)
-	case "silk":
-		return silk.EncodePcmBuffToSilk(data, 24000, 1, true)
-	}
-
-	return data, nil
+	return GetAudioDataDetail(encoding, data, 24000, 1)
 }
 
 func GetAudioDataDetail(encoding string, data []byte, sampleRate int, channels int) ([]byte, error) {

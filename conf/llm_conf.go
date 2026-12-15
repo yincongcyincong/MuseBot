@@ -2,8 +2,6 @@ package conf
 
 import (
 	"flag"
-	"os"
-	"strconv"
 	"strings"
 )
 
@@ -37,37 +35,14 @@ func InitLLMConf() {
 }
 
 func EnvLLMConf() {
-	if os.Getenv("FREQUENCY_PENALTY") != "" {
-		LLMConfInfo.FrequencyPenalty, _ = strconv.ParseFloat(os.Getenv("FREQUENCY_PENALTY"), 64)
-	}
-
-	if os.Getenv("MAX_TOKENS") != "" {
-		LLMConfInfo.MaxTokens, _ = strconv.Atoi(os.Getenv("MAX_TOKENS"))
-	}
-
-	if os.Getenv("PRESENCE_PENALTY") != "" {
-		LLMConfInfo.PresencePenalty, _ = strconv.ParseFloat(os.Getenv("PRESENCE_PENALTY"), 64)
-	}
-
-	if os.Getenv("TEMPERATURE") != "" {
-		LLMConfInfo.Temperature, _ = strconv.ParseFloat(os.Getenv("TEMPERATURE"), 64)
-	}
-
-	if os.Getenv("TOP_P") != "" {
-		LLMConfInfo.TopP, _ = strconv.ParseFloat(os.Getenv("TOP_P"), 64)
-	}
-
-	if os.Getenv("STOP") != "" {
-		LLMConfInfo.stop = os.Getenv("STOP")
-	}
-
-	if os.Getenv("LOG_PROBS") != "" {
-		LLMConfInfo.LogProbs, _ = strconv.ParseBool(os.Getenv("LOG_PROBS"))
-	}
-
-	if os.Getenv("TOP_LOG_PROBS") != "" {
-		LLMConfInfo.TopLogProbs, _ = strconv.Atoi(os.Getenv("TOP_LOG_PROBS"))
-	}
+	envFloat(&LLMConfInfo.FrequencyPenalty, "FREQUENCY_PENALTY")
+	envInt(&LLMConfInfo.MaxTokens, "MAX_TOKENS")
+	envFloat(&LLMConfInfo.PresencePenalty, "PRESENCE_PENALTY")
+	envFloat(&LLMConfInfo.Temperature, "TEMPERATURE")
+	envFloat(&LLMConfInfo.TopP, "TOP_P")
+	envString(&LLMConfInfo.stop, "STOP")
+	envBool(&LLMConfInfo.LogProbs, "LOG_PROBS")
+	envInt(&LLMConfInfo.TopLogProbs, "TOP_LOG_PROBS")
 
 	if LLMConfInfo.stop != "" {
 		LLMConfInfo.Stop = nil

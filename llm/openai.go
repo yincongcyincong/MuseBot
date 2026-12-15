@@ -80,9 +80,7 @@ func (d *OpenAIReq) Send(ctx context.Context, l *LLM) error {
 	}
 	defer stream.Close()
 
-	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
-
-	msgInfoContent, hasTools, err := receiveLLMStream(ctx, l, start, func() (LLMStreamChunk, error) {
+	replay, err := d.Tools.streamRound(ctx, l, start, func() (LLMStreamChunk, error) {
 		response, err := stream.Recv()
 		if err != nil {
 			return LLMStreamChunk{}, err
@@ -90,46 +88,26 @@ func (d *OpenAIReq) Send(ctx context.Context, l *LLM) error {
 		chunk := LLMStreamChunk{}
 		for _, choice := range response.Choices {
 			chunk.Content += choice.Delta.Content
-			for _, toolCall := range choice.Delta.ToolCalls {
-				// the streaming spec tags fragments with the call index
-				// (nil only outside streaming)
-				index := -1
-				if toolCall.Index != nil {
-					index = *toolCall.Index
-				}
-				chunk.ToolCalls = append(chunk.ToolCalls, LLMToolCall{
-					Index:     index,
-					ID:        toolCall.ID,
-					Name:      toolCall.Function.Name,
-					Type:      string(toolCall.Type),
-					Arguments: toolCall.Function.Arguments,
-				})
-			}
+			chunk.ToolCalls = append(chunk.ToolCalls, normalizeOpenAIToolCalls(choice.Delta.ToolCalls)...)
 		}
 		if response.Usage != nil {
 			chunk.Usage = response.Usage.TotalTokens
 			chunk.HasUsage = true
 		}
 		return chunk, nil
-	}, &d.Tools)
-	if err != nil {
+	})
+	if err != nil || !replay {
 		return err
 	}
-
-	sendLLMStreamOutput(l, msgInfoContent, hasTools)
-	if hasTools && len(d.Tools.Results) != 0 {
-		assistantMessage := openai.ChatCompletionMessage{
-			Role:      openai.ChatMessageRoleAssistant,
-			Content:   l.WholeContent,
-			ToolCalls: openAIToolCalls(d.Tools.Calls),
-		}
-		d.OpenAIMsgs = append(d.OpenAIMsgs, assistantMessage)
-		d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
-		d.Tools.reset()
-		return d.Send(ctx, l)
+	assistantMessage := openai.ChatCompletionMessage{
+		Role:      openai.ChatMessageRoleAssistant,
+		Content:   l.WholeContent,
+		ToolCalls: openAIToolCalls(d.Tools.Calls),
 	}
-
-	return nil
+	d.OpenAIMsgs = append(d.OpenAIMsgs, assistantMessage)
+	d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
+	d.Tools.reset()
+	return d.Send(ctx, l)
 }
 
 func (d *OpenAIReq) GetImageMessage(images [][]byte, msg string) {
@@ -163,16 +141,6 @@ func (d *OpenAIReq) AppendMessages(client LLMClient) {
 }
 
 func (d *OpenAIReq) GetMessage(role, msg string) {
-	if len(d.OpenAIMsgs) == 0 {
-		d.OpenAIMsgs = []openai.ChatCompletionMessage{
-			{
-				Role:    role,
-				Content: msg,
-			},
-		}
-		return
-	}
-
 	d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
 		Role:    role,
 		Content: msg,
@@ -213,36 +181,28 @@ func (d *OpenAIReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
 	}
 
 	l.Cs.Token += response.Usage.TotalTokens
-	if len(response.Choices[0].Message.ToolCalls) > 0 {
-		toolCalls := openAIStreamToolCalls(response.Choices[0].Message.ToolCalls)
-		// replay the preamble content together with the tool calls; dropping
-		// it would desync the replayed conversation from what the model said
-		d.GetMessage(openai.ChatMessageRoleAssistant, response.Choices[0].Message.Content)
-		d.OpenAIMsgs[len(d.OpenAIMsgs)-1].ToolCalls = response.Choices[0].Message.ToolCalls
-		if err := d.Tools.observeComplete(ctx, l, toolCalls); err != nil {
-			return "", err
+	message := response.Choices[0].Message
+	calls := normalizeOpenAIToolCalls(message.ToolCalls)
+	if len(calls) == 0 {
+		// Some compatible models embed XML calls in content instead of returning native tool calls.
+		inline, remaining := parseXMLToolCalls(message.Content)
+		if len(inline) == 0 {
+			return message.Content, nil
 		}
-		d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
-		d.Tools.reset()
-		return d.SyncSend(ctx, l)
+		logger.InfoCtx(l.Ctx, "inline tool_call blocks adopted", "count", len(inline))
+		calls = inline
+		message.Content = remaining
+		message.ToolCalls = openAIToolCalls(calls)
 	}
-
-	// GLM-style models sometimes write the tool call as <tool_call> XML in the
-	// content instead of the native tool_calls field: adopt it so the call
-	// still executes instead of ending the turn as raw XML text
-	if calls, remaining := parseXMLToolCalls(response.Choices[0].Message.Content); len(calls) > 0 {
-		logger.InfoCtx(l.Ctx, "inline tool_call blocks adopted", "count", len(calls))
-		d.GetMessage(openai.ChatMessageRoleAssistant, remaining)
-		d.OpenAIMsgs[len(d.OpenAIMsgs)-1].ToolCalls = openAIToolCalls(calls)
-		if err := d.Tools.observeComplete(ctx, l, calls); err != nil {
-			return "", err
-		}
-		d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
-		d.Tools.reset()
-		return d.SyncSend(ctx, l)
+	d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
+		Role: openai.ChatMessageRoleAssistant, Content: message.Content, ToolCalls: message.ToolCalls,
+	})
+	if err := d.Tools.observeComplete(ctx, l, calls); err != nil {
+		return "", err
 	}
-
-	return response.Choices[0].Message.Content, nil
+	d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
+	d.Tools.reset()
+	return d.SyncSend(ctx, l)
 }
 
 func openAIToolCalls(calls []LLMToolCall) []openai.ToolCall {
@@ -260,12 +220,15 @@ func openAIToolCalls(calls []LLMToolCall) []openai.ToolCall {
 	return toolCalls
 }
 
-func openAIStreamToolCalls(calls []openai.ToolCall) []LLMToolCall {
+func normalizeOpenAIToolCalls(calls []openai.ToolCall) []LLMToolCall {
 	toolCalls := make([]LLMToolCall, 0, len(calls))
 	for _, call := range calls {
-		// complete (non-streamed) calls carry no index
+		index := -1
+		if call.Index != nil {
+			index = *call.Index
+		}
 		toolCalls = append(toolCalls, LLMToolCall{
-			Index:     -1,
+			Index:     index,
 			ID:        call.ID,
 			Name:      call.Function.Name,
 			Type:      string(call.Type),

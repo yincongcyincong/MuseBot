@@ -1,10 +1,6 @@
 package conf
 
-import (
-	"flag"
-	"os"
-	"strconv"
-)
+import "flag"
 
 type AudioConf struct {
 	VolAudioAppID      string `json:"vol_audio_app_id"`
@@ -61,73 +57,23 @@ func InitAudioConf() {
 }
 
 func EnvAudioConf() {
-	if os.Getenv("VOL_AUDIO_APP_ID") != "" {
-		AudioConfInfo.VolAudioAppID = os.Getenv("VOL_AUDIO_APP_ID")
-	}
-	if os.Getenv("VOL_AUDIO_TOKEN") != "" {
-		AudioConfInfo.VolAudioToken = os.Getenv("VOL_AUDIO_TOKEN")
-	}
-	if os.Getenv("VOL_AUDIO_REC_CLUSTER") != "" {
-		AudioConfInfo.VolAudioRecCluster = os.Getenv("VOL_AUDIO_REC_CLUSTER")
-	}
-	if os.Getenv("VOL_AUDIO_VOICE_TYPE") != "" {
-		AudioConfInfo.VolAudioVoiceType = os.Getenv("VOL_AUDIO_VOICE_TYPE")
-	}
-
-	if os.Getenv("VOL_AUDIO_TTS_CLUSTER") != "" {
-		AudioConfInfo.VolAudioTTSCluster = os.Getenv("VOL_AUDIO_TTS_CLUSTER")
-	}
-
-	if os.Getenv("GEMINI_AUDIO_MODEL") != "" {
-		AudioConfInfo.GeminiAudioModel = os.Getenv("GEMINI_AUDIO_MODEL")
-	}
-
-	if os.Getenv("GEMINI_VOICE_NAME") != "" {
-		AudioConfInfo.GeminiVoiceName = os.Getenv("GEMINI_VOICE_NAME")
-	}
-
-	if os.Getenv("OPENAI_AUDIO_MODEL") != "" {
-		AudioConfInfo.OpenAIAudioModel = os.Getenv("OPENAI_AUDIO_MODEL")
-	}
-
-	if os.Getenv("OPENAI_VOICE_NAME") != "" {
-		AudioConfInfo.OpenAIVoiceName = os.Getenv("OPENAI_VOICE_NAME")
-	}
-
-	if os.Getenv("TTS_TYPE") != "" {
-		AudioConfInfo.TTSType = os.Getenv("TTS_TYPE")
-	}
-
-	if os.Getenv("VOL_END_SMOOTH_WINDOW") != "" {
-		AudioConfInfo.VolEndSmoothWindow, _ = strconv.Atoi(os.Getenv("VOL_END_SMOOTH_WINDOW"))
-	}
-
-	if os.Getenv("VOL_TTS_SPEAKER") != "" {
-		AudioConfInfo.VolTTSSpeaker = os.Getenv("VOL_TTS_SPEAKER")
-	}
-
-	if os.Getenv("VOL_BOT_NAME") != "" {
-		AudioConfInfo.VolBotName = os.Getenv("VOL_BOT_NAME")
-	}
-
-	if os.Getenv("VOL_SYSTEM_ROLE") != "" {
-		AudioConfInfo.VolSystemRole = os.Getenv("VOL_SYSTEM_ROLE")
-	}
-
-	if os.Getenv("VOL_SPEAKING_STYLE") != "" {
-		AudioConfInfo.VolSpeakingStyle = os.Getenv("VOL_SPEAKING_STYLE")
-	}
-
-	if os.Getenv("ALIYUN_AUDIO_MODEL") != "" {
-		AudioConfInfo.AliyunAudioModel = os.Getenv("ALIYUN_AUDIO_MODEL")
-	}
-
-	if os.Getenv("ALIYUN_AUDIO_VOICE") != "" {
-		AudioConfInfo.AliyunAudioVoice = os.Getenv("ALIYUN_AUDIO_VOICE")
-	}
-
-	if os.Getenv("ALIYUN_AUDIO_REC_MODEL") != "" {
-		AudioConfInfo.AliyunAudioRecModel = os.Getenv("ALIYUN_AUDIO_REC_MODEL")
-	}
+	envString(&AudioConfInfo.VolAudioAppID, "VOL_AUDIO_APP_ID")
+	envString(&AudioConfInfo.VolAudioToken, "VOL_AUDIO_TOKEN")
+	envString(&AudioConfInfo.VolAudioRecCluster, "VOL_AUDIO_REC_CLUSTER")
+	envString(&AudioConfInfo.VolAudioVoiceType, "VOL_AUDIO_VOICE_TYPE")
+	envString(&AudioConfInfo.VolAudioTTSCluster, "VOL_AUDIO_TTS_CLUSTER")
+	envString(&AudioConfInfo.GeminiAudioModel, "GEMINI_AUDIO_MODEL")
+	envString(&AudioConfInfo.GeminiVoiceName, "GEMINI_VOICE_NAME")
+	envString(&AudioConfInfo.OpenAIAudioModel, "OPENAI_AUDIO_MODEL")
+	envString(&AudioConfInfo.OpenAIVoiceName, "OPENAI_VOICE_NAME")
+	envString(&AudioConfInfo.TTSType, "TTS_TYPE")
+	envInt(&AudioConfInfo.VolEndSmoothWindow, "VOL_END_SMOOTH_WINDOW")
+	envString(&AudioConfInfo.VolTTSSpeaker, "VOL_TTS_SPEAKER")
+	envString(&AudioConfInfo.VolBotName, "VOL_BOT_NAME")
+	envString(&AudioConfInfo.VolSystemRole, "VOL_SYSTEM_ROLE")
+	envString(&AudioConfInfo.VolSpeakingStyle, "VOL_SPEAKING_STYLE")
+	envString(&AudioConfInfo.AliyunAudioModel, "ALIYUN_AUDIO_MODEL")
+	envString(&AudioConfInfo.AliyunAudioVoice, "ALIYUN_AUDIO_VOICE")
+	envString(&AudioConfInfo.AliyunAudioRecModel, "ALIYUN_AUDIO_REC_MODEL")
 
 }

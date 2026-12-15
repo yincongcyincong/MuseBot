@@ -505,6 +505,51 @@ func (q *QQRobot) PostStreamMessage(state, idx int32, id, content string) (strin
 
 }
 
+func (*QQRobot) platform() string { return param.QQ }
+
+func (q *QQRobot) messageIDs() (chatID, msgID, userID string) {
+	switch {
+	case q.ATMessage != nil:
+		return q.ATMessage.GuildID, q.ATMessage.ID, q.ATMessage.Author.ID
+	case q.GroupAtMessage != nil:
+		return q.GroupAtMessage.GroupID, q.GroupAtMessage.ID, q.GroupAtMessage.Author.ID
+	case q.C2CMessage != nil:
+		return q.C2CMessage.Author.ID, q.C2CMessage.ID, q.C2CMessage.Author.ID
+	default:
+		return "", "", ""
+	}
+}
+
+func (q *QQRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	qqMsg := &dto.MessageToCreate{
+		MsgType: dto.TextMsg,
+		Content: strings.ReplaceAll(strings.ReplaceAll(out.text, "https://", ""), "http://", ""),
+		MsgID:   out.replyTo,
+		MsgSeq:  crc32.ChecksumIEEE([]byte(out.text)),
+		MessageReference: &dto.MessageReference{
+			MessageID:             out.replyTo,
+			IgnoreGetMessageError: true,
+		},
+	}
+	var resp *dto.Message
+	var err error
+	switch {
+	case q.C2CMessage != nil:
+		resp, err = q.QQApi.PostC2CMessage(q.Robot.Ctx, q.C2CMessage.Author.ID, qqMsg)
+	case q.ATMessage != nil:
+		resp, err = q.QQApi.PostMessage(ctx, q.ATMessage.GuildID, qqMsg)
+	case q.GroupAtMessage != nil:
+		resp, err = q.QQApi.PostGroupMessage(ctx, q.GroupAtMessage.GroupID, qqMsg)
+	default:
+		return ""
+	}
+	if err != nil {
+		logger.WarnCtx(ctx, "send message fail", "err", err)
+		return ""
+	}
+	return resp.ID
+}
+
 func (q *QQRobot) getPerMsgLen() int {
 	return 1800
 }

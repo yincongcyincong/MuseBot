@@ -557,6 +557,72 @@ func (d *DiscordRobot) sendVideo() {
 	})
 }
 
+func (*DiscordRobot) platform() string { return param.Discord }
+
+func (d *DiscordRobot) messageIDs() (chatID, msgID, userID string) {
+	if d.Msg != nil {
+		chatID = d.Msg.ChannelID
+		// webhook/system messages can carry a nil Author
+		if d.Msg.Author != nil {
+			userID = d.Msg.Author.ID
+		}
+		msgID = d.Msg.Message.ID
+	}
+	if d.Inter != nil {
+		chatID = d.Inter.ChannelID
+		if d.Inter.User != nil {
+			userID = d.Inter.User.ID
+		}
+		if d.Inter.Member != nil {
+			userID = d.Inter.Member.User.ID
+		}
+	}
+	return chatID, msgID, userID
+}
+
+func (d *DiscordRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	if d.Msg != nil {
+		messageSend := &discordgo.MessageSend{
+			Content: out.text,
+		}
+
+		if out.replyTo != "" {
+			messageSend.Reference = &discordgo.MessageReference{
+				MessageID: out.replyTo,
+				ChannelID: out.chatID,
+			}
+		}
+
+		sentMsg, err := d.Session.ChannelMessageSendComplex(out.chatID, messageSend)
+		if err != nil {
+			logger.WarnCtx(ctx, "send discord message fail", "err", err)
+			return ""
+		}
+		return sentMsg.ID
+	}
+
+	if d.Inter != nil {
+		var err error
+		if out.mode == param.DiscordNewMode {
+			err = d.Session.InteractionRespond(d.Inter.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionResponseChannelMessageWithSource,
+				Data: &discordgo.InteractionResponseData{
+					Content: out.text,
+				},
+			})
+		} else {
+			_, err = d.Session.InteractionResponseEdit(d.Inter.Interaction, &discordgo.WebhookEdit{
+				Content: &out.text,
+			})
+		}
+
+		if err != nil {
+			logger.WarnCtx(ctx, "send discord interaction response fail", "err", err)
+		}
+	}
+	return ""
+}
+
 func (d *DiscordRobot) getPerMsgLen() int {
 	return 1800
 }

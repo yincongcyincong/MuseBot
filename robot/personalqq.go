@@ -184,6 +184,21 @@ func (q *PersonalQQRobot) executeLLM() {
 	q.Robot.runLLM(q, "mp3", false)
 }
 
+func (*PersonalQQRobot) platform() string { return param.PersonalQQ }
+
+func (q *PersonalQQRobot) messageIDs() (chatID, msgID, userID string) {
+	return q.Msg.Raw.PeerUid, q.Msg.MessageID, q.Msg.UserID
+}
+
+func (q *PersonalQQRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	msgId, err := q.SendMsg(out.text, nil, nil, nil)
+	if err != nil {
+		logger.ErrorCtx(ctx, "send msg fail", "err", err)
+		return ""
+	}
+	return msgId
+}
+
 func (q *PersonalQQRobot) getPerMsgLen() int {
 	return 1800
 }

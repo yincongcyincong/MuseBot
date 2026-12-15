@@ -56,99 +56,61 @@ func inputSchemaParts(schema any) (map[string]any, []string) {
 	return props, required
 }
 
-// TransToolsToDPFunctionCall converts MCP tools to deepseek function calls.
-func TransToolsToDPFunctionCall(tools []*mcp.Tool) []deepseek.Tool {
-	dpTools := make([]deepseek.Tool, 0, len(tools))
+// ToolSet holds the provider representations of the same MCP tools.
+// Published tool sets are read-only.
+type ToolSet struct {
+	DeepseekTools []deepseek.Tool
+	VolTools      []*model.Tool
+	OpenAITools   []openai.Tool
+	GeminiTools   []*genai.Tool
+}
+
+func (s *ToolSet) Append(other ToolSet) {
+	s.DeepseekTools = append(s.DeepseekTools, other.DeepseekTools...)
+	s.VolTools = append(s.VolTools, other.VolTools...)
+	s.OpenAITools = append(s.OpenAITools, other.OpenAITools...)
+	s.GeminiTools = append(s.GeminiTools, other.GeminiTools...)
+}
+
+// CompileTools translates each input schema once, preserving MCP declaration order.
+func CompileTools(tools []*mcp.Tool) ToolSet {
+	set := ToolSet{
+		DeepseekTools: make([]deepseek.Tool, 0, len(tools)),
+		VolTools:      make([]*model.Tool, 0, len(tools)),
+		OpenAITools:   make([]openai.Tool, 0, len(tools)),
+		GeminiTools:   make([]*genai.Tool, 0, len(tools)),
+	}
 	for _, tool := range tools {
 		props, required := inputSchemaParts(tool.InputSchema)
-		dpTools = append(dpTools, deepseek.Tool{
-			Type: "function",
-			Function: deepseek.Function{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters: &deepseek.FunctionParameters{
-					Type:       "object",
-					Properties: props,
-					Required:   required,
-				},
+		params := deepseek.FunctionParameters{Type: "object", Properties: props, Required: required}
+		set.DeepseekTools = append(set.DeepseekTools, deepseek.Tool{
+			Type: "function", Function: deepseek.Function{Name: tool.Name, Description: tool.Description, Parameters: &params},
+		})
+		oa := &openai.FunctionDefinition{Name: tool.Name, Description: tool.Description}
+		// OpenAI-compatible providers may reject an empty parameters object.
+		if len(props) > 0 {
+			oa.Parameters = &params
+		}
+		set.OpenAITools = append(set.OpenAITools, openai.Tool{Type: "function", Function: oa})
+		set.VolTools = append(set.VolTools, &model.Tool{
+			Type: "function", Function: &model.FunctionDefinition{
+				Name: tool.Name, Description: tool.Description,
+				Parameters: map[string]any{"type": "object", "properties": props, "required": required},
 			},
 		})
-	}
-	return dpTools
-}
-
-// TransToolsToChatGPTFunctionCall converts MCP tools to OpenAI function calls.
-func TransToolsToChatGPTFunctionCall(tools []*mcp.Tool) []openai.Tool {
-	oaTools := make([]openai.Tool, 0, len(tools))
-	for _, tool := range tools {
-		props, required := inputSchemaParts(tool.InputSchema)
-		oaTool := openai.Tool{
-			Type: "function",
-			Function: &openai.FunctionDefinition{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters: &deepseek.FunctionParameters{
-					Type:       "object",
-					Properties: props,
-					Required:   required,
-				},
-			},
-		}
-		// providers reject an empty parameter object harder than a missing one
-		if len(props) == 0 {
-			oaTool.Function.Parameters = nil
-		}
-		oaTools = append(oaTools, oaTool)
-	}
-	return oaTools
-}
-
-// TransToolsToGeminiFunctionCall converts MCP tools to Gemini tool declarations.
-func TransToolsToGeminiFunctionCall(tools []*mcp.Tool) []*genai.Tool {
-	geminiTools := make([]*genai.Tool, 0, len(tools))
-	for _, tool := range tools {
-		props, required := inputSchemaParts(tool.InputSchema)
-		// round-trip the generic map so genai's schema types get decoded
-		prop := make(map[string]*genai.Schema)
-		if propByte, err := json.Marshal(props); err == nil {
-			if err = json.Unmarshal(propByte, &prop); err != nil {
+		// A schema Gemini cannot decode must not drop the tool for other providers.
+		properties := make(map[string]*genai.Schema)
+		if data, err := json.Marshal(props); err == nil {
+			if err := json.Unmarshal(data, &properties); err != nil {
 				continue
 			}
 		}
-		geminiTools = append(geminiTools, &genai.Tool{
-			FunctionDeclarations: []*genai.FunctionDeclaration{
-				{
-					Name:        tool.Name,
-					Description: tool.Description,
-					Parameters: &genai.Schema{
-						Type:       genai.TypeObject,
-						Properties: prop,
-						Required:   required,
-					},
-				},
-			},
+		set.GeminiTools = append(set.GeminiTools, &genai.Tool{
+			FunctionDeclarations: []*genai.FunctionDeclaration{{
+				Name: tool.Name, Description: tool.Description,
+				Parameters: &genai.Schema{Type: genai.TypeObject, Properties: properties, Required: required},
+			}},
 		})
 	}
-	return geminiTools
-}
-
-// TransToolsToVolFunctionCall converts MCP tools to Volcengine function calls.
-func TransToolsToVolFunctionCall(tools []*mcp.Tool) []*model.Tool {
-	volTools := make([]*model.Tool, 0, len(tools))
-	for _, tool := range tools {
-		props, required := inputSchemaParts(tool.InputSchema)
-		volTools = append(volTools, &model.Tool{
-			Type: "function",
-			Function: &model.FunctionDefinition{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters: map[string]interface{}{
-					"type":       "object",
-					"properties": props,
-					"required":   required,
-				},
-			},
-		})
-	}
-	return volTools
+	return set
 }

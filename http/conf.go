@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"reflect"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -99,23 +98,9 @@ func GetConf(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetMCPConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	data, err := os.ReadFile(*conf.ToolsConfInfo.McpConfPath)
-	if err != nil {
-		logger.ErrorCtx(ctx, "read mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
-		return
+	if config := loadMCPConfig(w, r); config != nil {
+		utils.Success(r.Context(), w, r, config)
 	}
-
-	config := new(mcpParam.McpClientGoConfig)
-	err = json.Unmarshal(data, config)
-	if err != nil {
-		logger.ErrorCtx(ctx, "unmarshal mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
-		return
-	}
-
-	utils.Success(ctx, w, r, config)
 }
 
 func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
@@ -129,10 +114,8 @@ func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	mcpConfigs, err := getMCPConf(ctx)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	mcpConfigs := loadMCPConfig(w, r)
+	if mcpConfigs == nil {
 		return
 	}
 
@@ -142,14 +125,11 @@ func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
 	mcpClientConf := clients.GetOneMCPClient(name, config)
 	if mcpClientConf == nil {
 		logger.ErrorCtx(ctx, "get mcp client error")
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, nil)
 		return
 	}
 
-	err = updateMCPConfFile(ctx, mcpConfigs)
-	if err != nil {
-		logger.ErrorCtx(ctx, "update mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	if !saveMCPConfig(w, r, mcpConfigs) {
 		return
 	}
 
@@ -161,16 +141,13 @@ func DeleteMCPConf(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	name := r.URL.Query().Get("name")
 
-	mcpConfigs, err := getMCPConf(ctx)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	mcpConfigs := loadMCPConfig(w, r)
+	if mcpConfigs == nil {
 		return
 	}
 
 	if mcpConfigs.McpServers[name] != nil {
-		err = clients.RemoveMCPClient(name)
-		if err != nil {
+		if err := clients.RemoveMCPClient(name); err != nil {
 			logger.ErrorCtx(ctx, "remove mcp client error", "err", err)
 		}
 	}
@@ -179,10 +156,7 @@ func DeleteMCPConf(w http.ResponseWriter, r *http.Request) {
 	conf.TaskTools.Delete(name)
 	conf.RebuildChatToolSets()
 
-	err = updateMCPConfFile(ctx, mcpConfigs)
-	if err != nil {
-		logger.ErrorCtx(ctx, "update mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	if !saveMCPConfig(w, r, mcpConfigs) {
 		return
 	}
 	utils.Success(ctx, w, r, "")
@@ -193,44 +167,30 @@ func DisableMCPConf(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("name")
 	disable := r.URL.Query().Get("disable")
 
-	config, err := getMCPConf(ctx)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	config := loadMCPConfig(w, r)
+	if config == nil {
 		return
 	}
 
-	if disable == "1" {
-		for mcpName, client := range config.McpServers {
-			if mcpName == name {
-				client.Disabled = true
-				conf.TaskTools.Delete(name)
-				conf.RebuildChatToolSets()
-				err = clients.RemoveMCPClient(name)
-				if err != nil {
-					logger.ErrorCtx(ctx, "remove mcp client error", "err", err)
-				}
+	if server, ok := config.McpServers[name]; ok {
+		server.Disabled = disable == "1"
+		if server.Disabled {
+			conf.TaskTools.Delete(name)
+			conf.RebuildChatToolSets()
+			if err := clients.RemoveMCPClient(name); err != nil {
+				logger.ErrorCtx(ctx, "remove mcp client error", "err", err)
 			}
-		}
-	} else {
-		for mcpName, client := range config.McpServers {
-			if mcpName == name {
-				client.Disabled = false
-				mcpClientConf := clients.GetOneMCPClient(name, client)
-				if mcpClientConf == nil {
-					logger.ErrorCtx(ctx, "get mcp client error")
-					utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
-					return
-				}
-				go updateMCPConf(ctx, name, mcpClientConf)
+		} else {
+			client := clients.GetOneMCPClient(name, server)
+			if client == nil {
+				logger.ErrorCtx(ctx, "get mcp client error")
+				utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, nil)
+				return
 			}
+			go updateMCPConf(ctx, name, client)
 		}
 	}
-
-	err = updateMCPConfFile(ctx, config)
-	if err != nil {
-		logger.ErrorCtx(ctx, "update mcp conf error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeConfigError, param.MsgConfigError, err)
+	if !saveMCPConfig(w, r, config) {
 		return
 	}
 
@@ -240,52 +200,37 @@ func DisableMCPConf(w http.ResponseWriter, r *http.Request) {
 func SyncMCPConf(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	clients.ClearAllMCPClient()
-	conf.TaskTools.Clear()
-	conf.InitTools()
+	conf.ReloadTools()
 	utils.Success(ctx, w, r, "")
 }
 
-func getMCPConf(ctx context.Context) (*mcpParam.McpClientGoConfig, error) {
-	data, err := os.ReadFile(*conf.ToolsConfInfo.McpConfPath)
+// loadMCPConfig returns nil after reporting an error to the caller.
+func loadMCPConfig(w http.ResponseWriter, r *http.Request) *mcpParam.McpClientGoConfig {
+	config, err := clients.ReadConfigFile(*conf.ToolsConfInfo.McpConfPath)
 	if err != nil {
-		logger.ErrorCtx(ctx, "read mcp conf error", "err", err)
-		return nil, err
+		logger.ErrorCtx(r.Context(), "get mcp conf error", "err", err)
+		utils.Failure(r.Context(), w, r, param.CodeConfigError, param.MsgConfigError, err)
+		return nil
 	}
-
-	config := new(mcpParam.McpClientGoConfig)
-	err = json.Unmarshal(data, config)
-	if err != nil {
-		logger.ErrorCtx(ctx, "unmarshal mcp conf error", "err", err)
-		return nil, err
-	}
-
-	return config, nil
+	return config
 }
 
-func updateMCPConfFile(ctx context.Context, config *mcpParam.McpClientGoConfig) error {
-	for _, server := range config.McpServers {
-		if server != nil {
-			server.Description = ""
-		}
-	}
-
+func saveMCPConfig(w http.ResponseWriter, r *http.Request, config *mcpParam.McpClientGoConfig) bool {
+	config.ClearDescriptions()
+	// HTTP edits require an existing file and preserve the encoder's final newline.
 	file, err := os.OpenFile(*conf.ToolsConfInfo.McpConfPath, os.O_RDWR|os.O_TRUNC, 0644)
+	if err == nil {
+		defer file.Close()
+		encoder := json.NewEncoder(file)
+		encoder.SetIndent("", "  ")
+		err = encoder.Encode(config)
+	}
 	if err != nil {
-		logger.ErrorCtx(ctx, "open mcp conf error", "err", err)
-		return err
+		logger.ErrorCtx(r.Context(), "update mcp conf error", "err", err)
+		utils.Failure(r.Context(), w, r, param.CodeConfigError, param.MsgConfigError, err)
+		return false
 	}
-	defer file.Close()
-
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-
-	if err := encoder.Encode(config); err != nil {
-		logger.ErrorCtx(ctx, "encode mcp conf error", "err", err)
-		return err
-	}
-
-	return nil
+	return true
 }
 
 func updateMCPConf(ctx context.Context, name string, mcpClientConf *mcpParam.MCPClientConf) {
@@ -339,45 +284,15 @@ func handleSpecialData(updateConfParam *UpdateConfParam) error {
 }
 
 func CompareFlagsWithStructTags(cfg interface{}) string {
-	v := reflect.ValueOf(cfg)
-	t := reflect.TypeOf(cfg)
-
-	// If it's a pointer, get the element it points to
-	if t.Kind() == reflect.Ptr {
-		if v.IsNil() {
-			fmt.Println("Input is a nil pointer")
-			return ""
+	var res strings.Builder
+	err := utils.VisitConfigFields(cfg, nil, func(key, value string) {
+		def := flag.Lookup(key)
+		if def == nil || value != def.DefValue || key == "bot_name" || key == "http_host" {
+			fmt.Fprintf(&res, "-%s=%s\n", key, value)
 		}
-		v = v.Elem()
-		t = t.Elem()
+	})
+	if err != nil {
+		fmt.Println(err)
 	}
-
-	if t.Kind() != reflect.Struct {
-		fmt.Println("Input must be a struct or pointer to struct")
-		return ""
-	}
-
-	res := ""
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		jsonTag := field.Tag.Get("json")
-		if jsonTag == "" || jsonTag == "-" {
-			continue
-		}
-
-		flagValue := flag.Lookup(jsonTag)
-		structValue := ""
-		switch jsonTag {
-		case "allowed_user_ids", "allowed_group_ids", "admin_user_ids":
-			structValue = utils.MapKeysToString(v.Field(i).Interface())
-		default:
-			structValue = utils.ValueToString(v.Field(i).Interface())
-		}
-
-		if flagValue == nil || structValue != flagValue.DefValue || jsonTag == "bot_name" || jsonTag == "http_host" {
-			res += fmt.Sprintf("-%s=%s\n", jsonTag, structValue)
-		}
-	}
-
-	return res
+	return res.String()
 }

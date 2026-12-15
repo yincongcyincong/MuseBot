@@ -121,32 +121,19 @@ func AddToken(userId string, token int) error {
 	return err
 }
 
+func userFilter(userID string) (string, []any) {
+	if userID == "" {
+		return "", nil
+	}
+	return " WHERE user_id = ?", []any{userID}
+}
+
 func GetUserByPage(page, pageSize int, userId string) ([]User, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 10
-	}
-	offset := (page - 1) * pageSize
-
-	// 构建 SQL
-	var (
-		whereSQL string
-		args     []interface{}
-	)
-
-	if userId != "" {
-		whereSQL = "WHERE user_id = ?"
-		args = append(args, userId)
-	}
-
-	// 查询数据
-	listSQL := fmt.Sprintf(`
+	where, args := userFilter(userId)
+	listSQL := `
 		SELECT id, user_id, llm_config, token, update_time, avail_token, create_time
-		FROM users %s
-		ORDER BY id DESC
-		LIMIT ? OFFSET ?`, whereSQL)
+		FROM users` + where + " ORDER BY id DESC LIMIT ? OFFSET ?"
+	pageSize, offset := pageBounds(page, pageSize)
 	args = append(args, pageSize, offset)
 
 	rows, err := DB.Query(listSQL, args...)
@@ -174,82 +161,12 @@ func GetUserByPage(page, pageSize int, userId string) ([]User, error) {
 }
 
 func GetUserCount(userId string) (int, error) {
-	var whereSQL string
-	args := make([]interface{}, 0)
-
-	if userId != "" {
-		whereSQL = "WHERE user_id = ?"
-		args = append(args, userId)
-	}
-
-	// 查询总数
-	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM users %s", whereSQL)
+	where, args := userFilter(userId)
 	var total int
-	if err := DB.QueryRow(countSQL, args...).Scan(&total); err != nil {
+	if err := DB.QueryRow("SELECT COUNT(*) FROM users"+where, args...).Scan(&total); err != nil {
 		return 0, err
 	}
-
 	return total, nil
-}
-
-func GetDailyNewUsers(days int) ([]DailyStat, error) {
-	var query string
-	var intervalSeconds int64
-
-	if days <= 3 {
-		intervalSeconds = 3600 // 每小时
-	} else if days <= 7 {
-		intervalSeconds = 3 * 3600 // 每3小时
-	} else {
-		intervalSeconds = 86400 // 每天
-	}
-
-	if conf.BaseConfInfo.DBType == "mysql" {
-		query = `
-			SELECT
-				FLOOR(create_time / ?) * ? AS time_group,
-				COUNT(DISTINCT user_id) AS new_count
-			FROM users
-			WHERE create_time >= UNIX_TIMESTAMP(DATE_SUB(NOW(), INTERVAL ? DAY))
-			GROUP BY time_group
-			ORDER BY time_group DESC;
-		`
-	} else if conf.BaseConfInfo.DBType == "sqlite3" {
-		query = `
-			SELECT
-				(create_time / ?) * ? AS time_group,
-				COUNT(DISTINCT user_id) AS new_count
-			FROM users
-			WHERE create_time >= strftime('%s', date('now', ? || ' days'))
-			GROUP BY time_group
-			ORDER BY time_group DESC;
-		`
-	} else {
-		return nil, fmt.Errorf("unsupported DBType: %s", conf.BaseConfInfo.DBType)
-	}
-
-	var rows *sql.Rows
-	var err error
-	if conf.BaseConfInfo.DBType == "sqlite3" {
-		rows, err = DB.Query(query, intervalSeconds, intervalSeconds, -days)
-	} else {
-		rows, err = DB.Query(query, intervalSeconds, intervalSeconds, days)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var stats []DailyStat
-	for rows.Next() {
-		var stat DailyStat
-		if err := rows.Scan(&stat.Date, &stat.NewCount); err != nil {
-			return nil, err
-		}
-		stats = append(stats, stat)
-	}
-
-	return stats, nil
 }
 
 func GetCtxUserInfo(ctx context.Context) *User {

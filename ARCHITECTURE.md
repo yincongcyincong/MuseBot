@@ -1,4 +1,8 @@
-# MuseBot 架构（基于代码梳理）
+# MuseBot 架构与重构记录
+
+[三轮重构记录与验证](#refactoring) · [平台适配](#channels) · [模型与工具](#tools) · [配置加载](#configuration)
+
+本文件集中维护系统架构、重构决策和回归测试入口。使用者需要的环境变量与启动示例见 [中文 README](README_ZH.md)。
 
 ## 1. 程序入口与启动顺序
 
@@ -42,26 +46,32 @@ func main() {
 | `robot` | 各 IM 平台适配 + 统一消息处理主流程 |
 | `llm` | 大模型抽象层 + 具体厂商实现 + Function Call/任务编排 |
 | `http` | 主服务对外 HTTP：配置管理、webhook 回调、指标、SSE |
-| `rag` | RAG 检索链（langchaingo 封装向量库） |
+| `rag` | 聊天附件解析、知识库分块和向量检索 |
+| `mcpclient` | MCP 配置读取、客户端连接及模型工具声明转换 |
+| `websearch` | 内置联网搜索、服务商选择和结果清洗 |
+| `taskflow` | 任务状态与进度跟踪 |
 | `register` | etcd 服务注册 |
 | `metrics` | Prometheus 指标定义 |
 | `param` | 常量、枚举（平台类型、模型名）、错误码 |
 | `i18n` / `logger` / `utils` | 国际化 / 日志 / 工具函数 |
 | `admin` | 独立后台：`conf`/`db`/`controller`/`checkpoint` |
 
-## 3. robot 层：统一接口 + 多平台实现
+<a id="channels"></a>
 
-### 核心抽象
-- **`Robot` 接口**（`robot/robot.go:77`）：定义每个平台必须实现的行为——
-  `checkValid()`、`getMsgContent()`、`requestLLM()`、`sendChatMessage()`、`sendImg()`、`sendVideo()`、`getPrompt()/setPrompt()`、`sendVoiceContent()`、`executeLLM()`、`sendMedia()` 等。
-- **`RobotInfo` 结构体**：所有平台共享的「宿主」，持有 `Ctx`、`Cancel`、`Robot`（具体实现）、`cs *ContextState`。共用主流程方法都挂在它上面。
-- **平台实现**：每个文件一个平台，都内嵌 `RobotInfo` 并实现 `Robot` 接口：
-  `telegram.go`、`discord.go`、`slack.go`、`lark.go`、`ding.go`、`wechat.go`、`comwechat.go`、`qq.go`、`personalqq.go`、`web.go`。
+## 3. 消息接入与平台适配
 
-### 平台启动分发（`StartRobot`，`robot.go:546`）
-按配置项是否非空，逐个 `go StartXxxRobot(ctx)` 拉起：Telegram / Discord / Lark / Slack / Ding / ComWechat / QQ / Wechat。同一进程可同时驱动多个平台。
+[RobotInfo](robot/robot.go) 编排消息处理流程，具体平台实现 `Robot` 接口。适配器内嵌 `baseRobot` 共享命令、提示词和附件状态。SDK 消息结构留在平台文件里。
 
-### 消息处理主流程（`RobotInfo.Exec`，`robot.go:145`）
+| 入口 | 平台实现 | 需要保持的行为 |
+|---|---|---|
+| `GetPlatform` | `platform()` | 平台名参与媒体目录命名，隔离不同平台的同名会话 |
+| `GetChatIdAndMsgIdAndUserID` | `messageIDs()` | 按会话、消息、用户的顺序返回 ID。Telegram 内联回调可以没有消息，Discord 系统消息可以没有作者 |
+| `SendMsg` | `sendReply(ctx, outgoingMessage)` | 保留目标、回复 ID、格式与键盘。各平台自行处理发送、编辑和返回值 |
+
+适配器包括 Telegram、Discord、Slack、飞书、钉钉、企业微信、QQ、微信、个人 QQ 和 Web。需要随主服务启动的渠道在各自的文件中调用 `RegisterChannel`。[启动注册表](robot/registry.go) 检查配置，跳过缺少必要参数的渠道。
+
+### 消息处理主流程
+
 ```
 Exec()
  ├─ checkUserAllow / checkGroupAllow      // 用户/群白名单
@@ -77,24 +87,30 @@ go Robot.ExecLLM(prompt, msgChan)         // 生产：调用大模型，结果�
 go Robot.HandleUpdate(msgChan, encoding)  // 消费：从 channel 读取并回发用户
 ```
 
-### ExecLLM（`robot.go:1332`）——衔接 robot 与 llm
+### 从消息到模型请求
 组装上下文（用户图片、人设变量、每条消息长度、MCP 工具集），构造 `llm.NewLLM(...)` 并调用 `CallLLM()`，把流式结果推入 `MessageChan`。
 
 ### 其它分支
-- **命令/回调**：`ExecCmd`、`handleModelUpdate`、`changeType`/`changeModel`、`showXxxModel`、`cronList/Del/Clear` 等处理 `/model`、`/mode`、`/cron` 等。
+- **命令/回调**：`ExecCmd`、`handleModelUpdate`、`changeType`/`changeModel`、`cronList/Del/Clear` 等处理 `/model`、`/mode`、`/cron` 等。
 - **多模态**：`CreatePhoto`（生图）、`CreateVideo`（生视频）、`GetAudioContent`（语音转文字）、`GetVoiceBaseTTS`/`sendVoice`（TTS 回发）、`recPhoto`（识图）。
-- **多智能体**：`sendMultiAgent`（`robot.go:1460`）根据类型构造 `llm.LLMTaskReq`，调 `ExecuteMcp()` 或 `ExecuteTask()`。
+- **多智能体**：`sendMultiAgent`根据类型构造 `llm.LLMTaskReq`，调 `ExecuteMcp()` 或 `ExecuteTask()`。
+
+### 命令和模型菜单
+
+`ExecCmd` 匹配命令时只去掉一个开头的 `/` 或 `$`，回调仍收到原始命令。服务商选择共用 `handleProviderCommand`。Telegram 展示按钮，普通渠道还支持直接输入服务商名称。
+
+`robot/model_menu.go` 的 `handleModelCommand` 处理文本、图片、视频、语音识别和语音合成命令。用户给出模型名时直接更新配置。未给出模型名时，按用户的服务商选择模型列表或外部链接。普通渠道用 `sendModelList` 发送文本，Telegram 用 `sendModelKeyboard` 生成按钮。
+
+<a id="tools"></a>
 
 ## 4. llm 层：模型抽象与调用
 
 ### 抽象
 - **`LLMClient` 接口**（`llm/llm.go`）：`Send`（流式）、`SyncSend`（同步）、`GetMessage`/`GetImageMessage`/`GetAudioMessage`、`AppendMessages`、`GetModel`。
 - **`LLM` 结构体**：承载一次请求的全部状态——内容、图片、模型名、各厂商工具集（Deepseek/Vol/OpenAI/Gemini Tools）、`MessageChan`、上下文 `Cs`。
-- **实现选择**（`NewLLM`，`llm.go:151`）：根据用户配置 `utils.GetTxtType(...)`：
-  - `Ollama` → `OllamaReq`
-  - 其余全部 → `OpenAIReq`（OpenAI 兼容协议，覆盖 OpenAI/DeepSeek/Vol豆包/Aliyun通义/ChatAnywhere/Gemini，具体模型名在 `OpenAIReq.GetModel` 内 `switch` 决定）。
+- **实现选择**由 [NewChatClient](llm/registry.go) 按服务商查询已注册的构造函数，未命中时使用 OpenAI 兼容客户端。
 
-### 调用主路径（`CallLLM`，`llm.go:84`）
+### 调用主路径（`CallLLM`）
 ```
 CallLLM()
  ├─ GetContent / GetMessages   // 取历史+当前内容组装消息
@@ -102,15 +118,18 @@ CallLLM()
  ├─ GetModel                  // 按 provider 定模型
  ├─ metrics.APIRequestCount++ // 打点
  ├─ if IsStreaming: Send() else: SyncSend()  // 流式/同步
- │     └─ 期间可触发 Function Call（RequestToolsCall），最多 MostLoop=15 轮
+ │     └─ 工具调用轮数受 MostLoop 限制
  └─ InsertOrUpdate()          // 落库对话记录 + token 用量
 ```
 
 ### Function Call / MCP（`llm/mcp.go`、`conf/tools_conf.go`）
-`conf.InitTools()` 把 MCP server 的工具转换成各厂商的 tool 定义（`DeepseekTools`/`VolTools`/`OpenAITools`/`GeminiTools`），随请求下发。模型返回 tool_call 时，`OpenAIReq.RequestToolsCall` 执行工具、把结果作为新消息回灌，循环直至无工具调用。
+1. `mcpclient/tools.go` 的 `CompileTools` 遍历 MCP 工具定义，将 DeepSeek、火山、OpenAI 和 Gemini 的声明放入同一个 `ToolSet`。内置工具与外部 MCP 服务共用这条转换路径。
+2. 普通聊天通过 `conf.ChatTools()` 读取最近一次发布的工具集。关闭 `UseTools` 时集合为空。重建时跳过 Skill 和内置工具，已发出的请求继续使用原来的集合。
+3. 任务通过 `AgentInfo.ToolSet()` 获取分配给当前步骤的工具。未分配智能体时不携带工具。两种入口都用 `llm.WithTools` 把工具集交给模型。
+4. OpenAI 和 Ollama 的流式响应由 `LLMToolState.streamRound` 处理。需要继续调用时，各自按协议把助手消息和工具结果加入下一轮请求。内置搜索由 `websearch.Search` 选择服务商。
 
 ### 任务编排（`llm/task.go`，多智能体）
-`ExecuteTask()`：先用 `assign_task_prompt` 让 LLM 拆解出 `TaskInfo.Plan` → `loopTask` 逐个子任务 `requestTask` 执行（可再触发工具）→ 最后 `summary_task_prompt` 汇总。无计划则直接回答。
+[ExecuteTask](llm/task.go) 调用 `planTask` 拆分任务，交给 `executePlan` 执行。需要复查时，`reflectTask` 根据结果调整后续步骤，最后由 `summarizeTask` 汇总。联网搜索由规划器按需安排。
 
 ### 多模态生成（独立函数）
 `GenerateOpenAIImg` / `GenerateGeminiImg` / `GenerateGeminiVideo` / `GenerateOpenAIText`（ASR）/ `OpenAITTS`，分散在 `openai.go`、`gemini.go`。
@@ -127,12 +146,18 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
    ├── go ExecLLM ──► llm.NewLLM → CallLLM
    │                     ├─ 组装消息 + 人设 + MCP 工具
    │                     ├─ OpenAIReq/OllamaReq.Send|SyncSend
-   │                     │     └─ Function Call 循环(≤15) / task 编排
+   │                     │     └─ Function Call 循环（MostLoop） / task 编排
    │                     ├─ metrics 打点
    │                     └─ db 落库 records + token
    │                        └─ 结果 → MessageChan
    └── go HandleUpdate ◄── MessageChan  ──► 回发（文本/图片/视频/TTS语音）
 ```
+
+### 附件和知识库
+
+[文档加载器](rag/document.go) 统一选择 TXT、CSV、HTML 和 PDF 解析方式。聊天附件额外接受 HTM，对未知扩展名先判断是否为文本。知识库的首次扫描和目录监听都调用 [loadKnowledgeFile](rag/rag.go)，跳过目录、未支持的格式和已有内容。单个文件解析失败时记录错误并继续扫描。
+
+[音频转换](utils/audio.go) 中的 `runAudioFFmpeg` 处理标准输入、输出和诊断信息。每种转换保留自己的采样率、编码参数和错误文本。
 
 ## 6. 存储（db 包）
 
@@ -143,13 +168,15 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | `rag_files` | RAG 文件与向量 ID 映射 | `InsertRagFile`/`UpdateVectorIdByFileMd5` |
 | `cron` | 定时任务配置 | `InsertCron`/`GetActiveCrons`/`UpdateCronStatus` |
 
+用户和记录的列表与计数分别复用 `userFilter` 和 `recordFilter`。`db/query.go` 统一处理分页与按时间分组的统计。用户统计按用户 ID 去重，记录统计按行计数。
+
 请求上下文里的用户信息通过 `db.GetCtxUserInfo(ctx)` 取用（贯穿 llm 层选择模型/配置）。
 
 ## 7. 定时任务（Cron）
 
 `robot.InitCron()`（`robot/cron.go:21`）：延迟 10s 后从 `cron` 表加载启用的任务，用 `robfig/cron`（秒级）注册，回调 `ExecCron`。`ExecCron` 按 `Type` 分发到对应平台的 `ExecXxx`，构造一个 `SkipCheck` 的 `RobotInfo` 走正常 LLM 流程，把结果推送到配置的 target。`smartMode` 也能让用户用自然语言创建 cron（`InsertCron`）。
 
-## 8. HTTP 接口（http 包，`http.go:47`）
+## 8. HTTP 接口（http 包）
 
 主服务同时暴露一组 HTTP 端点，供管理后台调用及作为部分平台的 webhook 入口：
 - 配置：`/conf/get|update`、`/command/get`、`/restart`、`/stop`、`/log`
@@ -166,13 +193,46 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - **后台发现**（`admin/checkpoint/bot.go`）：
   - 配了 etcd → `InitEtcdRegister` 从 `/services/musebot/` 前缀拉取实例并入库；
   - 未配 etcd → `ManualCheckPoint` 定时对每个 bot 的 `/pong` 做批量健康检查，写入 `BotMap`（online/offline）。
+- **后台请求转发**（`admin/controller/bot.go`）：`botProxy` 负责查找机器人、构造请求和处理错误。`forward` 只转发响应体。需要解析内容的处理器调用 `request` 并关闭响应体。SSE 单独处理。
 - **后台控制**（`admin/controller/bot.go`）：通过 HTTP 反向调用各主服务的接口，实现远程 CreateBot/Restart/Stop、配置/MCP 下发、用户与记录查询、日志拉取、`/communicate` 转发（SSE）。
+
+<a id="configuration"></a>
 
 ## 10. 配置系统（conf 包）
 
-- `BaseConf`（`conf.go:17`）集中所有平台 token、LLM 开关、`IsStreaming`、`SmartMode`、`Character`(人设模板) 等；另有 `LLMConf`、`AudioConf`、`RagConf`、`RegisterConf` 等分域配置。
-- `InitConf` 从配置文件 + 环境变量加载；`SaveConf`/`loadConf` 支持运行期读写（配合 `/conf/update` 热更新）。
+- `BaseConf`集中所有平台 token、LLM 开关、`IsStreaming`、`SmartMode`、`Character`(人设模板) 等；另有 `LLMConf`、`AudioConf`、`RagConf`、`RegisterConf` 等分域配置。
+- `configSections()` 列出八个配置分区。启动加载与 `SaveConf` 共用该清单。显式配置文件可只包含基础字段，也可以按分区组织。指定 `-conf` 或 `CONFIG` 会跳过隐式保存的文件，二者同时存在时优先用 `-conf`。
+- `InitConf` 在加载文件后应用环境变量。空字符串保留已有值。`conf/env.go` 提供按类型解析的函数，基础开关的特殊布尔规则在 `applyEnvConf` 中显式处理。
+- 命令行参数展示和后台配置页面共用 `utils.VisitConfigFields` 遍历字段。命令行按默认值过滤，后台按 `SkipKey` 过滤。
 - MCP 配置在 `conf/mcp/mcp.json`，Cron 模板在 `conf/cron/`，Grafana/systemd 资源随包提供。
 
----
-**分层小结**：`robot`（平台适配、消息编排）→ `llm`（模型抽象、Function Call、任务编排）→ `db`/`conf`/`rag`（状态与配置）；`http`+`register`+`admin` 构成运维与多实例纳管面；`metrics`+`logger` 为横切关注点。
+### MCP 配置与重载
+
+启动、HTTP 管理接口和对话式管理都通过 [ReadConfigFile](mcpclient/client.go) 读取配置。写入前调用 `ClearDescriptions` 清理仅用于展示的描述。HTTP 和对话入口保留各自的文件创建方式、末尾换行和错误响应。完整同步调用 `conf.ReloadTools`，依次清理 MCP 客户端和任务工具，再重新初始化。单个服务的启停仍走原有路径。
+
+<a id="refactoring"></a>
+
+## 11. 三轮重构记录与验证
+
+2026 年 12 月 15 日。三轮以 `fe62b52` 为起点，逐轮对比工作区快照。行数统计仅包含非测试 Go 文件，包含新增文件，不含文档。三轮合计净减少 **1,572 行**。
+
+| 轮次 | 重构决策 | 业务代码净减少 | 验证结果 |
+|---|---|---:|---|
+| 第一轮 | 把四套模型工具声明合为一次构建的快照。共用流式回合、模型菜单和后台请求转发 | 630 行 | 三个内置工具在四种协议下的定义逐字节一致。用本地 HTTP 服务核对工具回放、转发路径和错误响应 |
+| 第二轮 | 配置按类型解析，读写共用分区清单。列表与计数共用筛选条件，音频转换共用管道 | 738 行 | 固定测试程序路径后，172 个变量各 7 组输入的输出逐字节一致。用 SQLite 核对查询，用模拟 FFmpeg 核对九条转换路径 |
+| 第三轮 | 将平台路由移回适配器。统一命令前缀、服务商菜单、MCP 配置读取与文档加载 | 204 行 | 在上一轮快照和本轮工作区运行相同的新增测试，覆盖十个平台的标识、Telegram 键盘、微信被动回复、Web 输出、配置读写和知识库扫描 |
+
+**兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
+
+### 回归测试入口
+
+| 范围 | 仓库内的测试 |
+|---|---|
+| 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [后台代理](admin/controller/proxy_test.go) |
+| 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
+| 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) |
+| MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) |
+
+在仓库根目录运行 `go test ./... -count=1`。三轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
+
+**验证边界。** 测试使用本地 HTTP 服务、临时文件、SQLite 和模拟命令。没有逐个平台向真实用户发送消息，也未验证线上模型、搜索服务、外部向量库、MySQL 实例和实际 FFmpeg 编码器。

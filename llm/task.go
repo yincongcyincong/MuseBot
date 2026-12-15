@@ -266,7 +266,7 @@ func (d *LLMTaskReq) newTaskLLM(prompt string, tool *conf.AgentInfo, streaming b
 		WithPerMsgLen(d.PerMsgLen),
 		WithContext(d.Ctx),
 		WithCS(d.Cs),
-		WithTaskTools(tool),
+		WithTools(tool.ToolSet()),
 		WithToolApprovals(true),
 	}
 	if streaming {

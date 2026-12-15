@@ -272,6 +272,17 @@ func (web *Web) requestLLM(content string) {
 	web.Robot.ExecCmd(web.Command, web.sendChatMessage, nil, nil)
 }
 
+func (*Web) platform() string { return "web" }
+
+func (web *Web) messageIDs() (chatID, msgID, userID string) {
+	return web.RealUserId, web.RealUserId, web.RealUserId
+}
+
+func (web *Web) sendReply(ctx context.Context, out outgoingMessage) string {
+	web.SendMsg(out.text)
+	return ""
+}
+
 func (web *Web) getPerMsgLen() int {
 	return 1000000
 }

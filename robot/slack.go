@@ -377,6 +377,35 @@ func submissionHandler(callback *slack.InteractionCallback) {
 
 }
 
+func (*SlackRobot) platform() string { return param.Slack }
+
+func (s *SlackRobot) messageIDs() (chatID, msgID, userID string) {
+	if s.Event != nil {
+		chatID = s.Event.Channel
+		userID = s.Event.User
+		msgID = s.Event.EventTimeStamp
+	}
+	if s.Callback != nil {
+		chatID = s.Callback.Channel.ID
+		userID = s.Callback.User.ID
+		msgID = s.Callback.MessageTs
+	}
+	if s.CmdEvent != nil {
+		chatID = s.CmdEvent.ChannelID
+		userID = s.CmdEvent.UserID
+	}
+	return chatID, msgID, userID
+}
+
+func (s *SlackRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	_, timestamp, err := s.Client.PostMessage(out.chatID, slack.MsgOptionText(out.text, false))
+	if err != nil {
+		logger.WarnCtx(ctx, "send message fail", "err", err)
+	}
+
+	return timestamp
+}
+
 func (s *SlackRobot) getPerMsgLen() int {
 	return 1800
 }

@@ -1,10 +1,6 @@
 package conf
 
-import (
-	"flag"
-	"os"
-	"strconv"
-)
+import "flag"
 
 type VideoConf struct {
 	VolVideoModel    string `json:"vol_video_model"`
@@ -36,31 +32,11 @@ func InitVideoConf() {
 }
 
 func EnvVideoConf() {
-	if os.Getenv("VOL_VIDEO_MODEL") != "" {
-		VideoConfInfo.VolVideoModel = os.Getenv("VOL_VIDEO_MODEL")
-	}
-
-	if os.Getenv("RADIO") != "" {
-		VideoConfInfo.Radio = os.Getenv("RADIO")
-	}
-
-	if os.Getenv("DURATION") != "" {
-		VideoConfInfo.Duration, _ = strconv.Atoi(os.Getenv("DURATION"))
-	}
-
-	if os.Getenv("FPS") != "" {
-		VideoConfInfo.FPS, _ = strconv.Atoi(os.Getenv("FPS"))
-	}
-
-	if os.Getenv("RESOLUTION") != "" {
-		VideoConfInfo.Resolution = os.Getenv("RESOLUTION")
-	}
-
-	if os.Getenv("WATERMARK") != "" {
-		VideoConfInfo.Watermark, _ = strconv.ParseBool(os.Getenv("WATERMARK"))
-	}
-
-	if os.Getenv("GEMINI_VIDEO_MODEL") != "" {
-		VideoConfInfo.GeminiVideoModel = os.Getenv("GEMINI_VIDEO_MODEL")
-	}
+	envString(&VideoConfInfo.VolVideoModel, "VOL_VIDEO_MODEL")
+	envString(&VideoConfInfo.Radio, "RADIO")
+	envInt(&VideoConfInfo.Duration, "DURATION")
+	envInt(&VideoConfInfo.FPS, "FPS")
+	envString(&VideoConfInfo.Resolution, "RESOLUTION")
+	envBool(&VideoConfInfo.Watermark, "WATERMARK")
+	envString(&VideoConfInfo.GeminiVideoModel, "GEMINI_VIDEO_MODEL")
 }

@@ -24,6 +24,15 @@ type McpClientGoConfig struct {
 	McpServers map[string]*MCPConfig `json:"mcpServers"`
 }
 
+// ClearDescriptions removes display-only metadata before persisting server settings.
+func (c *McpClientGoConfig) ClearDescriptions() {
+	for _, server := range c.McpServers {
+		if server != nil {
+			server.Description = ""
+		}
+	}
+}
+
 // MCPConfig describes one MCP server: a stdio command (Command/Args/Env) or a
 // remote endpoint (Url, with optional Headers and OAuth).
 type MCPConfig struct {

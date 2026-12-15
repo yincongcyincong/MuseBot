@@ -17,7 +17,6 @@ import (
 	"github.com/disintegration/imaging"
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/i18n"
 	"github.com/yincongcyincong/MuseBot/logger"
 	"github.com/yincongcyincong/MuseBot/metrics"
@@ -432,307 +431,35 @@ func (t *TelegramRobot) sendChatMessage() {
 	})
 }
 
-func (t *TelegramRobot) changeType(ty string) {
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-	switch ty {
-	case param.TxtType, "/" + param.TxtType, "$" + param.TxtType:
-		for _, k := range utils.GetAvailTxtType() {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-
-	case param.PhotoType, "/" + param.PhotoType, "$" + param.PhotoType:
-		for _, k := range utils.GetAvailImgType() {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-
-	case param.VideoType, "/" + param.VideoType, "$" + param.VideoType:
-		for _, k := range utils.GetAvailVideoType() {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.RecType, "/" + param.RecType, "$" + param.RecType:
-		for _, k := range utils.GetAvailRecType() {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.TtsType, "/" + param.TtsType, "$" + param.TtsType:
-		for _, k := range utils.GetAvailTTSType() {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	}
-
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
+func (t *TelegramRobot) changeType(cmd string) {
+	t.Robot.handleProviderCommand(cmd, "", t.sendChoices)
 }
 
-// sendModeConfigurationOptions send config view
-func (t *TelegramRobot) changeModel(ty string) {
-
-	switch ty {
-	case param.TxtModel, "/" + param.TxtModel, "$" + param.TxtModel:
-		if t.getPrompt() != "" {
-			t.Robot.handleModelUpdate(&RobotModel{TxtModel: t.Prompt})
-			return
-		}
-		t.showTxtModel(ty)
-
-	case param.PhotoModel, "/" + param.PhotoModel, "$" + param.PhotoModel:
-		if t.getPrompt() != "" {
-			t.Robot.handleModelUpdate(&RobotModel{ImgModel: t.Prompt})
-			return
-		}
-		t.showImageModel()
-
-	case param.VideoModel, "/" + param.VideoModel, "$" + param.VideoModel:
-		if t.getPrompt() != "" {
-			t.Robot.handleModelUpdate(&RobotModel{VideoModel: t.Prompt})
-			return
-		}
-		t.showVideoModel()
-	case param.RecModel, "/" + param.RecModel, "$" + param.RecModel:
-		if t.getPrompt() != "" {
-			t.Robot.handleModelUpdate(&RobotModel{RecModel: t.Prompt})
-			return
-		}
-		t.showRecModel()
-	case param.TtsModel, "/" + param.TtsModel, "$" + param.TtsModel:
-		if t.getPrompt() != "" {
-			t.Robot.handleModelUpdate(&RobotModel{TTSModel: t.Prompt})
-			return
-		}
-		t.showTTSModel()
-	}
+func (t *TelegramRobot) changeModel(cmd string) {
+	t.Robot.handleModelCommand(cmd, t.sendModelKeyboard)
 }
 
-func (t *TelegramRobot) showTxtModel(ty string) {
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-	switch utils.GetTxtType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-	case param.DeepSeek:
-		for k := range param.DeepseekModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Gemini:
-		for k := range param.GeminiModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Aliyun:
-		for k := range param.AliyunModel {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Ollama, param.OpenAi:
-		if t.Prompt != "" {
-			t.Robot.handleModelUpdate(&RobotModel{TxtType: t.Prompt})
-			return
-		}
-		switch utils.GetTxtType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-		case param.OpenAi:
-			t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link":    "https://platform.openai.com/",
-				"command": ty,
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		case param.Ollama:
-			t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link":    "https://ollama.com/",
-				"command": ty,
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		}
-
-		return
-	case param.Vol:
-		// create inline button
-		for k := range param.VolModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-
-	}
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
-}
-
-func (t *TelegramRobot) showImageModel() {
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-
-	switch utils.GetImgType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiImageModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Aliyun:
-		for k := range param.AliyunImageModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Ollama, param.OpenAi:
-		switch utils.GetImgType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-		case param.Ollama:
-			t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://ollama.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		case param.OpenAi:
-			t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://platform.openai.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		}
-
-		return
-	case param.Vol:
-		for k := range param.VolImageModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	}
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
-}
-
-func (t *TelegramRobot) showVideoModel() {
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-
-	switch utils.GetVideoType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiVideoModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Aliyun:
-		for k := range param.AliyunVideoModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Vol:
-		for k := range param.VolVideoModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	}
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
-}
-
-func (t *TelegramRobot) showRecModel() {
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-
-	switch utils.GetRecType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiRecModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Aliyun:
-		for k := range param.AliyunRecModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Vol:
-		for k := range param.VolRecModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.OpenAi:
-		t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-			"link": "https://platform.openai.com/",
-		}),
-			msgId, tgbotapi.ModeMarkdown, nil)
+func (t *TelegramRobot) sendModelKeyboard(cmd string, menu modelMenu) {
+	if menu.link == "" {
+		t.sendChoices(menu.names())
 		return
 	}
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
+	data := map[string]any{"link": menu.link}
+	if commandName(cmd) == param.TxtModel {
+		data["command"] = cmd
+	}
+	chatID, msgID, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
+	t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", data), msgID, tgbotapi.ModeMarkdown, nil)
 }
 
-func (t *TelegramRobot) showTTSModel() {
-	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
-	var inlineKeyboard tgbotapi.InlineKeyboardMarkup
-	inlineButton := make([][]tgbotapi.InlineKeyboardButton, 0)
-
-	switch utils.GetTTSType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiTTSModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Aliyun:
-		for k := range param.AliyunTTSModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.Vol:
-		for k := range param.VolTTSModels {
-			inlineButton = append(inlineButton, tgbotapi.NewInlineKeyboardRow(
-				tgbotapi.NewInlineKeyboardButtonData(k, k),
-			))
-		}
-	case param.OpenAi:
-		switch utils.GetTTSType(db.GetCtxUserInfo(t.Robot.Ctx).LLMConfigRaw) {
-		case param.OpenAi:
-			t.Robot.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://platform.openai.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-			return
-		}
+func (t *TelegramRobot) sendChoices(names []string) {
+	chatID, msgID, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
+	rows := make([][]tgbotapi.InlineKeyboardButton, 0, len(names))
+	for _, name := range names {
+		rows = append(rows, tgbotapi.NewInlineKeyboardRow(tgbotapi.NewInlineKeyboardButtonData(name, name)))
 	}
-
-	inlineKeyboard = tgbotapi.NewInlineKeyboardMarkup(inlineButton...)
-
-	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil),
-		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
+	keyboard := tgbotapi.NewInlineKeyboardMarkup(rows...)
+	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil), msgID, tgbotapi.ModeMarkdown, &keyboard)
 }
 
 // sendHelpConfigurationOptions
@@ -1241,6 +968,43 @@ func (t *TelegramRobot) sendVoiceContent(voiceContent []byte, duration int) erro
 	}
 
 	return nil
+}
+
+func (*TelegramRobot) platform() string { return param.Telegram }
+
+func (t *TelegramRobot) messageIDs() (chatID, msgID, userID string) {
+	if t.Update.Message != nil {
+		chatID = strconv.FormatInt(t.Update.Message.Chat.ID, 10)
+		// channel posts and some forwards carry no From
+		if t.Update.Message.From != nil {
+			userID = strconv.FormatInt(t.Update.Message.From.ID, 10)
+		}
+		msgID = strconv.Itoa(t.Update.Message.MessageID)
+	}
+	if t.Update.CallbackQuery != nil {
+		// Message is nil for inline-mode callbacks
+		if t.Update.CallbackQuery.Message != nil {
+			chatID = strconv.FormatInt(t.Update.CallbackQuery.Message.Chat.ID, 10)
+			msgID = strconv.Itoa(t.Update.CallbackQuery.Message.MessageID)
+		}
+		if t.Update.CallbackQuery.From != nil {
+			userID = strconv.FormatInt(t.Update.CallbackQuery.From.ID, 10)
+		}
+	}
+	return chatID, msgID, userID
+}
+
+func (t *TelegramRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	msg := tgbotapi.NewMessage(int64(utils.ParseInt(out.chatID)), out.text)
+	msg.ParseMode = out.mode
+	msg.ReplyMarkup = out.keyboard
+	msg.ReplyToMessageID = utils.ParseInt(out.replyTo)
+	msgInfo, err := t.Bot.Send(msg)
+	if err != nil {
+		logger.WarnCtx(ctx, "send message fail", "err", err)
+		return ""
+	}
+	return utils.ValueToString(msgInfo.MessageID)
 }
 
 func (t *TelegramRobot) getPerMsgLen() int {

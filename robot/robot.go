@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/crc32"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
@@ -16,17 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ArtisanCloud/PowerWeChat/v3/src/kernel/messages"
-	"github.com/ArtisanCloud/PowerWeChat/v3/src/work/message/request"
-	"github.com/bwmarrin/discordgo"
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/google/uuid"
-	larkcore "github.com/larksuite/oapi-sdk-go/v3/core"
-	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
 	cron "github.com/robfig/cron/v3"
 	"github.com/sashabaranov/go-openai"
-	"github.com/slack-go/slack"
-	"github.com/tencent-connect/botgo/dto"
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/i18n"
@@ -86,43 +78,38 @@ type TencentWechatMessage struct {
 	StartTime time.Time
 }
 
+type outgoingMessage struct {
+	chatID   string
+	text     string
+	replyTo  string
+	mode     string
+	keyboard *tgbotapi.InlineKeyboardMarkup
+}
+
 type Robot interface {
+	platform() string
+	messageIDs() (chatID, msgID, userID string)
+	sendReply(context.Context, outgoingMessage) string
+
 	checkValid() bool
-
 	getMsgContent() string
-
-	requestLLM(content string)
-
-	sendChatMessage()
-
-	sendImg()
-
-	sendVideo()
-
-	getPrompt() string
-
-	setPrompt(prompt string)
-
-	getPerMsgLen() int
-
-	sendVoiceContent(voiceContent []byte, duration int) error
-
-	setCommand(command string)
-
-	getCommand() string
-
 	getUserName() string
-
-	executeLLM()
-
+	getPerMsgLen() int
+	getCommand() string
+	setCommand(command string)
+	getPrompt() string
+	setPrompt(prompt string)
 	getImage() []byte
-
 	setImage(image []byte)
-
 	getDoc() *param.DocInfo
-
 	setDoc(doc *param.DocInfo)
 
+	requestLLM(content string)
+	executeLLM()
+	sendChatMessage()
+	sendImg()
+	sendVideo()
+	sendVoiceContent(voiceContent []byte, duration int) error
 	sendMedia(media []byte, contentType, sType string) error
 }
 
@@ -350,171 +337,18 @@ func (r *RobotInfo) AddUserInfo() bool {
 }
 
 func (r *RobotInfo) GetChatIdAndMsgIdAndUserID() (string, string, string) {
-	chatId := ""
-	msgId := ""
-	userId := ""
-
-	switch r.Robot.(type) {
-	case *TelegramRobot:
-		telegramRobot := r.Robot.(*TelegramRobot)
-		if telegramRobot.Update.Message != nil {
-			chatId = strconv.FormatInt(telegramRobot.Update.Message.Chat.ID, 10)
-			// channel posts and some forwards carry no From
-			if telegramRobot.Update.Message.From != nil {
-				userId = strconv.FormatInt(telegramRobot.Update.Message.From.ID, 10)
-			}
-			msgId = strconv.Itoa(telegramRobot.Update.Message.MessageID)
-		}
-		if telegramRobot.Update.CallbackQuery != nil {
-			// Message is nil for inline-mode callbacks
-			if telegramRobot.Update.CallbackQuery.Message != nil {
-				chatId = strconv.FormatInt(telegramRobot.Update.CallbackQuery.Message.Chat.ID, 10)
-				msgId = strconv.Itoa(telegramRobot.Update.CallbackQuery.Message.MessageID)
-			}
-			if telegramRobot.Update.CallbackQuery.From != nil {
-				userId = strconv.FormatInt(telegramRobot.Update.CallbackQuery.From.ID, 10)
-			}
-		}
-	case *DiscordRobot:
-		discordRobot := r.Robot.(*DiscordRobot)
-		if discordRobot.Msg != nil {
-			chatId = discordRobot.Msg.ChannelID
-			// webhook/system messages can carry a nil Author
-			if discordRobot.Msg.Author != nil {
-				userId = discordRobot.Msg.Author.ID
-			}
-			msgId = discordRobot.Msg.Message.ID
-		}
-		if discordRobot.Inter != nil {
-			chatId = discordRobot.Inter.ChannelID
-			if discordRobot.Inter.User != nil {
-				userId = discordRobot.Inter.User.ID
-			}
-			if discordRobot.Inter.Member != nil {
-				userId = discordRobot.Inter.Member.User.ID
-			}
-		}
-	case *SlackRobot:
-		slackRobot := r.Robot.(*SlackRobot)
-		if slackRobot.Event != nil {
-			chatId = slackRobot.Event.Channel
-			userId = slackRobot.Event.User
-			msgId = slackRobot.Event.EventTimeStamp
-		}
-		if slackRobot.Callback != nil {
-			chatId = slackRobot.Callback.Channel.ID
-			userId = slackRobot.Callback.User.ID
-			msgId = slackRobot.Callback.MessageTs
-		}
-		if slackRobot.CmdEvent != nil {
-			chatId = slackRobot.CmdEvent.ChannelID
-			userId = slackRobot.CmdEvent.UserID
-		}
-	case *LarkRobot:
-		lark := r.Robot.(*LarkRobot)
-		if lark.Message != nil {
-			msgId = larkcore.StringValue(lark.Message.Event.Message.MessageId)
-			chatId = larkcore.StringValue(lark.Message.Event.Message.ChatId)
-			userId = larkcore.StringValue(lark.Message.Event.Sender.SenderId.UserId)
-		}
-	case *DingRobot:
-		dingRobot := r.Robot.(*DingRobot)
-		if dingRobot.Message != nil {
-			chatId = dingRobot.Message.ConversationId
-			msgId = dingRobot.Message.MsgId
-			userId = dingRobot.Message.SenderId
-		}
-	case *ComWechatRobot:
-		comWechatRobot := r.Robot.(*ComWechatRobot)
-		if comWechatRobot.Event != nil {
-			chatId = comWechatRobot.Event.GetFromUserName()
-			userId = comWechatRobot.Event.GetFromUserName()
-		}
-
-		if comWechatRobot.TextMsg != nil {
-			msgId = comWechatRobot.TextMsg.MsgID
-		}
-		if comWechatRobot.ImageMsg != nil {
-			msgId = comWechatRobot.ImageMsg.MsgID
-		}
-		if comWechatRobot.VoiceMsg != nil {
-			msgId = comWechatRobot.VoiceMsg.MsgID
-		}
-
-	case *QQRobot:
-		q := r.Robot.(*QQRobot)
-		if q.C2CMessage != nil {
-			chatId = q.C2CMessage.Author.ID
-			userId = q.C2CMessage.Author.ID
-			msgId = q.C2CMessage.ID
-		}
-		if q.GroupAtMessage != nil {
-			chatId = q.GroupAtMessage.GroupID
-			userId = q.GroupAtMessage.Author.ID
-			msgId = q.GroupAtMessage.ID
-		}
-		if q.ATMessage != nil {
-			chatId = q.ATMessage.GuildID
-			userId = q.ATMessage.Author.ID
-			msgId = q.ATMessage.ID
-		}
-	case *WechatRobot:
-		wechatRobot := r.Robot.(*WechatRobot)
-		if wechatRobot.Event != nil {
-			chatId = wechatRobot.Event.GetFromUserName()
-			userId = wechatRobot.Event.GetFromUserName()
-		}
-
-		if wechatRobot.TextMsg != nil {
-			msgId = wechatRobot.TextMsg.MsgID
-		}
-		if wechatRobot.ImageMsg != nil {
-			msgId = wechatRobot.ImageMsg.MsgID
-		}
-		if wechatRobot.VoiceMsg != nil {
-			msgId = wechatRobot.VoiceMsg.MsgID
-		}
-	case *PersonalQQRobot:
-		personalQQRobot := r.Robot.(*PersonalQQRobot)
-		chatId = personalQQRobot.Msg.Raw.PeerUid
-		userId = personalQQRobot.Msg.UserID
-		msgId = personalQQRobot.Msg.MessageID
-	case *Web:
-		webRobot := r.Robot.(*Web)
-		chatId = webRobot.RealUserId
-		userId = webRobot.RealUserId
-		msgId = webRobot.RealUserId
+	if r.Robot == nil {
+		return "", "", ""
 	}
-
-	return chatId, msgId, userId
+	return r.Robot.messageIDs()
 }
 
-// GetPlatform returns the IM platform name of the current robot, used as a
-// folder prefix so identical chat ids on different platforms never collide.
+// GetPlatform scopes chat IDs to their platform when storing media.
 func (r *RobotInfo) GetPlatform() string {
-	switch r.Robot.(type) {
-	case *TelegramRobot:
-		return param.Telegram
-	case *DiscordRobot:
-		return param.Discord
-	case *SlackRobot:
-		return param.Slack
-	case *LarkRobot:
-		return param.Lark
-	case *DingRobot:
-		return param.Ding
-	case *ComWechatRobot:
-		return param.ComWechat
-	case *QQRobot:
-		return param.QQ
-	case *WechatRobot:
-		return param.Wechat
-	case *PersonalQQRobot:
-		return param.PersonalQQ
-	case *Web:
-		return "web"
+	if r.Robot == nil {
+		return "unknown"
 	}
-	return "unknown"
+	return r.Robot.platform()
 }
 
 // mediaFolder is the per-conversation folder under data/media/ holding the
@@ -526,206 +360,16 @@ func (r *RobotInfo) mediaFolder() string {
 
 func (r *RobotInfo) SendMsg(chatId string, msgContent string, replyToMessageID string,
 	mode string, inlineKeyboard *tgbotapi.InlineKeyboardMarkup) string {
-	switch r.Robot.(type) {
-	case *TelegramRobot:
-		telegramRobot := r.Robot.(*TelegramRobot)
-		msg := tgbotapi.NewMessage(int64(utils.ParseInt(chatId)), msgContent)
-		msg.ParseMode = mode
-		msg.ReplyMarkup = inlineKeyboard
-		msg.ReplyToMessageID = utils.ParseInt(replyToMessageID)
-		msgInfo, err := telegramRobot.Bot.Send(msg)
-		if err != nil {
-			logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-			return ""
-		}
-		return utils.ValueToString(msgInfo.MessageID)
-	case *DiscordRobot:
-		discordRobot := r.Robot.(*DiscordRobot)
-		if discordRobot.Msg != nil {
-			messageSend := &discordgo.MessageSend{
-				Content: msgContent,
-			}
-
-			if replyToMessageID != "" {
-				messageSend.Reference = &discordgo.MessageReference{
-					MessageID: replyToMessageID,
-					ChannelID: chatId,
-				}
-			}
-
-			sentMsg, err := discordRobot.Session.ChannelMessageSendComplex(chatId, messageSend)
-			if err != nil {
-				logger.WarnCtx(r.Ctx, "send discord message fail", "err", err)
-				return ""
-			}
-			return sentMsg.ID
-		}
-
-		if discordRobot.Inter != nil {
-			var err error
-			if mode == param.DiscordNewMode {
-				err = discordRobot.Session.InteractionRespond(discordRobot.Inter.Interaction, &discordgo.InteractionResponse{
-					Type: discordgo.InteractionResponseChannelMessageWithSource,
-					Data: &discordgo.InteractionResponseData{
-						Content: msgContent,
-					},
-				})
-			} else {
-				_, err = discordRobot.Session.InteractionResponseEdit(discordRobot.Inter.Interaction, &discordgo.WebhookEdit{
-					Content: &msgContent,
-				})
-			}
-
-			if err != nil {
-				logger.WarnCtx(r.Ctx, "send discord interaction response fail", "err", err)
-			}
-			return ""
-		}
-
-	case *SlackRobot:
-		slackRobot := r.Robot.(*SlackRobot)
-		_, timestamp, err := slackRobot.Client.PostMessage(chatId, slack.MsgOptionText(msgContent, false))
-		if err != nil {
-			logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-		}
-
-		return timestamp
-	case *LarkRobot:
-		lark := r.Robot.(*LarkRobot)
-
-		if replyToMessageID != "" {
-			resp, err := lark.Client.Im.Message.Reply(r.Ctx, larkim.NewReplyMessageReqBuilder().
-				MessageId(replyToMessageID).
-				Body(larkim.NewReplyMessageReqBodyBuilder().
-					MsgType(larkim.MsgTypePost).
-					Content(GetMarkdownContent(msgContent)).
-					Build()).
-				Build())
-			if err != nil || !resp.Success() {
-				logger.WarnCtx(r.Ctx, "send message fail", "err", err, "resp", resp)
-				return ""
-			}
-
-			return *resp.Data.MessageId
-		} else {
-			resp, err := lark.Client.Im.Message.Create(r.Ctx, larkim.NewCreateMessageReqBuilder().
-				ReceiveIdType(larkim.ReceiveIdTypeChatId).
-				Body(larkim.NewCreateMessageReqBodyBuilder().
-					MsgType(larkim.MsgTypePost).
-					ReceiveId(chatId).
-					Content(GetMarkdownContent(msgContent)).
-					Build()).
-				Build())
-			if err != nil || !resp.Success() {
-				logger.ErrorCtx(r.Ctx, "send message fail", "err", err, "resp", resp)
-				return ""
-			}
-
-			return *resp.Data.MessageId
-		}
-
-	case *DingRobot:
-		d := r.Robot.(*DingRobot)
-		_, err := d.SimpleReplyMarkdown(r.Ctx, []byte(">"+d.OriginPrompt+"\n\n"+msgContent))
-		if err != nil {
-			logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-			return ""
-		}
-	case *ComWechatRobot:
-		c := r.Robot.(*ComWechatRobot)
-		_, err := c.App.Message.SendMarkdown(r.Ctx, &request.RequestMessageSendMarkdown{
-			RequestMessageSend: request.RequestMessageSend{
-				ToUser:                 chatId,
-				MsgType:                "markdown",
-				AgentID:                utils.ParseInt(conf.BaseConfInfo.ComWechatAgentID),
-				DuplicateCheckInterval: 1800,
-			},
-			Markdown: &request.RequestMarkdown{
-				Content: ">" + c.OriginPrompt + "\n\n" + msgContent,
-			},
-		})
-		if err != nil {
-			logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-		}
-	case *QQRobot:
-		q := r.Robot.(*QQRobot)
-		qqMsg := &dto.MessageToCreate{
-			MsgType: dto.TextMsg,
-			Content: strings.ReplaceAll(strings.ReplaceAll(msgContent, "https://", ""), "http://", ""),
-			MsgID:   replyToMessageID,
-			MsgSeq:  crc32.ChecksumIEEE([]byte(msgContent)),
-			MessageReference: &dto.MessageReference{
-				MessageID:             replyToMessageID,
-				IgnoreGetMessageError: true,
-			},
-		}
-		if q.C2CMessage != nil {
-			resp, err := q.QQApi.PostC2CMessage(q.Robot.Ctx, q.C2CMessage.Author.ID, qqMsg)
-			if err != nil {
-				logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-				return ""
-			}
-
-			return resp.ID
-		}
-
-		if q.ATMessage != nil {
-			resp, err := q.QQApi.PostMessage(r.Ctx, q.ATMessage.GuildID, qqMsg)
-			if err != nil {
-				logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-				return ""
-			}
-
-			return resp.ID
-		}
-
-		if q.GroupAtMessage != nil {
-			resp, err := q.QQApi.PostGroupMessage(r.Ctx, q.GroupAtMessage.GroupID, qqMsg)
-			if err != nil {
-				logger.WarnCtx(r.Ctx, "send message fail", "err", err)
-				return ""
-			}
-
-			return resp.ID
-		}
-	case *WechatRobot:
-		w := r.Robot.(*WechatRobot)
-		if conf.BaseConfInfo.WechatActive {
-			resp, err := w.App.CustomerService.Message(r.Ctx, messages.NewText(msgContent)).
-				SetTo(w.Event.GetFromUserName()).From(w.Event.GetToUserName()).Send(r.Ctx)
-			if err != nil {
-				logger.ErrorCtx(r.Ctx, "send image fail", "err", err, "resp", resp)
-				return ""
-			}
-		} else {
-			_, msgId, _ := w.Robot.GetChatIdAndMsgIdAndUserID()
-			// NewWechatRobot pre-stores a msgHandling entry for this msgId, so
-			// the finished answer must overwrite it; requiring the key to be
-			// absent made the reply unreachable and every passive answer 500.
-			if msgId != "" {
-				msgContent = strings.ReplaceAll(strings.ReplaceAll(msgContent, "https://", ""), "http://", "")
-				TencentMsgMap.Store(msgId, &TencentWechatMessage{
-					Msg:       msgContent,
-					Status:    msgFinished,
-					StartTime: time.Now(),
-				})
-			}
-		}
-
-	case *PersonalQQRobot:
-		personalQQRobot := r.Robot.(*PersonalQQRobot)
-		msgId, err := personalQQRobot.SendMsg(msgContent, nil, nil, nil)
-		if err != nil {
-			logger.ErrorCtx(r.Ctx, "send msg fail", "err", err)
-			return ""
-		}
-		return msgId
-	case *Web:
-		web := r.Robot.(*Web)
-		web.SendMsg(msgContent)
+	if r.Robot == nil {
+		return ""
 	}
-
-	return ""
+	return r.Robot.sendReply(r.Ctx, outgoingMessage{
+		chatID:   chatId,
+		text:     msgContent,
+		replyTo:  replyToMessageID,
+		mode:     mode,
+		keyboard: inlineKeyboard,
+	})
 }
 
 func WithCtx(ctx context.Context) func(*RobotInfo) {
@@ -992,65 +636,63 @@ func ParseCommand(prompt string) (command string, args string) {
 	return command, args
 }
 
+// Strip exactly one prefix for matching. Callbacks still receive the original command.
+func commandName(cmd string) string {
+	if len(cmd) > 0 && (cmd[0] == '/' || cmd[0] == '$') {
+		return cmd[1:]
+	}
+	return cmd
+}
+
 func (r *RobotInfo) ExecCmd(cmd string, defaultFunc func(), modeFunc func(string), typesFunc func(string)) {
 	_, _, userID := r.GetChatIdAndMsgIdAndUserID()
 	logger.InfoCtx(r.Ctx, "command info", "userID", userID, "cmd", cmd)
 
-	switch cmd {
-	case param.State, "/" + param.State, "$" + param.State:
+	name := commandName(cmd)
+	switch name {
+	case param.State:
 		r.showStateInfo()
-	case param.Clear, "/" + param.Clear, "$" + param.Clear:
+	case param.Clear:
 		r.clearAllRecord()
-	case param.Retry, "/" + param.Retry, "$" + param.Retry:
+	case param.Retry:
 		r.retryLastQuestion()
-	case param.Chat, "/" + param.Chat, "$" + param.Chat:
+	case param.Chat:
 		r.Robot.sendChatMessage()
-	case param.TxtType, "/" + param.TxtType, "$" + param.TxtType, param.PhotoType, "/" + param.PhotoType, "$" + param.PhotoType, param.VideoType,
-		"/" + param.VideoType, "$" + param.VideoType, param.RecType, "/" + param.RecType, "$" + param.RecType, param.TtsType, "/" + param.TtsType, "$" + param.TtsType:
+	case param.TxtType, param.PhotoType, param.VideoType, param.RecType, param.TtsType:
 		if typesFunc != nil {
 			typesFunc(cmd)
 		} else {
 			r.changeType(cmd)
 		}
-	case param.TxtModel, "/" + param.TxtModel, "$" + param.TxtModel, param.PhotoModel, "/" + param.PhotoModel, "$" + param.PhotoModel,
-		param.VideoModel, "/" + param.VideoModel, "$" + param.VideoModel, param.RecModel, "/" + param.RecModel, "$" + param.RecModel,
-		param.TtsModel, "/" + param.TtsModel, "$" + param.TtsModel:
+	case param.TxtModel, param.PhotoModel, param.VideoModel, param.RecModel, param.TtsModel:
 		if modeFunc != nil {
 			modeFunc(cmd)
 		} else {
 			r.changeModel(cmd)
 		}
-	case param.Photo, "/" + param.Photo, "$" + param.Photo, param.EditPhoto, "/" + param.EditPhoto, "$" + param.EditPhoto:
+	case param.Photo, param.EditPhoto:
 		r.Robot.sendImg()
-	case param.Video, "/" + param.Video, "$" + param.Video:
+	case param.Video:
 		r.Robot.sendVideo()
-	case param.Help, "/" + param.Help, "$" + param.Help:
+	case param.Help:
 		r.sendHelpInfo()
-	case param.Task, "/" + param.Task, "$" + param.Task:
+	case param.Task, param.Mcp:
 		var emptyPromptFunc func()
 		if t, ok := r.Robot.(*TelegramRobot); ok {
-			emptyPromptFunc = t.sendForceReply("task_empty_content")
+			emptyPromptFunc = t.sendForceReply(name + "_empty_content")
 		}
 		r.sendMultiAgent(emptyPromptFunc)
-	case param.Mcp, "/" + param.Mcp, "$" + param.Mcp:
-		var emptyPromptFunc func()
-		if t, ok := r.Robot.(*TelegramRobot); ok {
-			emptyPromptFunc = t.sendForceReply("mcp_empty_content")
-		}
-		r.sendMultiAgent(emptyPromptFunc)
-	case param.Approve, "/" + param.Approve, "$" + param.Approve,
-		"approve", "/approve", "$approve":
+	case param.Approve, "approve":
 		r.resolveTaskToolApproval(true)
-	case param.Deny, "/" + param.Deny, "$" + param.Deny,
-		"deny", "/deny", "$deny":
+	case param.Deny, "deny":
 		r.resolveTaskToolApproval(false)
-	case param.Mode, "/" + param.Mode, "$" + param.Mode:
+	case param.Mode:
 		r.showMode()
-	case param.CronList, "/" + param.CronList, "$" + param.CronList:
+	case param.CronList:
 		r.cronList()
-	case param.CronDel, "/" + param.CronDel, "$" + param.CronDel:
+	case param.CronDel:
 		r.cronDel()
-	case param.CronClear, "/" + param.CronClear, "$" + param.CronClear:
+	case param.CronClear:
 		r.cronClear()
 	default:
 		// some callers (e.g. slack button handlers) have no sensible default;
@@ -1150,297 +792,6 @@ func (r *RobotInfo) showMode() {
 	}), msgId, "", nil)
 }
 
-func (r *RobotInfo) changeType(t string) {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	totalContent := ""
-	switch t {
-	case "txt_type", "/txt_type", "$txt_type":
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{TxtType: r.Robot.getPrompt()})
-			return
-		}
-		for _, model := range utils.GetAvailTxtType() {
-			totalContent += fmt.Sprintf(`%s
-
-`, model)
-		}
-
-	case "photo_type", "/photo_type", "$photo_type":
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{ImgType: r.Robot.getPrompt()})
-			return
-		}
-		for _, model := range utils.GetAvailImgType() {
-			totalContent += fmt.Sprintf(`%s
-
-`, model)
-		}
-
-	case "video_type", "/video_type", "$video_type":
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{VideoType: r.Robot.getPrompt()})
-			return
-		}
-
-		for _, model := range utils.GetAvailVideoType() {
-			totalContent += fmt.Sprintf(`%s
-
-`, model)
-		}
-	case "rec_type", "/rec_type", "$rec_type":
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{RecType: r.Robot.getPrompt()})
-			return
-		}
-
-		for _, model := range utils.GetAvailRecType() {
-			totalContent += fmt.Sprintf(`%s
-
-`, model)
-		}
-	case "tts_type", "/tts_type", "$tts_type":
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{TTSType: r.Robot.getPrompt()})
-			return
-		}
-
-		for _, model := range utils.GetAvailTTSType() {
-			totalContent += fmt.Sprintf(`%s
-
-`, model)
-		}
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-
-}
-
-func (r *RobotInfo) changeModel(ty string) {
-	switch ty {
-	case param.TxtModel, "/" + param.TxtModel, "$" + param.TxtModel:
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{TxtModel: r.Robot.getPrompt()})
-			return
-		}
-		r.showTxtModel()
-	case param.PhotoModel, "/" + param.PhotoModel, "$" + param.PhotoModel:
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{ImgModel: r.Robot.getPrompt()})
-			return
-		}
-		r.showImageModel()
-	case param.VideoModel, "/" + param.VideoModel, "$" + param.VideoModel:
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{VideoModel: r.Robot.getPrompt()})
-			return
-		}
-		r.showVideoModel()
-	case param.RecModel, "/" + param.RecModel, "$" + param.RecModel:
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{RecModel: r.Robot.getPrompt()})
-			return
-		}
-		r.showRecModel()
-	case param.TtsModel, "/" + param.TtsModel, "$" + param.TtsModel:
-		if r.Robot.getPrompt() != "" {
-			r.handleModelUpdate(&RobotModel{TTSModel: r.Robot.getPrompt()})
-			return
-		}
-		r.showTTSModel()
-	}
-
-}
-
-func (r *RobotInfo) showTxtModel() {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	var modelList []string
-
-	switch utils.GetTxtType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-	case param.DeepSeek:
-		for k := range param.DeepseekModels {
-			modelList = append(modelList, k)
-		}
-	case param.Gemini:
-		for k := range param.GeminiModels {
-			modelList = append(modelList, k)
-		}
-	case param.Aliyun:
-		for k := range param.AliyunModel {
-			modelList = append(modelList, k)
-		}
-	case param.Ollama, param.OpenAi:
-		switch utils.GetTxtType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-		case param.OpenAi:
-			r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://platform.openai.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		case param.Ollama:
-			r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://ollama.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		}
-
-		return
-	case param.Vol:
-		for k := range param.VolModels {
-			modelList = append(modelList, k)
-		}
-	}
-	totalContent := ""
-	for _, model := range modelList {
-		totalContent += fmt.Sprintf(`%s
-
-`, model)
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-}
-
-func (r *RobotInfo) showImageModel() {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	var modelList []string
-
-	// image models come from the configured image provider, not the txt one
-	switch utils.GetImgType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiImageModels {
-			modelList = append(modelList, k)
-		}
-	case param.Aliyun:
-		for k := range param.AliyunImageModels {
-			modelList = append(modelList, k)
-		}
-	case param.Ollama, param.OpenAi:
-		switch utils.GetImgType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-		case param.OpenAi:
-			r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://platform.openai.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		case param.Ollama:
-			r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://ollama.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-		}
-		return
-	case param.Vol:
-		for k := range param.VolImageModels {
-			modelList = append(modelList, k)
-		}
-	}
-	totalContent := ""
-	for _, model := range modelList {
-		totalContent += fmt.Sprintf(`%s
-
-`, model)
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-}
-
-func (r *RobotInfo) showVideoModel() {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	var modelList []string
-
-	// video models come from the configured video provider, not the txt one
-	switch utils.GetVideoType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiVideoModels {
-			modelList = append(modelList, k)
-		}
-	case param.Aliyun:
-		for k := range param.AliyunVideoModels {
-			modelList = append(modelList, k)
-		}
-	case param.Vol:
-		for k := range param.VolVideoModels {
-			modelList = append(modelList, k)
-		}
-	}
-	totalContent := ""
-	for _, model := range modelList {
-		totalContent += fmt.Sprintf(`%s
-
-`, model)
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-}
-
-func (r *RobotInfo) showRecModel() {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	var modelList []string
-
-	switch utils.GetRecType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiRecModels {
-			modelList = append(modelList, k)
-		}
-	case param.Aliyun:
-		for k := range param.AliyunRecModels {
-			modelList = append(modelList, k)
-		}
-	case param.Vol:
-		for k := range param.VolRecModels {
-			modelList = append(modelList, k)
-		}
-	case param.OpenAi:
-		r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-			"link": "https://platform.openai.com/",
-		}),
-			msgId, tgbotapi.ModeMarkdown, nil)
-		return
-	}
-	totalContent := ""
-	for _, model := range modelList {
-		totalContent += fmt.Sprintf(`%s
-
-`, model)
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-}
-
-func (r *RobotInfo) showTTSModel() {
-	chatId, msgId, _ := r.GetChatIdAndMsgIdAndUserID()
-	var modelList []string
-
-	switch utils.GetTTSType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-	case param.Gemini:
-		for k := range param.GeminiTTSModels {
-			modelList = append(modelList, k)
-		}
-	case param.Aliyun:
-		for k := range param.AliyunTTSModels {
-			modelList = append(modelList, k)
-		}
-	case param.Vol:
-		for k := range param.VolTTSModels {
-			modelList = append(modelList, k)
-		}
-	case param.OpenAi:
-		switch utils.GetTTSType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw) {
-		case param.OpenAi:
-			r.SendMsg(chatId, i18n.GetMessage("mix_mode_choose", map[string]interface{}{
-				"link": "https://platform.openai.com/",
-			}),
-				msgId, tgbotapi.ModeMarkdown, nil)
-			return
-		}
-	}
-	totalContent := ""
-	for _, model := range modelList {
-		totalContent += fmt.Sprintf(`%s
-
-`, model)
-	}
-
-	r.SendMsg(chatId, totalContent, msgId, "", nil)
-}
-
 func (r *RobotInfo) ExecLLM(msgContent string, msgChan *MsgChan) {
 	defer func() {
 		if err := recover(); err != nil {
@@ -1527,12 +878,7 @@ func (r *RobotInfo) ExecLLM(msgContent string, msgChan *MsgChan) {
 			"username":  r.Robot.getUserName(),
 			"image_day": strconv.Itoa(conf.BaseConfInfo.ImageDay),
 		}),
-		llm.WithTaskTools(&conf.AgentInfo{
-			DeepseekTool: conf.DeepseekTools,
-			VolTool:      conf.VolTools,
-			OpenAITools:  conf.OpenAITools,
-			GeminiTools:  conf.GeminiTools,
-		}),
+		llm.WithTools(conf.ChatTools()),
 		llm.WithImages(images),
 	)
 

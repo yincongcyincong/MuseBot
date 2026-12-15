@@ -439,6 +439,49 @@ func (l *LarkRobot) GetMessageContent() (bool, error) {
 	return botShowName == l.BotName, nil
 }
 
+func (*LarkRobot) platform() string { return param.Lark }
+
+func (l *LarkRobot) messageIDs() (chatID, msgID, userID string) {
+	if l.Message == nil {
+		return "", "", ""
+	}
+	event := l.Message.Event
+	return larkcore.StringValue(event.Message.ChatId), larkcore.StringValue(event.Message.MessageId), larkcore.StringValue(event.Sender.SenderId.UserId)
+}
+
+func (l *LarkRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	if out.replyTo != "" {
+		resp, err := l.Client.Im.Message.Reply(ctx, larkim.NewReplyMessageReqBuilder().
+			MessageId(out.replyTo).
+			Body(larkim.NewReplyMessageReqBodyBuilder().
+				MsgType(larkim.MsgTypePost).
+				Content(GetMarkdownContent(out.text)).
+				Build()).
+			Build())
+		if err != nil || !resp.Success() {
+			logger.WarnCtx(ctx, "send message fail", "err", err, "resp", resp)
+			return ""
+		}
+
+		return *resp.Data.MessageId
+	} else {
+		resp, err := l.Client.Im.Message.Create(ctx, larkim.NewCreateMessageReqBuilder().
+			ReceiveIdType(larkim.ReceiveIdTypeChatId).
+			Body(larkim.NewCreateMessageReqBodyBuilder().
+				MsgType(larkim.MsgTypePost).
+				ReceiveId(out.chatID).
+				Content(GetMarkdownContent(out.text)).
+				Build()).
+			Build())
+		if err != nil || !resp.Success() {
+			logger.ErrorCtx(ctx, "send message fail", "err", err, "resp", resp)
+			return ""
+		}
+
+		return *resp.Data.MessageId
+	}
+}
+
 func (l *LarkRobot) getPerMsgLen() int {
 	return 4500
 }

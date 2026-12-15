@@ -516,6 +516,23 @@ func (d *DingRobot) GetImageContent(accessToken string, c map[string]interface{}
 	return nil, errors.New("download code not exist")
 }
 
+func (*DingRobot) platform() string { return param.Ding }
+
+func (d *DingRobot) messageIDs() (chatID, msgID, userID string) {
+	if d.Message == nil {
+		return "", "", ""
+	}
+	return d.Message.ConversationId, d.Message.MsgId, d.Message.SenderId
+}
+
+func (d *DingRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	_, err := d.SimpleReplyMarkdown(ctx, []byte(">"+d.OriginPrompt+"\n\n"+out.text))
+	if err != nil {
+		logger.WarnCtx(ctx, "send message fail", "err", err)
+	}
+	return ""
+}
+
 func (d *DingRobot) getPerMsgLen() int {
 	return 4500
 }

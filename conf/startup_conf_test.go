@@ -70,6 +70,25 @@ func TestStartupConfigPrecedence(t *testing.T) {
 				// The child environment contains only synthetic credentials.
 				t.Fatalf("startup regression failed: %v\n%s", err, output)
 			}
+			saved, err := os.ReadFile(persistedPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var sections map[string]map[string]any
+			if err := json.Unmarshal(saved, &sections); err != nil {
+				t.Fatal(err)
+			}
+			for key := range fixture {
+				if len(sections[key]) == 0 {
+					t.Errorf("missing saved section %s", key)
+				}
+			}
+			if sections["llm"]["max_tokens"] != float64(2048) {
+				t.Error("default model settings were not persisted")
+			}
+			if scenario == "environment" && sections["tools"]["web_search_provider"] != "parallel" {
+				t.Error("environment overrides were not persisted")
+			}
 		})
 	}
 }

@@ -2,8 +2,6 @@ package conf
 
 import (
 	"flag"
-	"os"
-	"strconv"
 
 	"github.com/sashabaranov/go-openai"
 )
@@ -81,107 +79,30 @@ func InitPhotoConf() {
 }
 
 func EnvPhotoConf() {
-	if os.Getenv("REQ_KEY") != "" {
-		PhotoConfInfo.ReqKey = os.Getenv("REQ_KEY")
-	}
-
-	if os.Getenv("MODEL_VERSION") != "" {
-		PhotoConfInfo.ModelVersion = os.Getenv("MODEL_VERSION")
-	}
-
-	if os.Getenv("REQ_SCHEDULE_CONF") != "" {
-		PhotoConfInfo.ReqScheduleConf = os.Getenv("REQ_SCHEDULE_CONF")
-	}
-
-	if os.Getenv("SEED") != "" {
-		PhotoConfInfo.Seed, _ = strconv.Atoi(os.Getenv("SEED"))
-	}
-
-	if os.Getenv("SCALE") != "" {
-		PhotoConfInfo.Scale, _ = strconv.ParseFloat(os.Getenv("SCALE"), 64)
-	}
-
-	if os.Getenv("DDIM_Steps") != "" {
-		PhotoConfInfo.DDIMSteps, _ = strconv.Atoi(os.Getenv("DDIM_Steps"))
-	}
-
-	if os.Getenv("WIDTH") != "" {
-		PhotoConfInfo.Width, _ = strconv.Atoi(os.Getenv("WIDTH"))
-	}
-
-	if os.Getenv("HEIGHT") != "" {
-		PhotoConfInfo.Height, _ = strconv.Atoi(os.Getenv("HEIGHT"))
-	}
-
-	if os.Getenv("USE_PRE_LLM") != "" {
-		PhotoConfInfo.UsePreLLM, _ = strconv.ParseBool(os.Getenv("USE_PRE_LLM"))
-	}
-
-	if os.Getenv("USE_SR") != "" {
-		PhotoConfInfo.UseSr, _ = strconv.ParseBool(os.Getenv("USE_SR"))
-	}
-
-	if os.Getenv("RETURN_URL") != "" {
-		PhotoConfInfo.ReturnUrl, _ = strconv.ParseBool(os.Getenv("RETURN_URL"))
-	}
-
-	if os.Getenv("ADD_LOGO") != "" {
-		PhotoConfInfo.AddLogo, _ = strconv.ParseBool(os.Getenv("ADD_LOGO"))
-	}
-
-	if os.Getenv("POSITION") != "" {
-		PhotoConfInfo.Position = os.Getenv("POSITION")
-	}
-
-	if os.Getenv("PHOTO_LANGUAGE") != "" {
-		PhotoConfInfo.Language, _ = strconv.Atoi(os.Getenv("PHOTO_LANGUAGE"))
-	}
-
-	if os.Getenv("OPACITY") != "" {
-		PhotoConfInfo.Opacity, _ = strconv.ParseFloat(os.Getenv("OPACITY"), 64)
-	}
-
-	if os.Getenv("LOGO_TEXT_CONTENT") != "" {
-		PhotoConfInfo.LogoTextContent = os.Getenv("LOGO_TEXT_CONTENT")
-	}
-
-	if os.Getenv("GEMINI_IMAGE_MODEL") != "" {
-		PhotoConfInfo.GeminiImageModel = os.Getenv("GEMINI_IMAGE_MODEL")
-	}
-
-	if os.Getenv("GEMINI_REC_MODEL") != "" {
-		PhotoConfInfo.GeminiRecModel = os.Getenv("GEMINI_REC_MODEL")
-	}
-
-	if os.Getenv("OPENAI_REC_MODEL") != "" {
-		PhotoConfInfo.OpenAIRecModel = os.Getenv("OPENAI_REC_MODEL")
-	}
-
-	if os.Getenv("OPENAI_IMAGE_MODEL") != "" {
-		PhotoConfInfo.OpenAIImageModel = os.Getenv("OPENAI_IMAGE_MODEL")
-	}
-
-	if os.Getenv("OPENAI_IMAGE_SIZE") != "" {
-		PhotoConfInfo.OpenAIImageSize = os.Getenv("OPENAI_IMAGE_SIZE")
-	}
-
-	if os.Getenv("OPENAI_IMAGE_STYLE") != "" {
-		PhotoConfInfo.OpenAIImageStyle = os.Getenv("OPENAI_IMAGE_STYLE")
-	}
-
-	if os.Getenv("VOL_IMAGE_MODEL") != "" {
-		PhotoConfInfo.VolImageModel = os.Getenv("VOL_IMAGE_MODEL")
-	}
-
-	if os.Getenv("VOL_REC_MODEL") != "" {
-		PhotoConfInfo.VolRecModel = os.Getenv("VOL_REC_MODEL")
-	}
-
-	if os.Getenv("ALIYUN_IMAGE_MODEL") != "" {
-		PhotoConfInfo.AliyunImageModel = os.Getenv("ALIYUN_IMAGE_MODEL")
-	}
-
-	if os.Getenv("ALIYUN_REC_MODEL") != "" {
-		PhotoConfInfo.AliyunRecModel = os.Getenv("ALIYUN_REC_MODEL")
-	}
+	envString(&PhotoConfInfo.ReqKey, "REQ_KEY")
+	envString(&PhotoConfInfo.ModelVersion, "MODEL_VERSION")
+	envString(&PhotoConfInfo.ReqScheduleConf, "REQ_SCHEDULE_CONF")
+	envInt(&PhotoConfInfo.Seed, "SEED")
+	envFloat(&PhotoConfInfo.Scale, "SCALE")
+	envInt(&PhotoConfInfo.DDIMSteps, "DDIM_Steps")
+	envInt(&PhotoConfInfo.Width, "WIDTH")
+	envInt(&PhotoConfInfo.Height, "HEIGHT")
+	envBool(&PhotoConfInfo.UsePreLLM, "USE_PRE_LLM")
+	envBool(&PhotoConfInfo.UseSr, "USE_SR")
+	envBool(&PhotoConfInfo.ReturnUrl, "RETURN_URL")
+	envBool(&PhotoConfInfo.AddLogo, "ADD_LOGO")
+	envString(&PhotoConfInfo.Position, "POSITION")
+	envInt(&PhotoConfInfo.Language, "PHOTO_LANGUAGE")
+	envFloat(&PhotoConfInfo.Opacity, "OPACITY")
+	envString(&PhotoConfInfo.LogoTextContent, "LOGO_TEXT_CONTENT")
+	envString(&PhotoConfInfo.GeminiImageModel, "GEMINI_IMAGE_MODEL")
+	envString(&PhotoConfInfo.GeminiRecModel, "GEMINI_REC_MODEL")
+	envString(&PhotoConfInfo.OpenAIRecModel, "OPENAI_REC_MODEL")
+	envString(&PhotoConfInfo.OpenAIImageModel, "OPENAI_IMAGE_MODEL")
+	envString(&PhotoConfInfo.OpenAIImageSize, "OPENAI_IMAGE_SIZE")
+	envString(&PhotoConfInfo.OpenAIImageStyle, "OPENAI_IMAGE_STYLE")
+	envString(&PhotoConfInfo.VolImageModel, "VOL_IMAGE_MODEL")
+	envString(&PhotoConfInfo.VolRecModel, "VOL_REC_MODEL")
+	envString(&PhotoConfInfo.AliyunImageModel, "ALIYUN_IMAGE_MODEL")
+	envString(&PhotoConfInfo.AliyunRecModel, "ALIYUN_REC_MODEL")
 }

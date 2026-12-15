@@ -257,6 +257,30 @@ func (c *ComWechatRobot) executeLLM() {
 	c.Robot.runLLM(c, "amr", false)
 }
 
+func (*ComWechatRobot) platform() string { return param.ComWechat }
+
+func (c *ComWechatRobot) messageIDs() (chatID, msgID, userID string) {
+	return wechatMessageIDs(c.Event, c.TextMsg, c.ImageMsg, c.VoiceMsg)
+}
+
+func (c *ComWechatRobot) sendReply(ctx context.Context, out outgoingMessage) string {
+	_, err := c.App.Message.SendMarkdown(ctx, &request.RequestMessageSendMarkdown{
+		RequestMessageSend: request.RequestMessageSend{
+			ToUser:                 out.chatID,
+			MsgType:                "markdown",
+			AgentID:                utils.ParseInt(conf.BaseConfInfo.ComWechatAgentID),
+			DuplicateCheckInterval: 1800,
+		},
+		Markdown: &request.RequestMarkdown{
+			Content: ">" + c.OriginPrompt + "\n\n" + out.text,
+		},
+	})
+	if err != nil {
+		logger.WarnCtx(ctx, "send message fail", "err", err)
+	}
+	return ""
+}
+
 func (c *ComWechatRobot) getPerMsgLen() int {
 	return 3500
 }

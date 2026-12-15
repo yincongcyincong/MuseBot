@@ -4,7 +4,8 @@ import (
 	"flag"
 	"testing"
 
-	"github.com/sashabaranov/go-openai"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	clients "github.com/yincongcyincong/MuseBot/mcpclient"
 )
 
 func TestApplyParsedToolsFlags(t *testing.T) {
@@ -110,46 +111,31 @@ func TestEnvToolsConfDefaultsMissingFileRoot(t *testing.T) {
 
 func TestRebuildChatToolSetsIsIdempotent(t *testing.T) {
 	oldUseTools := BaseConfInfo.UseTools
-	oldDeepseekTools := DeepseekTools
-	oldVolTools := VolTools
-	oldOpenAITools := OpenAITools
-	oldGeminiTools := GeminiTools
+	old := chatTools.Load()
 	BaseConfInfo.UseTools = true
 	defer func() {
 		BaseConfInfo.UseTools = oldUseTools
-		DeepseekTools = oldDeepseekTools
-		VolTools = oldVolTools
-		OpenAITools = oldOpenAITools
-		GeminiTools = oldGeminiTools
+		chatTools.Store(old)
 		TaskTools.Delete("test_mcp_server")
-		TaskTools.Delete(BuiltinWebSearchTool)
+		TaskTools.Delete("test_builtin")
 		TaskTools.Delete("test_skill")
 	}()
 
 	TaskTools.Store("test_mcp_server", &AgentInfo{
-		OpenAITools: []openai.Tool{{
-			Type:     openai.ToolTypeFunction,
-			Function: &openai.FunctionDefinition{Name: "rebuild_demo_tool"},
-		}},
+		Tools: clients.CompileTools([]*mcp.Tool{{Name: "rebuild_demo_tool"}}),
 	})
-	TaskTools.Store(BuiltinWebSearchTool, &AgentInfo{
+	TaskTools.Store("test_builtin", &AgentInfo{
 		IsBuiltin: true,
-		OpenAITools: []openai.Tool{{
-			Type:     openai.ToolTypeFunction,
-			Function: &openai.FunctionDefinition{Name: "rebuild_builtin_tool"},
-		}},
+		Tools:     clients.CompileTools([]*mcp.Tool{{Name: "rebuild_builtin_tool"}}),
 	})
 	TaskTools.Store("test_skill", &AgentInfo{
 		IsSkill: true,
-		OpenAITools: []openai.Tool{{
-			Type:     openai.ToolTypeFunction,
-			Function: &openai.FunctionDefinition{Name: "rebuild_skill_tool"},
-		}},
+		Tools:   clients.CompileTools([]*mcp.Tool{{Name: "rebuild_skill_tool"}}),
 	})
 
 	countTool := func(name string) int {
 		n := 0
-		for _, tool := range OpenAITools {
+		for _, tool := range ChatTools().OpenAITools {
 			if tool.Function != nil && tool.Function.Name == name {
 				n++
 			}
@@ -170,8 +156,16 @@ func TestRebuildChatToolSetsIsIdempotent(t *testing.T) {
 		t.Errorf("skill agent leaked into chat tools %d times, want 0", got)
 	}
 
+	before := ChatTools()
 	BaseConfInfo.UseTools = false
 	RebuildChatToolSets()
+	after := ChatTools()
+	if len(after.DeepseekTools)+len(after.OpenAITools)+len(after.VolTools)+len(after.GeminiTools) != 0 {
+		t.Fatal("disabling chat tools should clear all providers")
+	}
+	if len(before.DeepseekTools) == 0 || len(before.VolTools) == 0 || len(before.GeminiTools) == 0 || len(before.OpenAITools) == 0 {
+		t.Fatal("rebuild invalidated the prior tool snapshot")
+	}
 	if got := countTool("rebuild_demo_tool"); got != 0 {
 		t.Errorf("tools kept after UseTools disabled: %d, want 0", got)
 	}

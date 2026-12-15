@@ -69,7 +69,7 @@ func (d *LLMTaskReq) ExecuteMcp() error {
 		taskTool = taskToolInter.(*conf.AgentInfo)
 	}
 	mcpLLM := NewLLM(WithChatId(d.ChatId), WithMsgId(d.MsgId), WithUserId(d.UserId),
-		WithMessageChan(d.MessageChan), WithContent(d.Content), WithTaskTools(taskTool),
+		WithMessageChan(d.MessageChan), WithContent(d.Content), WithTools(taskTool.ToolSet()),
 		WithPerMsgLen(d.PerMsgLen), WithContext(d.Ctx), WithCS(d.Cs))
 	mcpLLM.searchSession = &d.searchSession
 	mcpLLM.Cs.Token += llm.Cs.Token

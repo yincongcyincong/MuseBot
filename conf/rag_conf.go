@@ -2,8 +2,6 @@ package conf
 
 import (
 	"flag"
-	"os"
-	"strconv"
 
 	"github.com/milvus-io/milvus-sdk-go/v2/client"
 	"github.com/weaviate/weaviate-go-client/v4/weaviate"
@@ -69,63 +67,19 @@ func InitRagConf() {
 }
 
 func EnvRagConf() {
-	if os.Getenv("EMBEDDING_TYPE") != "" {
-		RagConfInfo.EmbeddingType = os.Getenv("EMBEDDING_TYPE")
-	}
-
-	if os.Getenv("EMBEDDING_MODEL") != "" {
-		RagConfInfo.EmbeddingModel = os.Getenv("EMBEDDING_MODEL")
-	}
-
-	if os.Getenv("KNOWLEDGE_PATH") != "" {
-		RagConfInfo.KnowledgePath = os.Getenv("KNOWLEDGE_PATH")
-	}
-
-	if os.Getenv("VECTOR_DB_TYPE") != "" {
-		RagConfInfo.VectorDBType = os.Getenv("VECTOR_DB_TYPE")
-	}
-
-	if os.Getenv("CHROMA_URL") != "" {
-		RagConfInfo.ChromaURL = os.Getenv("CHROMA_URL")
-	}
-
-	if os.Getenv("MILVUS_URL") != "" {
-		RagConfInfo.MilvusURL = os.Getenv("MILVUS_URL")
-	}
-
-	if os.Getenv("WEAVIATE_SCHEME") != "" {
-		RagConfInfo.WeaviateScheme = os.Getenv("WEAVIATE_SCHEME")
-	}
-
-	if os.Getenv("WEAVIATE_URL") != "" {
-		RagConfInfo.WeaviateURL = os.Getenv("WEAVIATE_URL")
-	}
-
-	if os.Getenv("QDRANT_HOST") != "" {
-		RagConfInfo.QdrantHost = os.Getenv("QDRANT_HOST")
-	}
-
-	if os.Getenv("QDRANT_PORT") != "" {
-		RagConfInfo.QdrantPort, _ = strconv.Atoi(os.Getenv("QDRANT_PORT"))
-	}
-
-	if os.Getenv("QDRANT_API_KEY") != "" {
-		RagConfInfo.QdrantAPIKey = os.Getenv("QDRANT_API_KEY")
-	}
-
-	if os.Getenv("QDRANT_USE_TLS") != "" {
-		RagConfInfo.QdrantUseTLS, _ = strconv.ParseBool(os.Getenv("QDRANT_USE_TLS"))
-	}
-
-	if os.Getenv("SPACE") != "" {
-		RagConfInfo.Space = os.Getenv("SPACE")
-	}
-
-	if os.Getenv("CHUNK_SIZE") != "" {
-		RagConfInfo.ChunkSize, _ = strconv.Atoi(os.Getenv("CHUNK_SIZE"))
-	}
-
-	if os.Getenv("CHUNK_OVERLAP") != "" {
-		RagConfInfo.ChunkOverlap, _ = strconv.Atoi(os.Getenv("CHUNK_OVERLAP"))
-	}
+	envString(&RagConfInfo.EmbeddingType, "EMBEDDING_TYPE")
+	envString(&RagConfInfo.EmbeddingModel, "EMBEDDING_MODEL")
+	envString(&RagConfInfo.KnowledgePath, "KNOWLEDGE_PATH")
+	envString(&RagConfInfo.VectorDBType, "VECTOR_DB_TYPE")
+	envString(&RagConfInfo.ChromaURL, "CHROMA_URL")
+	envString(&RagConfInfo.MilvusURL, "MILVUS_URL")
+	envString(&RagConfInfo.WeaviateScheme, "WEAVIATE_SCHEME")
+	envString(&RagConfInfo.WeaviateURL, "WEAVIATE_URL")
+	envString(&RagConfInfo.QdrantHost, "QDRANT_HOST")
+	envInt(&RagConfInfo.QdrantPort, "QDRANT_PORT")
+	envString(&RagConfInfo.QdrantAPIKey, "QDRANT_API_KEY")
+	envBool(&RagConfInfo.QdrantUseTLS, "QDRANT_USE_TLS")
+	envString(&RagConfInfo.Space, "SPACE")
+	envInt(&RagConfInfo.ChunkSize, "CHUNK_SIZE")
+	envInt(&RagConfInfo.ChunkOverlap, "CHUNK_OVERLAP")
 }

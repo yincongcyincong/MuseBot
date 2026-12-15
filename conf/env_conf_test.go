@@ -141,3 +141,32 @@ func TestLoadCustomConfLegacyKey(t *testing.T) {
 		t.Errorf("expected legacy max_qa_pari to set MaxQAPair=50, got %d", BaseConfInfo.MaxQAPair)
 	}
 }
+
+// These settings have historically used different boolean and numeric parsers.
+// Keep those differences when sharing the environment override code.
+func TestEnvOverrideParsing(t *testing.T) {
+	oldBase, oldPhoto, oldTools := BaseConfInfo, PhotoConfInfo, ToolsConfInfo
+	t.Cleanup(func() { BaseConfInfo, PhotoConfInfo, ToolsConfInfo = oldBase, oldPhoto, oldTools })
+	BaseConfInfo = &BaseConf{BotName: "saved", TokenPerUser: 77, TaskMaxExecLoops: 8, UseTools: true}
+	PhotoConfInfo = &PhotoConf{Scale: 5}
+	ToolsConfInfo = &ToolsConf{CommandTimeoutSec: 90}
+	for key, val := range map[string]string{
+		"BOT_NAME": "", "TOKEN_PER_USER": "bad", "TASK_MAX_EXECUTION_LOOPS": "bad", "COMMAND_TIMEOUT_SEC": "bad",
+		"USE_TOOLS": "1", "ENABLE_MEMORY": "1", "USE_PRE_LLM": "1", "SCALE": "bad", "DDIM_Steps": "18",
+	} {
+		t.Setenv(key, val)
+	}
+	var users, groups, admins string
+	applyEnvConf(&users, &groups, &admins)
+	EnvPhotoConf()
+	EnvToolsConf()
+	if BaseConfInfo.BotName != "saved" || BaseConfInfo.TokenPerUser != 0 || PhotoConfInfo.Scale != 0 || PhotoConfInfo.DDIMSteps != 18 {
+		t.Fatal("empty strings, invalid numbers or mixed-case key handled incorrectly")
+	}
+	if BaseConfInfo.TaskMaxExecLoops != 8 || ToolsConfInfo.CommandTimeoutSec != 90 {
+		t.Fatal("invalid execution limits must keep the configured values")
+	}
+	if BaseConfInfo.UseTools || !BaseConfInfo.EnableMemory || !PhotoConfInfo.UsePreLLM {
+		t.Fatal("boolean overrides lost their field-specific parsing rules")
+	}
+}
