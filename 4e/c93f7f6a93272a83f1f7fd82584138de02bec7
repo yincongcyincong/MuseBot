@@ -1,0 +1,25 @@
+ARCHITECTURE.md
+  s_cf9a385da56fba::t_64a51227c7f386 104-107,225,233,243,247
+robot/model_menu.go
+  s_cf9a385da56fba::t_797dccbc4d5a09 53,57-67,77-78,80,82,84,86,88,96-97,106
+robot/telegram.go
+  s_cf9a385da56fba::t_da2e8a1c32d18c 444
+utils/llm.go
+  s_cf9a385da56fba::t_060a00c323d926 4-6,58-61,63-64,66-67,69-71,73,80,87-88,90-92,94,101,145-147,160,162,166,170,174,178,181-208,211-212,214-217,219-246,249-258,261-262,265,268-271,273-274,277-278,280-281,284-285,288-291,294,297-300,303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "4ec93f7f6a93272a83f1f7fd82584138de02bec7",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
