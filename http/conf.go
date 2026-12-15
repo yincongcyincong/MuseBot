@@ -119,6 +119,9 @@ func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if mcpConfigs.McpServers == nil {
+		mcpConfigs.McpServers = make(map[string]*mcpParam.MCPConfig)
+	}
 	mcpConfigs.McpServers[name] = config
 	config.Description = ""
 
