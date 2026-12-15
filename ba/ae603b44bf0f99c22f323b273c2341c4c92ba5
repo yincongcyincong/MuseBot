@@ -1,0 +1,21 @@
+robot/model_menu_test.go
+  s_cf9a385da56fba::t_f29c94d14e9f4e 48-76
+utils/llm_test.go
+  s_cf9a385da56fba::t_88a74c3270bf28 129-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "baae603b44bf0f99c22f323b273c2341c4c92ba5",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
