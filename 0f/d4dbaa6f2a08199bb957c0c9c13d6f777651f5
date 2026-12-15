@@ -1,0 +1,19 @@
+http/mcp_config_test.go
+  s_cf9a385da56fba::t_e762a177b5774f 10,45-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "0fd4dbaa6f2a08199bb957c0c9c13d6f777651f5",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
