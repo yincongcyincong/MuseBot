@@ -1,0 +1,41 @@
+ARCHITECTURE.md
+  s_cf9a385da56fba::t_0f4874ac1ab364 231-235
+conf/builtin_tools_test.go
+  s_cf9a385da56fba::t_6c9fe256c3356f 1-64
+conf/overrides_test.go
+  s_cf9a385da56fba::t_e54a92e0daff2a 1-90
+http/http.go
+  s_cf9a385da56fba::t_cbcdbe301d572b 52,66-128
+http/http_test.go
+  s_cf9a385da56fba::t_f6fc41408e6101 6,28-33
+http/mcp_mutation_test.go
+  s_cf9a385da56fba::t_b535d07e60a0b4 1-95
+http/webhook_test.go
+  s_cf9a385da56fba::t_6eb7323c2ae681 17,24,121-124
+llm/provider_contract_test.go
+  s_cf9a385da56fba::t_eeb2ada0cd95e1 1-183
+rag/knowledge_test.go
+  s_cf9a385da56fba::t_ede05e3c1ee9d7 15-16,20,25,28-32
+rag/qdrant_test.go
+  s_cf9a385da56fba::t_85f59cfb38d66e 1-164
+robot/reply_test.go
+  s_cf9a385da56fba::t_e9ab98c41ff720 1-162
+websearch/http_test.go
+  s_cf9a385da56fba::t_bddf9cd5bb5c40 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "f0c62c5ff4e08fcfdb5a26d69254822ca2b73e88",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
