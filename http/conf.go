@@ -43,9 +43,7 @@ func GetCommand(w http.ResponseWriter, r *http.Request) {
 func UpdateConf(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var updateConfParam UpdateConfParam
-	if err := utils.HandleJsonBody(r, &updateConfParam); err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, &updateConfParam) {
 		return
 	}
 
@@ -54,27 +52,13 @@ func UpdateConf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var err error
-	switch updateConfParam.Type {
-	case "base":
-		err = utils.SetStructFieldByJSONTag(conf.BaseConfInfo, updateConfParam.Key, updateConfParam.Value)
-	case "audio":
-		err = utils.SetStructFieldByJSONTag(conf.AudioConfInfo, updateConfParam.Key, updateConfParam.Value)
-	case "llm":
-		err = utils.SetStructFieldByJSONTag(conf.LLMConfInfo, updateConfParam.Key, updateConfParam.Value)
-	case "photo":
-		err = utils.SetStructFieldByJSONTag(conf.PhotoConfInfo, updateConfParam.Key, updateConfParam.Value)
-	case "rag":
-		err = utils.SetStructFieldByJSONTag(conf.RagConfInfo, updateConfParam.Key, updateConfParam.Value)
-	case "video":
-		err = utils.SetStructFieldByJSONTag(conf.VideoConfInfo, updateConfParam.Key, updateConfParam.Value)
-	default:
+	target, ok := managementConfigSections()[updateConfParam.Type]
+	if !ok {
 		logger.ErrorCtx(ctx, "update conf error", "type", updateConfParam.Type)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, nil)
 		return
 	}
-
-	if err != nil {
+	if err := utils.SetStructFieldByJSONTag(target, updateConfParam.Key, updateConfParam.Value); err != nil {
 		logger.ErrorCtx(ctx, "update conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
 		return
@@ -83,18 +67,20 @@ func UpdateConf(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, "")
 }
 
+// Only these sections are exposed by the management HTTP API.
+func managementConfigSections() map[string]any {
+	return map[string]any{
+		"base":  conf.BaseConfInfo,
+		"audio": conf.AudioConfInfo,
+		"llm":   conf.LLMConfInfo,
+		"photo": conf.PhotoConfInfo,
+		"rag":   conf.RagConfInfo,
+		"video": conf.VideoConfInfo,
+	}
+}
+
 func GetConf(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-
-	res := map[string]interface{}{}
-	res["base"] = conf.BaseConfInfo
-	res["audio"] = conf.AudioConfInfo
-	res["llm"] = conf.LLMConfInfo
-	res["photo"] = conf.PhotoConfInfo
-	res["rag"] = conf.RagConfInfo
-	res["video"] = conf.VideoConfInfo
-
-	utils.Success(ctx, w, r, res)
+	utils.Success(r.Context(), w, r, managementConfigSections())
 }
 
 func GetMCPConf(w http.ResponseWriter, r *http.Request) {
@@ -107,10 +93,7 @@ func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	name := r.URL.Query().Get("name")
 	config := new(mcpParam.MCPConfig)
-	err := utils.HandleJsonBody(r, config)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, config) {
 		return
 	}
 

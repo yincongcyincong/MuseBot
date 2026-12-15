@@ -21,6 +21,14 @@ type Response struct {
 }
 
 func Failure(ctx context.Context, w http.ResponseWriter, r *http.Request, code int, message string, data interface{}) {
+	writeResponse(ctx, w, r, code, message, data)
+}
+
+func Success(ctx context.Context, w http.ResponseWriter, r *http.Request, data interface{}) {
+	writeResponse(ctx, w, r, param.CodeSuccess, param.MsgSuccess, data)
+}
+
+func writeResponse(ctx context.Context, w http.ResponseWriter, r *http.Request, code int, message string, data interface{}) {
 	_, logId := logger.GetBotNameAndLogId(ctx)
 	start := ctx.Value("start_time").(time.Time)
 
@@ -41,27 +49,6 @@ func Failure(ctx context.Context, w http.ResponseWriter, r *http.Request, code i
 	metrics.HTTPResponseDuration.WithLabelValues(responseRoute(r), strCode).Observe(time.Since(start).Seconds())
 }
 
-func Success(ctx context.Context, w http.ResponseWriter, r *http.Request, data interface{}) {
-	_, logId := logger.GetBotNameAndLogId(ctx)
-	start := ctx.Value("start_time").(time.Time)
-
-	resp := Response{
-		Code:    param.CodeSuccess,
-		Message: param.MsgSuccess,
-		Data:    data,
-		LogId:   logId,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	json.NewEncoder(w).Encode(resp)
-
-	strCode := strconv.Itoa(param.CodeSuccess)
-	metrics.HTTPResponseCount.WithLabelValues(responseRoute(r), strCode).Inc()
-	metrics.HTTPResponseDuration.WithLabelValues(responseRoute(r), strCode).Observe(time.Since(start).Seconds())
-}
-
 func responseRoute(r *http.Request) string {
 	if r.Pattern == "" {
 		return "unmatched"
@@ -76,9 +63,5 @@ func HandleJsonBody(r *http.Request, v interface{}) error {
 	}
 	defer r.Body.Close()
 
-	if err = json.Unmarshal(body, v); err != nil {
-		return err
-	}
-
-	return nil
+	return json.Unmarshal(body, v)
 }

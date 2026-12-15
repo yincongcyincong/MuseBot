@@ -195,10 +195,7 @@ func validateWebhookRequest(req *WebhookRequest, forCreate bool) error {
 func CreateWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	req := &WebhookRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, req) {
 		return
 	}
 
@@ -237,10 +234,7 @@ func CreateWebhook(w http.ResponseWriter, r *http.Request) {
 func UpdateWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	req := &WebhookRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, req) {
 		return
 	}
 
@@ -249,7 +243,7 @@ func UpdateWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = db.GetWebhookByID(req.ID)
+	_, err := db.GetWebhookByID(req.ID)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get webhook error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
@@ -273,24 +267,12 @@ func UpdateWebhook(w http.ResponseWriter, r *http.Request) {
 
 func UpdateWebhookStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	type StatusRequest struct {
-		ID     int64 `json:"id"`
-		Status int   `json:"status"` // 0:disable 1:enable
-	}
-	req := &StatusRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	req := readStatusChange(w, r)
+	if req == nil {
 		return
 	}
 
-	if req.ID == 0 || (req.Status != 0 && req.Status != 1) {
-		utils.Failure(ctx, w, r, param.CodeParamError, "Invalid ID or Status", nil)
-		return
-	}
-
-	err = db.UpdateWebhookStatus(req.ID, req.Status)
+	err := db.UpdateWebhookStatus(req.ID, req.Status)
 	if err != nil {
 		logger.ErrorCtx(ctx, "update webhook status error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
@@ -302,20 +284,12 @@ func UpdateWebhookStatus(w http.ResponseWriter, r *http.Request) {
 
 func DeleteWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
-		return
-	}
-
-	id := utils.ParseInt(r.FormValue("id"))
+	id := readDeleteID(w, r)
 	if id == 0 {
-		utils.Failure(ctx, w, r, param.CodeParamError, "ID is required for delete", nil)
 		return
 	}
 
-	err = db.DeleteWebhookByID(int64(id))
+	err := db.DeleteWebhookByID(id)
 	if err != nil {
 		logger.ErrorCtx(ctx, "delete webhook error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
@@ -327,10 +301,7 @@ func DeleteWebhook(w http.ResponseWriter, r *http.Request) {
 
 func GetWebhooks(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	page := utils.ParseInt(r.FormValue("page"))

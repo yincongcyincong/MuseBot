@@ -26,10 +26,7 @@ type CronRequest struct {
 func CreateCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	req := &CronRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, req) {
 		return
 	}
 
@@ -70,10 +67,7 @@ func CreateCron(w http.ResponseWriter, r *http.Request) {
 func UpdateCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	req := &CronRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, req) {
 		return
 	}
 
@@ -83,7 +77,7 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 1. 更新数据库
-	err = db.UpdateCron(req.ID, req.CronName, req.CronSpec, req.TargetID, req.GroupID, req.Command, req.Prompt, req.Type)
+	err := db.UpdateCron(req.ID, req.CronName, req.CronSpec, req.TargetID, req.GroupID, req.Command, req.Prompt, req.Type)
 	if err != nil {
 		logger.ErrorCtx(ctx, "update cron error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
@@ -114,21 +108,8 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 
 func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// 假设请求体包含 ID 和 Status
-	type StatusRequest struct {
-		ID     int64 `json:"id"`
-		Status int   `json:"status"` // 0:disable 1:enable
-	}
-	req := &StatusRequest{}
-	err := utils.HandleJsonBody(r, req)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
-		return
-	}
-
-	if req.ID == 0 || (req.Status != 0 && req.Status != 1) {
-		utils.Failure(ctx, w, r, param.CodeParamError, "Invalid ID or Status", nil)
+	req := readStatusChange(w, r)
+	if req == nil {
 		return
 	}
 
@@ -170,27 +151,19 @@ func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 
 func DeleteCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
-		return
-	}
-
-	id := utils.ParseInt(r.FormValue("id"))
+	id := readDeleteID(w, r)
 	if id == 0 {
-		utils.Failure(ctx, w, r, param.CodeParamError, "ID is required for delete", nil)
 		return
 	}
 
-	cronInfo, err := db.GetCronByID(int64(id))
+	cronInfo, err := db.GetCronByID(id)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get cron task error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
 		return
 	}
 
-	err = db.DeleteCronByID(int64(id))
+	err = db.DeleteCronByID(id)
 	if err != nil {
 		logger.ErrorCtx(ctx, "delete cron error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
@@ -207,10 +180,7 @@ func DeleteCron(w http.ResponseWriter, r *http.Request) {
 
 func GetCronByID(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 
@@ -232,10 +202,7 @@ func GetCronByID(w http.ResponseWriter, r *http.Request) {
 
 func GetCrons(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	page := utils.ParseInt(r.FormValue("page"))

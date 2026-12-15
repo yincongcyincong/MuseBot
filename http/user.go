@@ -18,14 +18,11 @@ type UserToken struct {
 func AddUserToken(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userToken := &UserToken{}
-	err := utils.HandleJsonBody(r, userToken)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, userToken) {
 		return
 	}
 
-	err = db.AddAvailToken(userToken.UserID, userToken.Token)
+	err := db.AddAvailToken(userToken.UserID, userToken.Token)
 	if err != nil {
 		logger.ErrorCtx(ctx, "add user token error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
@@ -38,10 +35,7 @@ func AddUserToken(w http.ResponseWriter, r *http.Request) {
 func GetUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// 解析参数
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	page := utils.ParseInt(r.FormValue("page"))
@@ -147,14 +141,11 @@ func mediaPathToDataURI(p string) string {
 func InsertUserRecords(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userRecords := &db.UserRecords{}
-	err := utils.HandleJsonBody(r, userRecords)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, userRecords) {
 		return
 	}
 
-	err = db.InsertUserRecords(userRecords)
+	err := db.InsertUserRecords(userRecords)
 	if err != nil {
 		logger.ErrorCtx(ctx, "change user mode error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)

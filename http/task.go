@@ -16,9 +16,7 @@ import (
 // 之后接 task_runs 表里的历史快照（分页、按开始时间倒序）。
 func GetTaskList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := r.ParseForm(); err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	page := utils.ParseInt(r.FormValue("page"))

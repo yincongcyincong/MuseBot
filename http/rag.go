@@ -42,10 +42,7 @@ func openRagRoot(w http.ResponseWriter, r *http.Request, name string) *os.Root {
 func CreateRagFile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	ragFile := &RagFile{}
-	err := utils.HandleJsonBody(r, ragFile)
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse json body error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !readJSON(w, r, ragFile) {
 		return
 	}
 
@@ -54,7 +51,7 @@ func CreateRagFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer root.Close()
-	_, err = root.Stat(ragFile.FileName)
+	_, err := root.Stat(ragFile.FileName)
 	fileNotExist := os.IsNotExist(err)
 
 	err = root.WriteFile(ragFile.FileName, []byte(ragFile.Content), 0644)
@@ -78,10 +75,7 @@ func CreateRagFile(w http.ResponseWriter, r *http.Request) {
 
 func GetRagFileContent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	name := r.FormValue("file_name")
@@ -113,10 +107,7 @@ func GetRagFileContent(w http.ResponseWriter, r *http.Request) {
 
 func DeleteRagFile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 
@@ -126,7 +117,7 @@ func DeleteRagFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer root.Close()
-	err = root.Remove(fileName)
+	err := root.Remove(fileName)
 	if err != nil {
 		logger.ErrorCtx(ctx, "delete file error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -147,10 +138,7 @@ func DeleteRagFile(w http.ResponseWriter, r *http.Request) {
 
 func GetRagFile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	err := r.ParseForm()
-	if err != nil {
-		logger.ErrorCtx(ctx, "parse form error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
+	if !parseForm(w, r) {
 		return
 	}
 	page := utils.ParseInt(r.FormValue("page"))
