@@ -1,8 +1,6 @@
 package robot
 
 import (
-	"maps"
-	"slices"
 	"strings"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -52,16 +50,21 @@ func (r *RobotInfo) sendChoices(names []string) {
 }
 
 type modelMenu struct {
-	models map[string]bool
+	models []string
 	link   string
 }
 
-func (m modelMenu) names() []string { return slices.Collect(maps.Keys(m.models)) }
-
-var (
-	openAIMenu = modelMenu{link: "https://platform.openai.com/"}
-	ollamaMenu = modelMenu{link: "https://ollama.com/"}
-)
+func modelMenuFor(command, provider string) modelMenu {
+	textOrPhoto := command == param.TxtModel || command == param.PhotoModel
+	switch {
+	case provider == param.OpenAi && (textOrPhoto || command == param.RecModel || command == param.TtsModel):
+		return modelMenu{link: "https://platform.openai.com/"}
+	case provider == param.Ollama && textOrPhoto:
+		return modelMenu{link: "https://ollama.com/"}
+	default:
+		return modelMenu{models: utils.ModelNames(command, provider)}
+	}
+}
 
 func (r *RobotInfo) changeModel(cmd string) {
 	r.handleModelCommand(cmd, r.sendModelList)
@@ -71,55 +74,18 @@ func (r *RobotInfo) handleModelCommand(cmd string, show func(string, modelMenu))
 	prompt := r.Robot.getPrompt()
 	var update RobotModel
 	var provider func(*param.LLMConfig) string
-	var menus map[string]modelMenu
-	switch commandName(cmd) {
+	command := commandName(cmd)
+	switch command {
 	case param.TxtModel:
-		update.TxtModel = prompt
-		provider = utils.GetTxtType
-		menus = map[string]modelMenu{
-			param.DeepSeek: {models: param.DeepseekModels},
-			param.Gemini:   {models: param.GeminiModels},
-			param.Aliyun:   {models: param.AliyunModel},
-			param.Vol:      {models: param.VolModels},
-			param.OpenAi:   openAIMenu,
-			param.Ollama:   ollamaMenu,
-		}
+		update.TxtModel, provider = prompt, utils.GetTxtType
 	case param.PhotoModel:
-		update.ImgModel = prompt
-		provider = utils.GetImgType
-		menus = map[string]modelMenu{
-			param.Gemini: {models: param.GeminiImageModels},
-			param.Aliyun: {models: param.AliyunImageModels},
-			param.Vol:    {models: param.VolImageModels},
-			param.OpenAi: openAIMenu,
-			param.Ollama: ollamaMenu,
-		}
+		update.ImgModel, provider = prompt, utils.GetImgType
 	case param.VideoModel:
-		update.VideoModel = prompt
-		provider = utils.GetVideoType
-		menus = map[string]modelMenu{
-			param.Gemini: {models: param.GeminiVideoModels},
-			param.Aliyun: {models: param.AliyunVideoModels},
-			param.Vol:    {models: param.VolVideoModels},
-		}
+		update.VideoModel, provider = prompt, utils.GetVideoType
 	case param.RecModel:
-		update.RecModel = prompt
-		provider = utils.GetRecType
-		menus = map[string]modelMenu{
-			param.Gemini: {models: param.GeminiRecModels},
-			param.Aliyun: {models: param.AliyunRecModels},
-			param.Vol:    {models: param.VolRecModels},
-			param.OpenAi: openAIMenu,
-		}
+		update.RecModel, provider = prompt, utils.GetRecType
 	case param.TtsModel:
-		update.TTSModel = prompt
-		provider = utils.GetTTSType
-		menus = map[string]modelMenu{
-			param.Gemini: {models: param.GeminiTTSModels},
-			param.Aliyun: {models: param.AliyunTTSModels},
-			param.Vol:    {models: param.VolTTSModels},
-			param.OpenAi: openAIMenu,
-		}
+		update.TTSModel, provider = prompt, utils.GetTTSType
 	default:
 		return
 	}
@@ -127,7 +93,8 @@ func (r *RobotInfo) handleModelCommand(cmd string, show func(string, modelMenu))
 		r.handleModelUpdate(&update)
 		return
 	}
-	show(cmd, menus[provider(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw)])
+	providerName := provider(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw)
+	show(cmd, modelMenuFor(command, providerName))
 }
 
 func (r *RobotInfo) sendModelList(_ string, menu modelMenu) {
@@ -136,5 +103,5 @@ func (r *RobotInfo) sendModelList(_ string, menu modelMenu) {
 		r.SendMsg(chatID, i18n.GetMessage("mix_mode_choose", map[string]any{"link": menu.link}), msgID, tgbotapi.ModeMarkdown, nil)
 		return
 	}
-	r.sendChoices(menu.names())
+	r.sendChoices(menu.models)
 }

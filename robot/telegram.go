@@ -441,7 +441,7 @@ func (t *TelegramRobot) changeModel(cmd string) {
 
 func (t *TelegramRobot) sendModelKeyboard(cmd string, menu modelMenu) {
 	if menu.link == "" {
-		t.sendChoices(menu.names())
+		t.sendChoices(menu.models)
 		return
 	}
 	data := map[string]any{"link": menu.link}

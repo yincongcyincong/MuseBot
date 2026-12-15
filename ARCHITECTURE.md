@@ -101,6 +101,10 @@ go Robot.HandleUpdate(msgChan, encoding)  // 消费：从 channel 读取并回�
 
 `robot/model_menu.go` 的 `handleModelCommand` 处理文本、图片、视频、语音识别和语音合成命令。用户给出模型名时直接更新配置。未给出模型名时，按用户的服务商选择模型列表或外部链接。普通渠道用 `sendModelList` 发送文本，Telegram 用 `sendModelKeyboard` 生成按钮。
 
+[模型选择](utils/llm.go) 中的 `modelCatalog` 按用途和服务商列出固定模型集合及回退值。菜单通过 `ModelNames` 读取候选项，调用时由 `resolveModel` 检查模型名。OpenAI 旧型号替换和中转服务自定义名称单独处理。外部链接由 [modelMenuFor](robot/model_menu.go) 决定。
+
+服务商列表的顺序决定回退优先级。文本沿用用户已保存的服务商。媒体在用户配置缺失时使用系统默认值，配置存在但所选服务商不可用时优先选择列表首项。火山语音识别和合成同时需要音频应用 ID 与音频令牌。
+
 <a id="tools"></a>
 
 ## 4. llm 层：模型抽象与调用
@@ -218,7 +222,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 ## 11. 重构记录与验证
 
-2026 年 12 月 15 日。前三轮从 `fe62b52` 开始，第四轮以补测后的 `f0c62c5` 为基线。行数统计仅包含非测试 Go 文件，包含新增文件，不含文档。四轮重构合计净减少 **1,635 行**，不计轮次间的修复与补测。
+2026 年 12 月 15 日。前三轮从 `fe62b52` 开始，第四轮以补测后的 `f0c62c5` 为基线，第五轮从 `c935e37` 开始。行数统计仅包含非测试 Go 文件，包含新增文件，不含文档。五轮重构合计净减少 **1,806 行**，不计轮次间的修复与补测。
 
 | 轮次 | 重构决策 | 业务代码净减少 | 验证结果 |
 |---|---|---:|---|
@@ -226,6 +230,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 第二轮 | 配置按类型解析，读写共用分区清单。列表与计数共用筛选条件，音频转换共用管道 | 738 行 | 固定测试程序路径后，172 个变量各 7 组输入的输出逐字节一致。用 SQLite 核对查询，用模拟 FFmpeg 核对九条转换路径 |
 | 第三轮 | 将平台路由移回适配器。统一命令前缀、服务商菜单、MCP 配置读取与文档加载 | 204 行 | 在上一轮快照和本轮工作区运行相同的新增测试，覆盖十个平台的标识、Telegram 键盘、微信被动回复、Web 输出、配置读写和知识库扫描 |
 | 第四轮 | 统一管理接口请求解析、JSON 响应和指标记录。配置读写共用分区清单，定时任务与 Webhook 共用状态和删除校验 | 63 行 | 重构前后运行同一组测试，核对 21 个处理函数的参数错误、响应计数和配置分区边界 |
+| 第五轮 | 五类模型菜单与调用共用模型清单，集中判断服务商凭据与媒体回退顺序 | 171 行 | 覆盖 512 组配置组合，核对服务商顺序、菜单和模型选择。仅对无序的模型菜单排序，重构前后 6,262 条输出逐字节一致 |
 
 **兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
 
@@ -235,10 +240,10 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 |---|---|
 | 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [内置工具](conf/builtin_tools_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [OpenAI 与 Ollama](llm/provider_contract_test.go) · [后台代理](admin/controller/proxy_test.go) |
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
-| 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) |
+| 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
 | HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [搜索请求与响应限制](websearch/http_test.go) |
 
-在仓库根目录运行 `go test ./... -count=1`。四轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
+在仓库根目录运行 `go test ./... -count=1`。五轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
 
 **验证边界。** 测试使用本地 HTTP 服务、临时文件、SQLite 和模拟命令。没有逐个平台向真实用户发送消息，也未验证线上模型、搜索服务、外部向量库、MySQL 实例和实际 FFmpeg 编码器。

@@ -1,6 +1,9 @@
 package utils
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/devinyf/dashscopego/qwen"
 	"github.com/goccy/go-json"
 	"github.com/yincongcyincong/MuseBot/conf"
@@ -52,75 +55,55 @@ func GetTxtType(llmConf *param.LLMConfig) string {
 	return llmConf.TxtType
 }
 
+// Text trusts a stored provider. Media requires a currently available one.
+func mediaProvider(preferred string, available []string, fallback string) string {
+	if slices.Contains(available, preferred) {
+		return preferred
+	}
+	if len(available) > 0 {
+		return available[0]
+	}
+	return fallback
+}
+
 func GetImgType(llmConf *param.LLMConfig) string {
 	if llmConf == nil {
 		return conf.BaseConfInfo.MediaType
 	}
-
-	aType := GetAvailImgType()
-	for _, v := range aType {
-		if v == llmConf.ImgType {
-			return v
-		}
-	}
-
-	if len(aType) > 0 {
-		return aType[0]
-	}
-
-	return conf.BaseConfInfo.MediaType
+	return mediaProvider(llmConf.ImgType, GetAvailImgType(), conf.BaseConfInfo.MediaType)
 }
 
 func GetVideoType(llmConf *param.LLMConfig) string {
 	if llmConf == nil {
 		return conf.BaseConfInfo.MediaType
 	}
-
-	aType := GetAvailVideoType()
-	for _, v := range aType {
-		if v == llmConf.VideoType {
-			return v
-		}
-	}
-
-	if len(aType) > 0 {
-		return aType[0]
-	}
-
-	return conf.BaseConfInfo.MediaType
+	return mediaProvider(llmConf.VideoType, GetAvailVideoType(), conf.BaseConfInfo.MediaType)
 }
 
 func GetTTSType(llmConf *param.LLMConfig) string {
 	if llmConf == nil {
 		return conf.AudioConfInfo.TTSType
 	}
+	return mediaProvider(llmConf.TTSType, GetAvailTTSType(), conf.AudioConfInfo.TTSType)
+}
 
-	aType := GetAvailTTSType()
-	for _, v := range aType {
-		if v == llmConf.TTSType {
-			return v
-		}
+func GetRecType(llmConf *param.LLMConfig) string {
+	if llmConf == nil {
+		return conf.BaseConfInfo.MediaType
 	}
-
-	if len(aType) > 0 {
-		return aType[0]
-	}
-
-	return conf.AudioConfInfo.TTSType
+	return mediaProvider(llmConf.RecType, GetAvailRecType(), conf.BaseConfInfo.MediaType)
 }
 
 func GetImgModel(t string) string {
 	switch t {
 	case param.Gemini:
 		return conf.PhotoConfInfo.GeminiImageModel
-	case param.OpenAi:
+	case param.OpenAi, param.ChatAnyWhere:
 		return conf.PhotoConfInfo.OpenAIImageModel
 	case param.Aliyun:
 		return conf.PhotoConfInfo.AliyunImageModel
 	case param.Vol:
 		return conf.PhotoConfInfo.VolImageModel
-	case param.ChatAnyWhere:
-		return conf.PhotoConfInfo.OpenAIImageModel
 	}
 
 	return ""
@@ -159,19 +142,14 @@ func GetTxtModel(t string) string {
 		return conf.BaseConfInfo.DefaultModel
 	}
 
+	if set, ok := modelCatalog[param.TxtModel][t]; ok {
+		return set.fallback
+	}
 	switch t {
-	case param.DeepSeek:
-		return param.ModelDeepseekFlash
-	case param.Gemini:
-		return param.ModelGemini38Flash
 	case param.OpenAi:
 		return param.ModelGPT52
 	case param.Ollama:
 		return "deepseek-r1"
-	case param.Vol:
-		return param.DoubaoSeed20Lite
-	case param.Aliyun:
-		return qwen.QwenMax
 	case param.ChatAnyWhere:
 		return param.ModelGPT6Luna
 	}
@@ -179,264 +157,148 @@ func GetTxtModel(t string) string {
 	return param.ModelDeepseekFlash
 }
 
+// Order is also the fallback priority when the user's choice is unavailable.
 func GetAvailTxtType() []string {
-	res := []string{}
-	if conf.BaseConfInfo.DeepseekToken != "" {
-		res = append(res, param.DeepSeek)
-	}
-	if conf.BaseConfInfo.GeminiToken != "" {
-		res = append(res, param.Gemini)
-	}
-	if conf.BaseConfInfo.OpenAIToken != "" {
-		res = append(res, param.OpenAi)
-	}
-	if conf.BaseConfInfo.AliyunToken != "" {
-		res = append(res, param.Aliyun)
-	}
-	if conf.BaseConfInfo.VolToken != "" {
-		res = append(res, param.Vol)
-	}
-	if conf.BaseConfInfo.ChatAnyWhereToken != "" {
-		res = append(res, param.ChatAnyWhere)
-	}
-	if conf.BaseConfInfo.Type == param.Ollama {
-		res = append(res, param.Ollama)
-	}
-	return res
+	return availableProviders(param.TxtType, param.DeepSeek, param.Gemini, param.OpenAi, param.Aliyun, param.Vol, param.ChatAnyWhere, param.Ollama)
 }
 
 func GetAvailImgType() []string {
-	res := []string{}
-
-	if conf.BaseConfInfo.GeminiToken != "" {
-		res = append(res, param.Gemini)
-	}
-	if conf.BaseConfInfo.OpenAIToken != "" {
-		res = append(res, param.OpenAi)
-	}
-	if conf.BaseConfInfo.AliyunToken != "" {
-		res = append(res, param.Aliyun)
-	}
-	if conf.BaseConfInfo.VolToken != "" {
-		res = append(res, param.Vol)
-	}
-	if conf.BaseConfInfo.ChatAnyWhereToken != "" {
-		res = append(res, param.ChatAnyWhere)
-	}
-
-	return res
+	return availableProviders(param.PhotoType, param.Gemini, param.OpenAi, param.Aliyun, param.Vol, param.ChatAnyWhere)
 }
 
 func GetAvailVideoType() []string {
-	res := []string{}
-	if conf.BaseConfInfo.GeminiToken != "" {
-		res = append(res, param.Gemini)
-	}
-	if conf.BaseConfInfo.AliyunToken != "" {
-		res = append(res, param.Aliyun)
-	}
-	if conf.BaseConfInfo.VolToken != "" {
-		res = append(res, param.Vol)
-	}
-
-	return res
+	return availableProviders(param.VideoType, param.Gemini, param.Aliyun, param.Vol)
 }
 
 func GetAvailTTSType() []string {
-	res := []string{}
-	if conf.BaseConfInfo.GeminiToken != "" {
-		res = append(res, param.Gemini)
-	}
-	if conf.BaseConfInfo.AliyunToken != "" {
-		res = append(res, param.Aliyun)
-	}
-	// VolTTS authenticates with the audio app credentials, not VolcAK or VolToken
-	if conf.AudioConfInfo.VolAudioAppID != "" && conf.AudioConfInfo.VolAudioToken != "" {
-		res = append(res, param.Vol)
-	}
-	if conf.BaseConfInfo.OpenAIToken != "" {
-		res = append(res, param.OpenAi)
-	}
-
-	return res
+	return availableProviders(param.TtsType, param.Gemini, param.Aliyun, param.Vol, param.OpenAi)
 }
 
 func GetAvailRecType() []string {
-	res := []string{}
-
-	if conf.BaseConfInfo.GeminiToken != "" {
-		res = append(res, param.Gemini)
-	}
-	if conf.BaseConfInfo.OpenAIToken != "" {
-		res = append(res, param.OpenAi)
-	}
-	if conf.BaseConfInfo.AliyunToken != "" {
-		res = append(res, param.Aliyun)
-	}
-	// Vol speech recognition authenticates with the audio app credentials, not VolToken
-	if conf.AudioConfInfo.VolAudioAppID != "" && conf.AudioConfInfo.VolAudioToken != "" {
-		res = append(res, param.Vol)
-	}
-
-	return res
+	return availableProviders(param.RecType, param.Gemini, param.OpenAi, param.Aliyun, param.Vol)
 }
 
-func GetRecType(llmConf *param.LLMConfig) string {
-	if llmConf == nil {
-		return conf.BaseConfInfo.MediaType
-	}
-
-	aType := GetAvailRecType()
-	for _, v := range aType {
-		if v == llmConf.RecType {
-			return v
+func availableProviders(kind string, order ...string) []string {
+	base := conf.BaseConfInfo
+	available := make([]string, 0, len(order))
+	for _, provider := range order {
+		var enabled bool
+		switch provider {
+		case param.DeepSeek:
+			enabled = base.DeepseekToken != ""
+		case param.Gemini:
+			enabled = base.GeminiToken != ""
+		case param.OpenAi:
+			enabled = base.OpenAIToken != ""
+		case param.Aliyun:
+			enabled = base.AliyunToken != ""
+		case param.ChatAnyWhere:
+			enabled = base.ChatAnyWhereToken != ""
+		case param.Ollama:
+			enabled = base.Type == param.Ollama
+		case param.Vol:
+			if kind == param.TtsType || kind == param.RecType {
+				audio := conf.AudioConfInfo
+				enabled = audio.VolAudioAppID != "" && audio.VolAudioToken != ""
+			} else {
+				enabled = base.VolToken != ""
+			}
+		}
+		if enabled {
+			available = append(available, provider)
 		}
 	}
-
-	if len(aType) > 0 {
-		return aType[0]
-	}
-
-	return conf.BaseConfInfo.MediaType
+	return available
 }
 
-func GetUsingImgModel(ty string, model string) string {
-	switch ty {
-	case param.Gemini:
-		if param.GeminiImageModels[model] {
-			return model
+type modelSet struct {
+	models   map[string]bool
+	fallback string
+}
+
+// Only providers with a fixed model list belong here. Relay names are open-ended.
+var modelCatalog = map[string]map[string]modelSet{
+	param.TxtModel: {
+		param.DeepSeek: {param.DeepseekModels, param.ModelDeepseekFlash},
+		param.Gemini:   {param.GeminiModels, param.ModelGemini38Flash},
+		param.Vol:      {param.VolModels, param.DoubaoSeed20Lite},
+		param.Aliyun:   {param.AliyunModel, qwen.QwenMax},
+	},
+	param.PhotoModel: {
+		param.Gemini: {param.GeminiImageModels, param.GeminiImage31Flash},
+		param.Aliyun: {param.AliyunImageModels, param.QwenImagePlus},
+		param.Vol:    {param.VolImageModels, param.DoubaoSeed20Lite},
+	},
+	param.VideoModel: {
+		param.Gemini: {param.GeminiVideoModels, param.GeminiVideoOmni12Flash},
+		param.Aliyun: {param.AliyunVideoModels, param.Wan2_5T2VPreview},
+		param.Vol:    {param.VolVideoModels, param.DoubaoSeedance20Mini},
+	},
+	param.RecModel: {
+		param.Gemini: {param.GeminiRecModels, param.ModelGemini35FlashLite},
+		param.Aliyun: {param.AliyunRecModels, param.QwenVlMax},
+		param.Vol:    {param.VolRecModels, param.DoubaoSeed20Lite},
+	},
+	param.TtsModel: {
+		param.Gemini: {param.GeminiTTSModels, param.Gemini38FlashTTS},
+		param.Vol:    {param.VolTTSModels, param.VolTTS},
+		param.Aliyun: {param.AliyunTTSModels, param.Qwen3TTSFlash},
+	},
+}
+
+// ModelNames returns the menu choices without exposing the shared map.
+func ModelNames(command, provider string) []string {
+	return slices.Collect(maps.Keys(modelCatalog[command][provider].models))
+}
+
+func resolveModel(command, provider, model string) string {
+	set, ok := modelCatalog[command][provider]
+	if !ok {
+		if command == param.VideoModel {
+			return ""
 		}
-		return param.GeminiImage31Flash
-	case param.Aliyun:
-		if param.AliyunImageModels[model] {
-			return model
-		}
-		return param.QwenImagePlus
-	case param.Vol:
-		if param.VolImageModels[model] {
-			return model
-		}
-		return param.DoubaoSeed20Lite
-	case param.OpenAi, param.ChatAnyWhere:
-		// retired gpt-image models are mapped to the replacement so stored
-		// user configs survive the 2026-12-01 shutdown (#82)
-		if replace, ok := param.DeprecatedOpenAIImageModels[model]; ok {
-			return replace
+		return model
+	}
+	if set.models[model] {
+		return model
+	}
+	return set.fallback
+}
+
+func GetUsingImgModel(provider, model string) string {
+	if provider == param.OpenAi || provider == param.ChatAnyWhere {
+		if replacement, ok := param.DeprecatedOpenAIImageModels[model]; ok {
+			return replacement
 		}
 		if model == "" {
 			return conf.PhotoConfInfo.OpenAIImageModel
 		}
-		return model
-	default:
-		return model
 	}
+	return resolveModel(param.PhotoModel, provider, model)
 }
 
-func GetUsingVideoModel(ty string, model string) string {
-	switch ty {
-	case param.Gemini:
-		if param.GeminiVideoModels[model] {
-			return model
-		}
-		return param.GeminiVideoOmni12Flash
-
-	case param.Aliyun:
-		if param.AliyunVideoModels[model] {
-			return model
-		}
-		return param.Wan2_5T2VPreview
-	case param.Vol:
-		if param.VolVideoModels[model] {
-			return model
-		}
-		return param.DoubaoSeedance20Mini
-	}
-
-	return ""
+func GetUsingVideoModel(provider, model string) string {
+	return resolveModel(param.VideoModel, provider, model)
 }
 
-func GetUsingRecModel(ty string, model string) string {
-	switch ty {
-	case param.Gemini:
-		if param.GeminiRecModels[model] {
-			return model
-		}
-		return param.ModelGemini35FlashLite
-	case param.Aliyun:
-		if param.AliyunRecModels[model] {
-			return model
-		}
-		return param.QwenVlMax
-	case param.Vol:
-		if param.VolRecModels[model] {
-			return model
-		}
-		return param.DoubaoSeed20Lite
-	default:
-		return model
-	}
+func GetUsingRecModel(provider, model string) string {
+	return resolveModel(param.RecModel, provider, model)
 }
 
-func GetUsingTxtModel(ty string, model string) string {
-	switch ty {
-	case param.DeepSeek:
-		if param.DeepseekModels[model] {
-			return model
+func GetUsingTxtModel(provider, model string) string {
+	if provider == param.OpenAi || provider == param.ChatAnyWhere {
+		if replacement, ok := param.DeprecatedOpenAITxtModels[model]; ok {
+			return replacement
 		}
-		return param.ModelDeepseekFlash
-	case param.Gemini:
-		if param.GeminiModels[model] {
-			return model
-		}
-		return param.ModelGemini38Flash
-	case param.Vol:
-		if param.VolModels[model] {
-			return model
-		}
-		return param.DoubaoSeed20Lite
-	case param.Aliyun:
-		if param.AliyunModel[model] {
-			return model
-		}
-		return qwen.QwenMax
-	case param.OpenAi, param.ChatAnyWhere:
-		// former defaults that OpenAI retired map to the replacement (#82);
-		// custom relay models pass through untouched
-		if replace, ok := param.DeprecatedOpenAITxtModels[model]; ok {
-			return replace
-		}
-		return model
 	}
-
-	// other types are openai-compatible relays: any model is accepted
-	return model
+	return resolveModel(param.TxtModel, provider, model)
 }
 
-func GetUsingTTSModel(ty string, model string) string {
-	switch ty {
-	case param.OpenAi:
-		// tts-1 family retires on 2027-01-06; map stored values to the
-		// recommended replacement (#82)
-		if replace, ok := param.DeprecatedOpenAITTSModels[model]; ok {
-			return replace
+func GetUsingTTSModel(provider, model string) string {
+	if provider == param.OpenAi {
+		if replacement, ok := param.DeprecatedOpenAITTSModels[model]; ok {
+			return replacement
 		}
-		return model
-	case param.Gemini:
-		if param.GeminiTTSModels[model] {
-			return model
-		}
-		return param.Gemini38FlashTTS
-	case param.Vol:
-		if param.VolTTSModels[model] {
-			return model
-		}
-		return param.VolTTS
-	case param.Aliyun:
-		if param.AliyunTTSModels[model] {
-			return model
-		}
-		return param.Qwen3TTSFlash
 	}
-
-	return model
+	return resolveModel(param.TtsModel, provider, model)
 }
