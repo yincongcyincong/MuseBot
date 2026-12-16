@@ -411,6 +411,7 @@ The built-in `web_search` tool returns up to eight results with titles, source U
 | `outcrawl` | [Outcrawl](https://outcrawl.ai) | Required `OUTCRAWL_API_KEY` |
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Required `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Required `SOFYA_API_KEY` |
+| `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) with search and page reading | None |
 | `disabled` | Disable built-in search without affecting custom MCP servers | — |
 
 To use Outcrawl, set these variables before starting MuseBot.
@@ -424,6 +425,14 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - Parallel uses `https://search.parallel.ai/mcp`. Agents and retries within one `/task` or `/mcp` run share an anonymous session ID. Anonymous usage is subject to service limits.
 - Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
+
+### WebRouter
+
+Install the CLI with `pip install webrouter` and set `WEB_SEARCH_PROVIDER=webrouter` (or `-web_search_provider=webrouter`). To use uvx without a separate installation, set `WEBROUTER_COMMAND="uvx --from webrouter webrouter"`.
+
+MuseBot runs `webrouter search` with `--max-cost 0` and a minimal environment that excludes MuseBot API keys. Only this provider enables `web_read` for the research agent. It runs `webrouter extract --format markdown` on one public HTTP or HTTPS URL and returns up to 20,000 characters. The reader checks the supplied hostname and IP literals before invoking the CLI. It does not resolve DNS names to check their destination IPs.
+
+WebRouter sends the search query or page URL to its chosen backend. Extraction can retry other keyless backends. If all fail, the agent receives the error and retains the search snippets.
 
 ## Contributing
 

@@ -23,6 +23,7 @@ const (
 	BuiltinWebSearchTool = "web_search"
 	BuiltinShellTool     = "shell"
 	BuiltinConfigTool    = "bot_config"
+	BuiltinWebReadTool   = "web_read"
 )
 
 type AgentInfo struct {
@@ -32,13 +33,17 @@ type AgentInfo struct {
 	IsSkill      bool   `json:"-"`
 	IsBuiltin    bool   `json:"-"`
 
-	Tools clients.ToolSet `json:"-"`
+	webRouterTools *clients.ToolSet
+	Tools          clients.ToolSet `json:"-"`
 }
 
 // ToolSet returns no tools for planner steps without an assigned agent.
 func (a *AgentInfo) ToolSet() clients.ToolSet {
 	if a == nil {
 		return clients.ToolSet{}
+	}
+	if a.webRouterTools != nil && WebReadEnabled() {
+		return *a.webRouterTools
 	}
 	return a.Tools
 }
@@ -160,19 +165,24 @@ func InitTools() {
 
 func IsBuiltinTool(name string) bool {
 	switch name {
-	case BuiltinWebSearchTool, BuiltinShellTool, BuiltinConfigTool:
+	case BuiltinWebSearchTool, BuiltinWebReadTool, BuiltinShellTool, BuiltinConfigTool:
 		return true
 	}
 	return false
 }
 
-func registerBuiltin(tool *mcp.Tool, description, instructions string) {
-	TaskTools.Store(tool.Name, &AgentInfo{
+func registerBuiltin(tool *mcp.Tool, description, instructions string, readTool ...*mcp.Tool) {
+	agent := &AgentInfo{
 		Description:  description,
 		Instructions: instructions,
 		IsBuiltin:    true,
 		Tools:        clients.CompileTools([]*mcp.Tool{tool}),
-	})
+	}
+	if len(readTool) > 0 {
+		set := clients.CompileTools(append([]*mcp.Tool{tool}, readTool...))
+		agent.webRouterTools = &set
+	}
+	TaskTools.Store(tool.Name, agent)
 }
 
 func RegisterBuiltinTools() {
@@ -191,9 +201,23 @@ func RegisterBuiltinTools() {
 		},
 	}
 
+	readTool := &mcp.Tool{
+		Name:        BuiltinWebReadTool,
+		Description: "Read the full text of one public web page as markdown. Use it on a web_search result URL when its snippet is not enough.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"url": map[string]any{
+					"type":        "string",
+					"description": "Absolute http or https URL of the page, usually from a web_search result",
+				},
+			},
+			"required": []any{"url"},
+		},
+	}
 	registerBuiltin(searchTool,
-		"Web research agent. Assign it as a plan step only when the task needs external facts, current data, or source links; skip it when no external information is required. It calls web_search.",
-		"")
+		"Web research agent. Assign it as a plan step only when the task needs external facts, current data, or source links; skip it when no external information is required. It calls web_search, and web_read to read a result page in full when that is enabled.",
+		"", readTool)
 
 	shellTool := &mcp.Tool{
 		Name:        BuiltinShellTool,
@@ -266,6 +290,12 @@ func RegisterBuiltinTools() {
 			"Cron create returns the new numeric id; keep it for later reference. Before cron update/enable/disable/delete, run cron list first and match by id, name, prompt or cron spec; never guess an id, and confirm with the user when several jobs match. "+
 			"Use command(run) with an argv array, never a shell string; file operations belong to the shell agent, not bot_config. "+
 			"Never invent configuration keys, operations, or URLs, and never return secrets.")
+}
+
+// WebReadEnabled reports whether the web_read tool is offered: it reads pages
+// through WebRouter, so it follows WEB_SEARCH_PROVIDER=webrouter.
+func WebReadEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(ToolsConfInfo.WebSearchProvider)) == "webrouter"
 }
 
 func InsertTools(clientName string) {

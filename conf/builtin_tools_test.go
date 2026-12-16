@@ -8,6 +8,9 @@ import (
 )
 
 func TestBuiltinToolProviderContracts(t *testing.T) {
+	previous := ToolsConfInfo
+	t.Cleanup(func() { ToolsConfInfo = previous })
+	ToolsConfInfo = &ToolsConf{WebSearchProvider: "default"}
 	required := map[string][]string{
 		"shell":      {"args"},
 		"web_search": {"query"},

@@ -537,6 +537,13 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 		query, _ := property["query"].(string)
 		return websearch.Search(ctx, conf.ToolsConfInfo.WebSearchProvider, websearch.Request{Query: query, Session: l.searchSession})
 	}
+	if funcName == conf.BuiltinWebReadTool {
+		if !conf.WebReadEnabled() {
+			return "", errors.New("web_read needs the webrouter web search provider")
+		}
+		pageURL, _ := property["url"].(string)
+		return utils.WebRouterReadPage(ctx, pageURL)
+	}
 	if funcName == conf.BuiltinConfigTool {
 		return l.executeTaskConfigTool(ctx, property)
 	}
