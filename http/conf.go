@@ -106,7 +106,6 @@ func UpdateMCPConf(w http.ResponseWriter, r *http.Request) {
 		mcpConfigs.McpServers = make(map[string]*mcpParam.MCPConfig)
 	}
 	mcpConfigs.McpServers[name] = config
-	config.Description = ""
 
 	mcpClientConf := clients.GetOneMCPClient(name, config)
 	if mcpClientConf == nil {
@@ -202,7 +201,6 @@ func loadMCPConfig(w http.ResponseWriter, r *http.Request) *mcpParam.McpClientGo
 }
 
 func saveMCPConfig(w http.ResponseWriter, r *http.Request, config *mcpParam.McpClientGoConfig) bool {
-	config.ClearDescriptions()
 	// HTTP edits require an existing file and preserve the encoder's final newline.
 	file, err := os.OpenFile(*conf.ToolsConfInfo.McpConfPath, os.O_RDWR|os.O_TRUNC, 0644)
 	if err == nil {

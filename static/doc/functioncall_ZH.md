@@ -2,6 +2,13 @@
 
 本文档将指导您如何在 `MuseBot` 项目中使用 Go 二进制文件时配置 `MCP_CONF_PATH` 环境变量，以便使用自定义的 MCP 服务器配置。
 
+### 多个 MCP 实例提供同名工具
+
+在 `mcpServers` 里给每个实例设置不同的名称，例如 `grafana-one` 和 `grafana-two`。用 `description` 说明对应的环境和用途。模型可以看到这些名称和描述，请勿在描述中填写密码或令牌。
+
+- `USE_TOOLS=true` 时，普通聊天会收到所有启用的外部 MCP 工具。两个实例的 `lookup` 会分别显示为 `mcp__grafana-one__lookup` 和 `mcp__grafana-two__lookup`。调用时，MuseBot 将原始名称 `lookup` 发给选中的实例。工具名过长或含特殊字符时会自动生成短别名。仅返回同名工具的原始名称时，系统会拒绝有歧义的调用。
+- `USE_TOOLS=false` 时，普通聊天不附带这些工具。仍可使用 `/task` 或 `/mcp`，例如 `/task 查询 grafana-two 中的支付看板`。规划器先根据名称和描述选择服务，执行步骤只接收选中服务的工具。两种命令共用规划流程，启用历史记录时可继续追问，历史长度和有效期受上下文配置限制。
+
 ### 1. 创建 MCP 配置文件
 
 首先，您需要创建一个 JSON 文件来定义您的 MCP 服务器。以下是一个示例配置，其中包含了 GitHub、Playwright、高德地图 (amap-mcp-server) 和高德地图 (amap-maps) 的 MCP 服务器设置。您可以根据您的需求修改此文件。

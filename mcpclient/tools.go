@@ -2,6 +2,7 @@ package clients
 
 import (
 	"encoding/json"
+	"maps"
 	"strings"
 
 	"github.com/cohesion-org/deepseek-go"
@@ -59,6 +60,7 @@ func inputSchemaParts(schema any) (map[string]any, []string) {
 // ToolSet holds the provider representations of the same MCP tools.
 // Published tool sets are read-only.
 type ToolSet struct {
+	routes        map[string]toolRoute
 	DeepseekTools []deepseek.Tool
 	VolTools      []*model.Tool
 	OpenAITools   []openai.Tool
@@ -66,6 +68,12 @@ type ToolSet struct {
 }
 
 func (s *ToolSet) Append(other ToolSet) {
+	if len(other.routes) != 0 {
+		if s.routes == nil {
+			s.routes = make(map[string]toolRoute)
+		}
+		maps.Copy(s.routes, other.routes)
+	}
 	s.DeepseekTools = append(s.DeepseekTools, other.DeepseekTools...)
 	s.VolTools = append(s.VolTools, other.VolTools...)
 	s.OpenAITools = append(s.OpenAITools, other.OpenAITools...)

@@ -2,6 +2,13 @@
 
 This document guides you on configuring the **`MCP_CONF_PATH`** environment variable when using the Go binary of the **`MuseBot`** project. This allows you to use a custom MCP server configuration.
 
+### Multiple MCP servers with the same tools
+
+Give each entry in `mcpServers` a distinct name, such as `grafana-one` and `grafana-two`. Use `description` to explain which environment each server connects to. The model sees names and descriptions, so keep credentials out of them.
+
+- With `USE_TOOLS=true`, ordinary chat receives all enabled external MCP tools. For example, `mcp__grafana-one__lookup` and `mcp__grafana-two__lookup` both call `lookup` on the selected server. Long or special names get a short alias. MuseBot rejects ambiguous bare names.
+- With `USE_TOOLS=false`, ordinary chat omits these tools. Use `/task` or `/mcp` to select a server by name and description. Each execution step receives only the selected server's tools. Both commands share a planner that can use recent conversation history when enabled, subject to context and expiry limits.
+
 ### 1. Create the MCP Configuration File
 
 First, you'll need to create a JSON file that defines your MCP servers. Here's an example configuration, including settings for GitHub, Playwright, Amap (amap-mcp-server), and Amap Maps (amap-maps) MCP servers. You can modify this file to suit your specific needs.

@@ -219,6 +219,8 @@ func (d *LLMTaskReq) executeTask(plannerOut **LLM, stepErr *error, recovery *str
 	if err := machine.finish(); err != nil {
 		return err
 	}
+	// Save the actual question for follow-ups, not the internal summary prompt.
+	planner.Content = d.Content
 	return planner.InsertOrUpdate()
 }
 

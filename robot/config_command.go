@@ -417,7 +417,6 @@ func readMCPConfig() (*mcpParam.McpClientGoConfig, error) {
 }
 
 func writeMCPConfig(config *mcpParam.McpClientGoConfig) error {
-	config.ClearDescriptions()
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
