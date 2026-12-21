@@ -1,0 +1,21 @@
+utils/audio_conversion_test.go
+  s_cf9a385da56fba::t_c8fcbe13c81315 7,12-13,16-33,55
+utils/audio.go
+  s_cf9a385da56fba::t_256236951965fa 304-317,319,354,358-359,361
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9494e587f3763aedfd121ce34e23c85ccdae6322",
+  "prompts": {},
+  "sessions": {
+    "s_cf9a385da56fba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274bf-b5be-79b2-a603-48cc1aecd230",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
