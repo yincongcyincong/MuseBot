@@ -2,7 +2,9 @@ package llm
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -101,4 +103,44 @@ func TestExecutePlanStopsAfterFailedStep(t *testing.T) {
 	assert.Len(t, machine.completedResults, 1)
 	assert.Contains(t, machine.completedResults[0].TaskResult, "(step failed)")
 	assert.Contains(t, machine.completedResults[0].TaskResult, "Pending step [web_search]: second")
+}
+
+func TestPlanTaskValidatesModelResponses(t *testing.T) {
+	const valid = `{"plan":[{"name":"bot","description":"answer"}]}`
+	for _, tc := range []struct {
+		name, first, second string
+	}{
+		{"malformed", "invalid JSON", "invalid JSON"},
+		{"empty", `{"plan":[]}`, `{"plan":[]}`},
+		{"missing description", `{"plan":[{"name":"bot"}]}`, `{"plan":[{"name":"bot"}]}`},
+		{"corrected", "invalid JSON", valid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			patchConf(t, false, "", 1)
+			requests := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				reply := tc.first
+				if requests > 0 {
+					reply = tc.second
+				}
+				requests++
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}]}`, reply)
+			}))
+			defer server.Close()
+			routeProvider(t, param.OpenAi, &fakeProvider{server: server})
+			task := &LLMTaskReq{Ctx: ctxWithUser(&param.LLMConfig{TxtType: param.OpenAi}), Cs: &param.ContextState{}}
+			machine := newTaskStateMachine()
+			assert.NoError(t, machine.beginPlan())
+			_, plan, err := task.planTask(machine)
+			assert.Equal(t, 2, requests)
+			if tc.second == valid {
+				assert.NoError(t, err)
+				assert.Equal(t, &TaskInfo{Plan: []*Task{{Name: "bot", Description: "answer"}}}, plan)
+			} else {
+				assert.ErrorContains(t, err, "invalid task plan")
+				assert.Nil(t, plan)
+			}
+		})
+	}
 }

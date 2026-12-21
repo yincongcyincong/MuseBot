@@ -384,7 +384,7 @@ func (d *LLMTaskReq) planTask(machine *taskStateMachine) (*LLM, *TaskInfo, error
 		}
 
 		plan := new(TaskInfo)
-		if err := extractTaskJSON(content, plan); err == nil {
+		if err = extractTaskJSON(content, plan); err == nil {
 			err = validateTaskPlan(plan, true)
 		}
 		if err == nil {
