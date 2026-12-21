@@ -1,0 +1,19 @@
+llm/tool_replay_test.go
+  s_0ff52bce8ca840::t_780e8049add583 22-23,34-39,41,46,54,74,76-82,84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb074ec3b2039c42f0ee2c198f13ce883f49d46b",
+  "prompts": {},
+  "sessions": {
+    "s_0ff52bce8ca840": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29778-2957-7110-9034-c7c067a297e5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
