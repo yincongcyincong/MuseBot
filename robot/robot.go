@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -17,7 +16,6 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/google/uuid"
-	cron "github.com/robfig/cron/v3"
 	"github.com/sashabaranov/go-openai"
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
@@ -34,10 +32,7 @@ const (
 	AudioMsgLen = 600
 )
 
-var (
-	smartModeReg = regexp.MustCompile(`\{\s*(?:"cron"\s*:\s*".*?"\s*,\s*"prompt"\s*:\s*".*?"\s*,\s*)?"command"\s*:\s*".*?"\s*\}`)
-	Cron         *cron.Cron
-)
+var smartModeReg = regexp.MustCompile(`\{\s*(?:"cron"\s*:\s*".*?"\s*,\s*"prompt"\s*:\s*".*?"\s*,\s*)?"command"\s*:\s*".*?"\s*\}`)
 
 type MsgChan struct {
 	NormalMessageChan chan *param.MsgInfo
@@ -720,51 +715,6 @@ func (r *RobotInfo) resolveTaskToolApproval(approved bool) {
 		key = "task_tool_approval_received"
 	}
 	r.SendMsg(chatId, i18n.GetMessage(key, nil), msgId, "", nil)
-}
-
-func (r *RobotInfo) cronList() {
-	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
-	crons, err := db.GetCronsByPage(1, 10, "", userId)
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "get crons failed", "err", err)
-		r.SendMsg(chatId, err.Error(), msgId, "", nil)
-		return
-	}
-
-	txt := i18n.GetMessage("cron_list_header", nil)
-	for _, c := range crons {
-		txt += i18n.GetMessage("cron_list_item", map[string]interface{}{
-			"id":        c.ID,
-			"cron_spec": c.CronSpec,
-			"prompt":    c.Prompt,
-			"target":    c.TargetID,
-			"group_id":  c.GroupID,
-		})
-	}
-	r.SendMsg(chatId, txt, msgId, "", nil)
-
-}
-
-func (r *RobotInfo) cronDel() {
-	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
-	err := db.DeleteCronByCreateBy(userId, r.Robot.getPrompt())
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "delete cron failed", "err", err)
-		r.SendMsg(chatId, err.Error(), msgId, "", nil)
-		return
-	}
-	r.SendMsg(chatId, i18n.GetMessage("del_cron_success", nil), msgId, "", nil)
-}
-
-func (r *RobotInfo) cronClear() {
-	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
-	err := db.DeleteCronByCreateBy(userId, "")
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "clear cron failed", "err", err)
-		r.SendMsg(chatId, err.Error(), msgId, "", nil)
-		return
-	}
-	r.SendMsg(chatId, i18n.GetMessage("clear_cron_success", nil), msgId, "", nil)
 }
 
 func (r *RobotInfo) showMode() {
@@ -1466,63 +1416,6 @@ func (r *RobotInfo) saveDocRecord(doc *param.DocInfo, totalToken int) {
 	if err != nil {
 		logger.ErrorCtx(r.Ctx, "insert document record fail", "err", err)
 	}
-}
-
-func (r *RobotInfo) InsertCron(cron, prompt string) (int64, error) {
-	var err error
-	var id int64
-	chatId, _, userId := r.GetChatIdAndMsgIdAndUserID()
-	targetId, groupId, t := "", "", ""
-	switch r.Robot.(type) {
-	case *PersonalQQRobot:
-		q := r.Robot.(*PersonalQQRobot)
-		q.Robot.GetChatIdAndMsgIdAndUserID()
-		if q.Msg.MessageType != "group" {
-			targetId = userId
-		} else {
-			groupId = q.Msg.GroupId
-		}
-		t = param.PersonalQQ
-	case *TelegramRobot:
-		te := r.Robot.(*TelegramRobot)
-		if te.Update.Message.Chat.Type == "private" {
-			targetId = userId
-		} else {
-			groupId = strconv.Itoa(int(te.Update.Message.Chat.ID))
-		}
-		t = param.Telegram
-	case *LarkRobot:
-		targetId = chatId
-		t = param.Lark
-	case *SlackRobot:
-		targetId = chatId
-		t = param.Slack
-	case *WechatRobot:
-		targetId = chatId
-		t = param.Wechat
-	case *ComWechatRobot:
-		targetId = chatId
-		t = param.ComWechat
-	}
-
-	if t == "" {
-		return 0, errors.New("unsupported robot type")
-	}
-
-	id, err = db.InsertCron(fmt.Sprintf("%s cron task", r.Robot.getUserName()), cron, targetId,
-		groupId, "", prompt, t, userId)
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "insert cron fail", "err", err)
-		return 0, err
-	}
-
-	cronInfo, err := db.GetCronByID(id)
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "get cron by id fail", "err", err)
-		return 0, err
-	}
-
-	return id, AddCron(cronInfo)
 }
 
 func (r *RobotInfo) splitText(text string) []string {

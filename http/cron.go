@@ -3,7 +3,6 @@ package http
 import (
 	"net/http"
 
-	cronC "github.com/robfig/cron/v3"
 	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/logger"
 	"github.com/yincongcyincong/MuseBot/param"
@@ -21,6 +20,25 @@ type CronRequest struct {
 	Prompt   string `json:"prompt"`
 	Type     string `json:"type"`
 	CreateBy string `json:"create_by"`
+}
+
+func loadCron(w http.ResponseWriter, r *http.Request, id int64) *db.Cron {
+	c, err := db.GetCronByID(id)
+	if err != nil {
+		logger.ErrorCtx(r.Context(), "get cron task error", "err", err)
+		utils.Failure(r.Context(), w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+		return nil
+	}
+	return c
+}
+
+func scheduleCron(w http.ResponseWriter, r *http.Request, c *db.Cron) bool {
+	if err := robot.AddCron(c); err != nil {
+		logger.ErrorCtx(r.Context(), "add cron error", "err", err)
+		utils.Failure(r.Context(), w, r, param.CodeServerFail, param.MsgServerFail, err)
+		return false
+	}
+	return true
 }
 
 func CreateCron(w http.ResponseWriter, r *http.Request) {
@@ -44,19 +62,13 @@ func CreateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cronInfo, err := db.GetCronByID(id)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get cron by id error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	cronInfo := loadCron(w, r, id)
+	if cronInfo == nil {
 		return
 	}
 
-	if cronInfo.CronSpec != "" && cronInfo.Status == 1 && cronInfo.Type != "" &&
-		cronInfo.TargetID != "" && cronInfo.Prompt != "" && robot.Cron != nil {
-		err = robot.AddCron(cronInfo)
-		if err != nil {
-			logger.ErrorCtx(ctx, "add cron error", "err", err)
-			utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	if cronInfo.Status == 1 && cronInfo.TargetID != "" && robot.CronReady(cronInfo) {
+		if !scheduleCron(w, r, cronInfo) {
 			return
 		}
 	}
@@ -76,7 +88,6 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 1. 更新数据库
 	err := db.UpdateCron(req.ID, req.CronName, req.CronSpec, req.TargetID, req.GroupID, req.Command, req.Prompt, req.Type)
 	if err != nil {
 		logger.ErrorCtx(ctx, "update cron error", "err", err)
@@ -84,23 +95,16 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cronInfo, err := db.GetCronByID(req.ID)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get cron by id error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	cronInfo := loadCron(w, r, req.ID)
+	if cronInfo == nil {
 		return
 	}
 
-	if cronInfo.CronSpec != "" && cronInfo.Status == 1 && cronInfo.Type != "" &&
-		cronInfo.Prompt != "" && robot.Cron != nil {
-		robot.Cron.Remove(cronC.EntryID(cronInfo.CronJobId))
-		err = robot.AddCron(cronInfo)
-		if err != nil {
-			logger.ErrorCtx(ctx, "add cron error", "err", err)
-			utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
+	if cronInfo.Status == 1 && robot.CronReady(cronInfo) {
+		robot.RemoveCronSchedule(cronInfo)
+		if !scheduleCron(w, r, cronInfo) {
 			return
 		}
-
 	}
 
 	utils.Success(ctx, w, r, nil)
@@ -113,10 +117,8 @@ func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cronInfo, err := db.GetCronByID(req.ID)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get cron task error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	cronInfo := loadCron(w, r, req.ID)
+	if cronInfo == nil {
 		return
 	}
 
@@ -125,24 +127,18 @@ func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. 更新数据库状态
-	err = db.UpdateCronStatus(req.ID, req.Status)
+	err := db.UpdateCronStatus(req.ID, req.Status)
 	if err != nil {
 		logger.ErrorCtx(ctx, "update cron status error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
 		return
 	}
 
-	if cronInfo.CronSpec != "" && cronInfo.Type != "" && cronInfo.Prompt != "" && robot.Cron != nil {
+	if robot.CronReady(cronInfo) {
 		if req.Status == 0 {
-			robot.Cron.Remove(cronC.EntryID(cronInfo.CronJobId))
-		} else {
-			err = robot.AddCron(cronInfo)
-			if err != nil {
-				logger.ErrorCtx(ctx, "add cron error", "err", err)
-				utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
-				return
-			}
+			robot.RemoveCronSchedule(cronInfo)
+		} else if !scheduleCron(w, r, cronInfo) {
+			return
 		}
 	}
 
@@ -156,23 +152,20 @@ func DeleteCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cronInfo, err := db.GetCronByID(id)
-	if err != nil {
-		logger.ErrorCtx(ctx, "get cron task error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	cronInfo := loadCron(w, r, id)
+	if cronInfo == nil {
 		return
 	}
 
-	err = db.DeleteCronByID(id)
+	err := db.DeleteCronByID(id)
 	if err != nil {
 		logger.ErrorCtx(ctx, "delete cron error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeDBWriteFail, param.MsgDBWriteFail, err)
 		return
 	}
 
-	if cronInfo.CronSpec != "" && cronInfo.Status == 1 && cronInfo.Type != "" &&
-		cronInfo.Prompt != "" && robot.Cron != nil {
-		robot.Cron.Remove(cronC.EntryID(cronInfo.CronJobId))
+	if cronInfo.Status == 1 && robot.CronReady(cronInfo) {
+		robot.RemoveCronSchedule(cronInfo)
 	}
 
 	utils.Success(ctx, w, r, nil)
@@ -190,10 +183,8 @@ func GetCronByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cronTask, err := db.GetCronByID(int64(id))
-	if err != nil {
-		logger.ErrorCtx(ctx, "get cron task error", "err", err)
-		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
+	cronTask := loadCron(w, r, int64(id))
+	if cronTask == nil {
 		return
 	}
 

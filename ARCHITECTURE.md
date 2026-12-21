@@ -180,7 +180,9 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 ## 7. 定时任务（Cron）
 
-`robot.InitCron()`（`robot/cron.go:21`）：延迟 10s 后从 `cron` 表加载启用的任务，用 `robfig/cron`（秒级）注册，回调 `ExecCron`。`ExecCron` 按 `Type` 分发到对应平台的 `ExecXxx`，构造一个 `SkipCheck` 的 `RobotInfo` 走正常 LLM 流程，把结果推送到配置的 target。`smartMode` 也能让用户用自然语言创建 cron（`InsertCron`）。
+- [调度器](robot/cron.go)启动后等待 10 秒，再从数据库恢复已启用的任务。启动恢复、聊天创建和 HTTP 注册共用 `AddCron`，按秒解析表达式并回写调度 ID。
+- [聊天命令](robot/cron_command.go)负责从会话中选择私聊或群聊目标，处理斜杠命令和自然语言操作。[HTTP 管理接口](http/cron.go)创建任务时仍要求 `target_id` 非空才立即注册。只有 `group_id` 的任务会保存，更新或重启恢复时可注册。
+- [平台消息分发](robot/task_message.go)由 `ExecCron` 和 `ExecWebhook` 共用。每次触发共用一个日志 ID，每个收件人单独创建 `RobotInfo`，跳过交互检查并关闭历史记录。Telegram 先私聊后群聊，个人 QQ 顺序相反。钉钉保留会话 Webhook 原文。
 
 ## 8. HTTP 接口（http 包）
 
@@ -225,7 +227,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 ## 11. 重构记录与验证
 
-2026 年 12 月 15 日。前三轮从 `fe62b52` 开始，第四轮以补测后的 `f0c62c5` 为基线，第五轮从 `c935e37` 开始。行数统计仅包含非测试 Go 文件，包含新增文件，不含文档。五轮重构合计净减少 **1,806 行**，不计轮次间的修复与补测。
+前三轮从 `fe62b52` 开始，第四轮以补测后的 `f0c62c5` 为基线，第五轮从 `c935e37` 开始，第六轮从 `88805d9` 开始。行数统计仅包含非测试 Go 文件，包含新增文件，不含文档。六轮重构合计净减少 **1,996 行**，不计轮次间的修复与补测。
 
 | 轮次 | 重构决策 | 业务代码净减少 | 验证结果 |
 |---|---|---:|---|
@@ -234,8 +236,9 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 第三轮 | 将平台路由移回适配器。统一命令前缀、服务商菜单、MCP 配置读取与文档加载 | 204 行 | 在上一轮快照和本轮工作区运行相同的新增测试，覆盖十个平台的标识、Telegram 键盘、微信被动回复、Web 输出、配置读写和知识库扫描 |
 | 第四轮 | 统一管理接口请求解析、JSON 响应和指标记录。配置读写共用分区清单，定时任务与 Webhook 共用状态和删除校验 | 63 行 | 重构前后运行同一组测试，核对 21 个处理函数的参数错误、响应计数和配置分区边界 |
 | 第五轮 | 五类模型菜单与调用共用模型清单，集中判断服务商凭据与媒体回退顺序 | 171 行 | 覆盖 512 组配置组合，核对服务商顺序、菜单和模型选择。仅对无序的模型菜单排序，重构前后 6,262 条输出逐字节一致 |
+| 第六轮 | 分离调度注册、聊天命令和平台消息构造，统一启动恢复和运行时注册 | 190 行 | 重构前后核对七个平台的收件顺序、消息与上下文。用 SQLite 和未启动的秒级调度器验证聊天与 HTTP 的增删改、重复启停和异常输入 |
 
-**兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
+**兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。第六轮将七个按平台导出的 `ExecXxx` 函数收进内部消息分发，外部调用方应使用 `ExecCron` 或 `ExecWebhook`。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
 
 ### 回归测试入口
 
@@ -245,8 +248,9 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
+| 定时任务与消息 | [平台分发](robot/task_message_test.go) · [聊天操作](robot/cron_command_test.go) · [HTTP 调度](http/cron_test.go) · [注册异常](robot/cron_test.go) |
 | HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [搜索请求与响应限制](websearch/http_test.go) · [WebRouter 搜索](llm/webrouter_search_test.go) · [网页读取](llm/webrouter_read_test.go) |
 
-在仓库根目录运行 `go test ./... -count=1`。五轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
+在仓库根目录运行 `go test ./... -count=1`。六轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
 
 **验证边界。** 测试使用本地 HTTP 服务、临时文件、SQLite 和模拟命令。没有逐个平台向真实用户发送消息，也未验证线上模型、搜索服务、外部向量库、MySQL 实例和实际 FFmpeg 编码器。
