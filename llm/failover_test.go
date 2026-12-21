@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -253,4 +254,44 @@ func TestUtilityModelNoopWhenUnconfigured(t *testing.T) {
 	l := NewLLM(WithUtilityModel(), WithContext(ctx))
 	assert.Empty(t, l.providerOverride)
 	assert.Empty(t, l.modelOverride)
+}
+
+func TestFailoverContinuesAfterFirstBackup(t *testing.T) {
+	patchConf(t, true, param.Gemini+":backup-1,"+param.DeepSeek+":backup-2", 1)
+	primary := newFakeProvider(t, http.StatusServiceUnavailable)
+	first := newFakeProvider(t, http.StatusTooManyRequests)
+	second := newFakeProvider(t, http.StatusOK)
+	routeProvider(t, param.OpenAi, primary)
+	routeProvider(t, param.Gemini, first)
+	routeProvider(t, param.DeepSeek, second)
+
+	l := newChatLLM(t)
+	assert.NoError(t, l.sendWithFailover())
+	assert.Equal(t, 1, primary.hits)
+	assert.Equal(t, 1, first.hits)
+	assert.Equal(t, "backup-1", first.lastModel)
+	assert.Equal(t, 1, second.hits)
+	assert.Equal(t, "backup-2", second.lastModel)
+	assert.Equal(t, "ok", l.WholeContent)
+	assert.Len(t, l.MessageChan, 1)
+}
+
+func TestFailoverStopsAfterBackupStreamsContent(t *testing.T) {
+	patchConf(t, true, param.Gemini+","+param.DeepSeek, 1)
+	conf.BaseConfInfo.IsStreaming = true
+	primary := newFakeProvider(t, http.StatusServiceUnavailable)
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\ndata: invalid\n\n")
+	}))
+	defer first.Close()
+	second := newFakeProvider(t, http.StatusOK)
+	routeProvider(t, param.OpenAi, primary)
+	routeProvider(t, param.Gemini, &fakeProvider{server: first})
+	routeProvider(t, param.DeepSeek, second)
+
+	l := newChatLLM(t)
+	assert.Error(t, l.sendWithFailover())
+	assert.Equal(t, "partial", l.WholeContent)
+	assert.Zero(t, second.hits)
 }

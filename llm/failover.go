@@ -53,7 +53,9 @@ func (l *LLM) sendWithFailover() error {
 		if ctxErr := l.Ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
-		if !l.canFailover() {
+		// The override now identifies the previous backup. Only the initial
+		// eligibility check needs to reject a pinned utility model.
+		if !conf.BaseConfInfo.EnableFailover {
 			break
 		}
 		l.providerOverride = target.Type
