@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,7 +16,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/logger"
-	"github.com/yincongcyincong/MuseBot/metrics"
 	"github.com/yincongcyincong/MuseBot/param"
 	"github.com/yincongcyincong/MuseBot/utils"
 )
@@ -44,32 +42,33 @@ func (o OllamaReq) GetModel(l *LLM) {
 }
 
 func (o *OllamaReq) Send(ctx context.Context, l *LLM) error {
-	if l.OverLoop() {
-		return errTooManyLoops
-	}
+	_, err := o.Tools.runRounds(ctx, l, o.stream, o.appendToolResult)
+	return err
+}
+
+func (o *OllamaReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
+	return o.Tools.runRounds(ctx, l, o.complete, o.appendToolResult)
+}
+
+func (o *OllamaReq) stream(ctx context.Context, l *LLM) (string, bool, error) {
 	start := time.Now()
 
-	// set deepseek proxy
 	client := GetDeepseekClient(ctx)
 	request := &deepseek.StreamChatCompletionRequest{
-		Model:  l.Model,
-		Stream: true,
-		StreamOptions: deepseek.StreamOptions{
-			IncludeUsage: true,
-		},
-		Tools: l.DeepseekTools,
+		Model:         l.Model,
+		Messages:      o.OllamaMsgs,
+		Stream:        true,
+		StreamOptions: deepseek.StreamOptions{IncludeUsage: true},
+		Tools:         l.DeepseekTools,
 	}
 
 	currentLLMSamplingOptions().applyToDeepseekStream(request)
-
-	request.Messages = o.OllamaMsgs
 
 	stream, err := retryLLMRequest(l, "stream", func() (*Stream, error) {
 		return requestDeepseek(ctx, client, request)
 	})
 	if err != nil || stream == nil {
-		logger.ErrorCtx(l.Ctx, "ChatCompletionStream error", "updateMsgID", l.MsgId, "err", err)
-		return fmt.Errorf("request fail %v %v", err, stream)
+		return "", false, fmt.Errorf("request fail %v %v", err, stream)
 	}
 	defer stream.Close()
 
@@ -80,18 +79,44 @@ func (o *OllamaReq) Send(ctx context.Context, l *LLM) error {
 		}
 		return normalizeOllamaStreamChunk(response), nil
 	})
-	if err != nil || !replay {
-		return err
+	if replay {
+		o.OllamaMsgs = append(o.OllamaMsgs, deepseek.ChatCompletionMessage{
+			Role: deepseek.ChatMessageRoleAssistant, Content: l.WholeContent, ToolCalls: deepseekToolCalls(o.Tools.Calls),
+		})
 	}
-	assistantMessage := deepseek.ChatCompletionMessage{
-		Role:      deepseek.ChatMessageRoleAssistant,
-		Content:   l.WholeContent,
-		ToolCalls: deepseekToolCalls(o.Tools.Calls),
+	return "", replay, err
+}
+
+func (o *OllamaReq) complete(ctx context.Context, l *LLM) (string, bool, error) {
+	start := time.Now()
+
+	client := GetDeepseekClient(ctx)
+	request := &deepseek.ChatCompletionRequest{
+		Model:    l.Model,
+		Messages: o.OllamaMsgs,
+		Tools:    l.DeepseekTools,
 	}
-	o.OllamaMsgs = append(o.OllamaMsgs, assistantMessage)
-	o.OllamaMsgs = append(o.OllamaMsgs, deepseekToolMessages(o.Tools.Results)...)
-	o.Tools.reset()
-	return o.Send(ctx, l)
+
+	currentLLMSamplingOptions().applyToDeepseek(request)
+
+	response, err := retryLLMRequest(l, "sync", func() (*deepseek.ChatCompletionResponse, error) {
+		return client.CreateChatCompletion(ctx, request)
+	})
+	if err != nil || response == nil {
+		return "", false, fmt.Errorf("request fail %v %v", err, response)
+	}
+
+	if err := l.recordCompletion(start, len(response.Choices), response.Usage.TotalTokens); err != nil {
+		return "", false, err
+	}
+	message := response.Choices[0].Message
+	if len(message.ToolCalls) == 0 {
+		return message.Content, false, nil
+	}
+	o.OllamaMsgs = append(o.OllamaMsgs, deepseek.ChatCompletionMessage{
+		Role: deepseek.ChatMessageRoleAssistant, Content: message.Content, ToolCalls: message.ToolCalls,
+	})
+	return o.Tools.completeCalls(ctx, l, normalizeDeepseekToolCalls(message.ToolCalls))
 }
 
 func deepseekToolCalls(calls []LLMToolCall) []deepseek.ToolCall {
@@ -109,7 +134,7 @@ func deepseekToolCalls(calls []LLMToolCall) []deepseek.ToolCall {
 	return toolCalls
 }
 
-func deepseekStreamToolCalls(calls []deepseek.ToolCall) []LLMToolCall {
+func normalizeDeepseekToolCalls(calls []deepseek.ToolCall) []LLMToolCall {
 	toolCalls := make([]LLMToolCall, 0, len(calls))
 	for _, call := range calls {
 		toolCalls = append(toolCalls, LLMToolCall{
@@ -126,23 +151,17 @@ func deepseekStreamToolCalls(calls []deepseek.ToolCall) []LLMToolCall {
 	return toolCalls
 }
 
-func deepseekToolMessages(results []LLMToolResult) []deepseek.ChatCompletionMessage {
-	messages := make([]deepseek.ChatCompletionMessage, 0, len(results))
-	for _, result := range results {
-		messages = append(messages, deepseek.ChatCompletionMessage{
-			Role:       constants.ChatMessageRoleTool,
-			Content:    result.Content,
-			ToolCallID: result.ID,
-		})
-	}
-	return messages
+func (o *OllamaReq) appendToolResult(result LLMToolResult) {
+	o.OllamaMsgs = append(o.OllamaMsgs, deepseek.ChatCompletionMessage{
+		Role: constants.ChatMessageRoleTool, Content: result.Content, ToolCallID: result.ID,
+	})
 }
 
 func normalizeOllamaStreamChunk(response *deepseek.StreamChatCompletionResponse) LLMStreamChunk {
 	chunk := LLMStreamChunk{}
 	for _, choice := range response.Choices {
 		chunk.Content += choice.Delta.Content
-		chunk.ToolCalls = append(chunk.ToolCalls, deepseekStreamToolCalls(choice.Delta.ToolCalls)...)
+		chunk.ToolCalls = append(chunk.ToolCalls, normalizeDeepseekToolCalls(choice.Delta.ToolCalls)...)
 	}
 	if response.Usage != nil {
 		chunk.Usage = response.Usage.TotalTokens
@@ -178,56 +197,6 @@ func (o *OllamaReq) GetMessage(role, msg string) {
 		Role:    role,
 		Content: msg,
 	})
-}
-
-func (o *OllamaReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
-	if l.OverLoop() {
-		return "", errTooManyLoops
-	}
-
-	start := time.Now()
-
-	client := GetDeepseekClient(ctx)
-	request := &deepseek.ChatCompletionRequest{
-		Model:    l.Model,
-		Messages: o.OllamaMsgs,
-		Tools:    l.DeepseekTools,
-	}
-
-	currentLLMSamplingOptions().applyToDeepseek(request)
-
-	// assign task
-	response, err := retryLLMRequest(l, "sync", func() (*deepseek.ChatCompletionResponse, error) {
-		return client.CreateChatCompletion(ctx, request)
-	})
-	if err != nil || response == nil {
-		logger.ErrorCtx(l.Ctx, "ChatCompletionStream error", "updateMsgID", l.MsgId, "err", err)
-		return "", fmt.Errorf("request fail %v %v", err, response)
-	}
-
-	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
-
-	if len(response.Choices) == 0 {
-		logger.ErrorCtx(l.Ctx, "response is emtpy", "response", response)
-		return "", errors.New("response is empty")
-	}
-
-	l.Cs.Token += response.Usage.TotalTokens
-	if len(response.Choices[0].Message.ToolCalls) > 0 {
-		toolCalls := deepseekStreamToolCalls(response.Choices[0].Message.ToolCalls)
-		// replay the preamble content together with the tool calls; dropping
-		// it would desync the replayed conversation from what the model said
-		o.GetAssistantMessage(response.Choices[0].Message.Content)
-		o.OllamaMsgs[len(o.OllamaMsgs)-1].ToolCalls = response.Choices[0].Message.ToolCalls
-		if err := o.Tools.observeComplete(ctx, l, toolCalls); err != nil {
-			return "", err
-		}
-		o.OllamaMsgs = append(o.OllamaMsgs, deepseekToolMessages(o.Tools.Results)...)
-		o.Tools.reset()
-		return o.SyncSend(ctx, l)
-	}
-
-	return response.Choices[0].Message.Content, nil
 }
 
 func GetDeepseekClient(ctx context.Context) *deepseek.Client {

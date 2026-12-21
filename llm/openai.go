@@ -10,7 +10,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/cohesion-org/deepseek-go/constants"
 	"github.com/sashabaranov/go-openai"
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
@@ -51,32 +50,26 @@ func (d *OpenAIReq) GetModel(l *LLM) {
 }
 
 func (d *OpenAIReq) Send(ctx context.Context, l *LLM) error {
-	if l.OverLoop() {
-		return errTooManyLoops
-	}
+	_, err := d.Tools.runRounds(ctx, l, d.stream, d.appendToolResult)
+	return err
+}
 
+func (d *OpenAIReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
+	return d.Tools.runRounds(ctx, l, d.complete, d.appendToolResult)
+}
+
+func (d *OpenAIReq) stream(ctx context.Context, l *LLM) (string, bool, error) {
 	start := time.Now()
 
 	client := GetOpenAIClientForType(l.txtProviderType())
-	request := openai.ChatCompletionRequest{
-		Model:  l.Model,
-		Stream: true,
-		StreamOptions: &openai.StreamOptions{
-			IncludeUsage: true,
-		},
-		Messages: d.OpenAIMsgs,
-		Tools:    l.OpenAITools,
-	}
-
-	currentLLMSamplingOptions().applyToOpenAI(&request)
-	sanitizeOpenAISamplingParams(&request)
-
+	request := d.request(l)
+	request.Stream = true
+	request.StreamOptions = &openai.StreamOptions{IncludeUsage: true}
 	stream, err := retryLLMRequest(l, "stream", func() (*openai.ChatCompletionStream, error) {
 		return client.CreateChatCompletionStream(ctx, request)
 	})
 	if err != nil {
-		logger.ErrorCtx(l.Ctx, "ChatCompletionStream error", "updateMsgID", l.MsgId, "err", err)
-		return err
+		return "", false, err
 	}
 	defer stream.Close()
 
@@ -96,18 +89,58 @@ func (d *OpenAIReq) Send(ctx context.Context, l *LLM) error {
 		}
 		return chunk, nil
 	})
-	if err != nil || !replay {
-		return err
+	if replay {
+		d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
+			Role: openai.ChatMessageRoleAssistant, Content: l.WholeContent, ToolCalls: openAIToolCalls(d.Tools.Calls),
+		})
 	}
-	assistantMessage := openai.ChatCompletionMessage{
-		Role:      openai.ChatMessageRoleAssistant,
-		Content:   l.WholeContent,
-		ToolCalls: openAIToolCalls(d.Tools.Calls),
+	return "", replay, err
+}
+
+func (d *OpenAIReq) request(l *LLM) openai.ChatCompletionRequest {
+	request := openai.ChatCompletionRequest{
+		Model:    l.Model,
+		Tools:    l.OpenAITools,
+		Messages: d.OpenAIMsgs,
 	}
-	d.OpenAIMsgs = append(d.OpenAIMsgs, assistantMessage)
-	d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
-	d.Tools.reset()
-	return d.Send(ctx, l)
+
+	currentLLMSamplingOptions().applyToOpenAI(&request)
+	sanitizeOpenAISamplingParams(&request)
+	return request
+}
+
+func (d *OpenAIReq) complete(ctx context.Context, l *LLM) (string, bool, error) {
+	start := time.Now()
+
+	client := GetOpenAIClientForType(l.txtProviderType())
+	request := d.request(l)
+	response, err := retryLLMRequest(l, "sync", func() (openai.ChatCompletionResponse, error) {
+		return client.CreateChatCompletion(ctx, request)
+	})
+	if err != nil {
+		return "", false, err
+	}
+
+	if err := l.recordCompletion(start, len(response.Choices), response.Usage.TotalTokens); err != nil {
+		return "", false, err
+	}
+	message := response.Choices[0].Message
+	calls := normalizeOpenAIToolCalls(message.ToolCalls)
+	if len(calls) == 0 {
+		// Some compatible models embed XML calls in content instead of returning native tool calls.
+		inline, remaining := parseXMLToolCalls(message.Content)
+		if len(inline) == 0 {
+			return message.Content, false, nil
+		}
+		logger.InfoCtx(l.Ctx, "inline tool_call blocks adopted", "count", len(inline))
+		calls = inline
+		message.Content = remaining
+		message.ToolCalls = openAIToolCalls(calls)
+	}
+	d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
+		Role: openai.ChatMessageRoleAssistant, Content: message.Content, ToolCalls: message.ToolCalls,
+	})
+	return d.Tools.completeCalls(ctx, l, calls)
 }
 
 func (d *OpenAIReq) GetImageMessage(images [][]byte, msg string) {
@@ -147,64 +180,6 @@ func (d *OpenAIReq) GetMessage(role, msg string) {
 	})
 }
 
-func (d *OpenAIReq) SyncSend(ctx context.Context, l *LLM) (string, error) {
-	if l.OverLoop() {
-		return "", errTooManyLoops
-	}
-
-	start := time.Now()
-
-	client := GetOpenAIClientForType(l.txtProviderType())
-
-	request := openai.ChatCompletionRequest{
-		Model:    l.Model,
-		Tools:    l.OpenAITools,
-		Messages: d.OpenAIMsgs,
-	}
-
-	currentLLMSamplingOptions().applyToOpenAI(&request)
-	sanitizeOpenAISamplingParams(&request)
-
-	response, err := retryLLMRequest(l, "sync", func() (openai.ChatCompletionResponse, error) {
-		return client.CreateChatCompletion(ctx, request)
-	})
-	if err != nil {
-		logger.ErrorCtx(l.Ctx, "ChatCompletionStream error", "updateMsgID", l.MsgId, "err", err)
-		return "", err
-	}
-
-	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
-
-	if len(response.Choices) == 0 {
-		logger.ErrorCtx(l.Ctx, "response is emtpy", "response", response)
-		return "", errors.New("response is empty")
-	}
-
-	l.Cs.Token += response.Usage.TotalTokens
-	message := response.Choices[0].Message
-	calls := normalizeOpenAIToolCalls(message.ToolCalls)
-	if len(calls) == 0 {
-		// Some compatible models embed XML calls in content instead of returning native tool calls.
-		inline, remaining := parseXMLToolCalls(message.Content)
-		if len(inline) == 0 {
-			return message.Content, nil
-		}
-		logger.InfoCtx(l.Ctx, "inline tool_call blocks adopted", "count", len(inline))
-		calls = inline
-		message.Content = remaining
-		message.ToolCalls = openAIToolCalls(calls)
-	}
-	d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
-		Role: openai.ChatMessageRoleAssistant, Content: message.Content, ToolCalls: message.ToolCalls,
-	})
-	if err := d.Tools.observeComplete(ctx, l, calls); err != nil {
-		return "", err
-	}
-	d.OpenAIMsgs = append(d.OpenAIMsgs, openAIToolMessages(d.Tools.Results)...)
-	d.Tools.reset()
-	return d.SyncSend(ctx, l)
-}
-
 func openAIToolCalls(calls []LLMToolCall) []openai.ToolCall {
 	toolCalls := make([]openai.ToolCall, 0, len(calls))
 	for _, call := range calls {
@@ -238,16 +213,10 @@ func normalizeOpenAIToolCalls(calls []openai.ToolCall) []LLMToolCall {
 	return toolCalls
 }
 
-func openAIToolMessages(results []LLMToolResult) []openai.ChatCompletionMessage {
-	messages := make([]openai.ChatCompletionMessage, 0, len(results))
-	for _, result := range results {
-		messages = append(messages, openai.ChatCompletionMessage{
-			Role:       constants.ChatMessageRoleTool,
-			Content:    result.Content,
-			ToolCallID: result.ID,
-		})
-	}
-	return messages
+func (d *OpenAIReq) appendToolResult(result LLMToolResult) {
+	d.OpenAIMsgs = append(d.OpenAIMsgs, openai.ChatCompletionMessage{
+		Role: openai.ChatMessageRoleTool, Content: result.Content, ToolCallID: result.ID,
+	})
 }
 
 // GenerateOpenAIImg generate image

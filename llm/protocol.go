@@ -52,52 +52,6 @@ type LLMStreamChunk struct {
 	HasUsage  bool
 }
 
-// retryRequest reruns an API call up to LLMRetryTimes, sleeping
-// LLMRetryInterval between attempts (never after the final one) and giving up
-// early once ctx is cancelled. LLMRetryTimes <= 0 means a single attempt.
-func retryRequest[T any](ctx context.Context, operation func() (T, error)) (T, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	var value T
-	var err error
-
-	times := conf.BaseConfInfo.LLMRetryTimes
-	if times <= 0 {
-		times = 1
-	}
-	for attempt := 0; attempt < times; attempt++ {
-		value, err = operation()
-		if err == nil {
-			return value, nil
-		}
-		if attempt == times-1 {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return value, ctx.Err()
-		case <-time.After(time.Duration(conf.BaseConfInfo.LLMRetryInterval) * time.Millisecond):
-		}
-	}
-	return value, err
-}
-
-func retryLLMRequest[T any](l *LLM, mode string, operation func() (T, error)) (T, error) {
-	if l == nil {
-		return retryRequest(nil, operation)
-	}
-	provider, model := l.txtProviderType(), l.Model
-	return retryRequest(l.Ctx, func() (T, error) {
-		start := time.Now()
-		value, err := operation()
-		outcome := metrics.Outcome(l.Ctx, err)
-		metrics.LLMAttempts.WithLabelValues(provider, model, mode, outcome).Inc()
-		metrics.LLMAttemptDuration.WithLabelValues(provider, model, mode, outcome).Observe(time.Since(start).Seconds())
-		return value, err
-	})
-}
-
 type llmSamplingOptions struct {
 	FrequencyPenalty float32
 	MaxTokens        int
@@ -308,16 +262,6 @@ func (s *LLMToolState) execute(ctx context.Context, l *LLM) error {
 	return nil
 }
 
-func (s *LLMToolState) observeComplete(ctx context.Context, l *LLM, calls []LLMToolCall) error {
-	s.Calls = append(s.Calls, calls...)
-	return s.execute(ctx, l)
-}
-
-func (s *LLMToolState) reset() {
-	s.Calls = nil
-	s.Results = nil
-}
-
 // xmlToolCallRe matches one <tool_call>...</tool_call> block. GLM-style
 // models emit their native agentic tool-call syntax in the message content
 // instead of the native function-call fields. The tag spelling is strict
@@ -483,18 +427,6 @@ func adoptInlineToolBlocks(l *LLM, tools *LLMToolState, blocks []string) bool {
 	return true
 }
 
-// streamRound publishes the current response and reports whether the provider
-// needs to replay tool results in a follow-up request.
-func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time, next func() (LLMStreamChunk, error)) (bool, error) {
-	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
-	msg, hasTools, err := receiveLLMStream(ctx, l, start, next, s)
-	if err != nil {
-		return false, err
-	}
-	sendLLMStreamOutput(l, msg, hasTools)
-	return hasTools && len(s.Results) != 0, nil
-}
-
 func receiveLLMStream(ctx context.Context, l *LLM, roundStart time.Time, next func() (LLMStreamChunk, error), tools *LLMToolState) (*param.MsgInfo, bool, error) {
 	provider, model := l.txtProviderType(), l.Model
 	streamStart := time.Now()
@@ -548,7 +480,7 @@ func receiveLLMStream(ctx context.Context, l *LLM, roundStart time.Time, next fu
 		// before a tool call is part of the answer the user should see (and
 		// of WholeContent, which is replayed as the assistant message). The
 		// final answer after the tool results streams as a fresh message from
-		// the recursive Send. The gate withholds anything that may still turn
+		// the next round. The gate withholds anything that may still turn
 		// into a <tool_call> block so the raw XML never reaches the chat.
 		if firstContent && chunk.Content != "" {
 			metrics.LLMFirstContent.WithLabelValues(provider, model).Observe(time.Since(roundStart).Seconds())
