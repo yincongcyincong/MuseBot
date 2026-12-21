@@ -40,7 +40,7 @@ func TestMCPConfigHTTPFile(t *testing.T) {
 	run(DisableMCPConf, param.CodeSuccess)
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.Equal(t, "{\n  \"mcpServers\": {\n    \"a\": {\n      \"command\": \"example\"\n    }\n  }\n}\n", string(data))
+	require.Equal(t, "{\n  \"mcpServers\": {\n    \"a\": {\n      \"command\": \"example\",\n      \"description\": \"temp\"\n    }\n  }\n}\n", string(data))
 }
 
 func TestUpdateMCPEmptyConfigRejectsInvalidServer(t *testing.T) {

@@ -564,23 +564,19 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 		return l.executeTaskShellTool(ctx, property)
 	}
 
-	// GLM-style models rename advertised tools with the mcp__server__tool
-	// convention; map such names back onto the advertised ones
-	funcName = clients.ResolveToolName(funcName)
-
-	mc, err := clients.GetMCPClientByToolName(funcName)
+	mc, originalName, err := l.ToolSet.ResolveMCPTool(funcName)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get mcp fail", "err", err, "function", funcName, "argument", property)
 		return "", err
 	}
 
-	service, tool = mc.Conf.Name, funcName
+	service, tool = mc.Conf.Name, originalName
 	metrics.MCPRequestCount.WithLabelValues(service, tool).Inc()
 	startTime := time.Now()
 
 	var toolsData string
 	toolsData, err = retryRequest(ctx, func() (string, error) {
-		return mc.ExecTools(ctx, funcName, property)
+		return mc.ExecTools(ctx, originalName, property)
 	})
 
 	metrics.MCPRequestDuration.WithLabelValues(service, tool).Observe(time.Since(startTime).Seconds())

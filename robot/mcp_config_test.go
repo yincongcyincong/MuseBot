@@ -23,5 +23,5 @@ func TestConversationMCPConfigFile(t *testing.T) {
 	require.NoError(t, writeMCPConfig(config))
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	require.Equal(t, "{\n  \"mcpServers\": {\n    \"a\": {\n      \"command\": \"example\"\n    }\n  }\n}", string(data))
+	require.Equal(t, "{\n  \"mcpServers\": {\n    \"a\": {\n      \"command\": \"example\",\n      \"description\": \"temp\"\n    }\n  }\n}", string(data))
 }

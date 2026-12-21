@@ -315,42 +315,42 @@ func GetMCPClient(name string) (*MCPClient, error) {
 	return v.(*MCPClient), nil
 }
 
-// GetMCPClientByToolName finds the server that exposes the given tool.
-// clientByToolName returns the client exposing the tool, or nil.
-func clientByToolName(toolName string) *MCPClient {
-	var res *MCPClient
+// GetMCPClientByToolName supports callers that only have a raw MCP name.
+// Model calls use ToolSet.ResolveMCPTool to stay within their own snapshot.
+func GetMCPClientByToolName(toolName string) (*MCPClient, error) {
+	var match *MCPClient
+	var ambiguous bool
 	mcpClients.Range(func(_, value any) bool {
-		for _, tool := range value.(*MCPClient).Tools() {
+		client := value.(*MCPClient)
+		for _, tool := range client.Tools() {
 			if tool.Name == toolName {
-				res = value.(*MCPClient)
-				return false
+				if match != nil {
+					ambiguous = true
+					return false
+				}
+				match = client
+				break
 			}
 		}
 		return true
 	})
-	return res
-}
-
-func GetMCPClientByToolName(toolName string) (*MCPClient, error) {
-	res := clientByToolName(toolName)
-	if res == nil {
+	if ambiguous {
+		return nil, fmt.Errorf("ambiguous MCP tool %q", toolName)
+	}
+	if match == nil {
 		return nil, fmt.Errorf("tool %s not found", toolName)
 	}
-	return res, nil
+	return match, nil
 }
 
-// ResolveToolName maps a model-invented mcp__server__tool name onto the
-// advertised plain tool name. GLM-style models routinely rename advertised
-// tools with the mcp__<server>__<tool> convention even though MuseBot
-// advertises the bare MCP tool names; an exact match is returned untouched,
-// and so is an unknown name (the lookup error names what the model sent).
+// ResolveToolName accepts the legacy GLM prefix only for unambiguous tools.
 func ResolveToolName(toolName string) string {
-	if clientByToolName(toolName) != nil {
+	if _, err := GetMCPClientByToolName(toolName); err == nil {
 		return toolName
 	}
-	// try the suffix after the last double underscore: mcp__time__get_current_time -> get_current_time
 	if idx := strings.LastIndex(toolName, "__"); idx >= 0 && idx+2 < len(toolName) {
-		if suffix := toolName[idx+2:]; clientByToolName(suffix) != nil {
+		suffix := toolName[idx+2:]
+		if _, err := GetMCPClientByToolName(suffix); err == nil {
 			return suffix
 		}
 	}

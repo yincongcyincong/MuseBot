@@ -141,6 +141,7 @@ func InitTools() {
 		for _, key := range keysToDelete {
 			TaskTools.Delete(key)
 		}
+		RebuildChatToolSets()
 	}()
 
 	RegisterBuiltinTools()
@@ -158,7 +159,7 @@ func InitTools() {
 	}
 
 	for _, mcpParam := range mcpParams {
-		InsertTools(mcpParam.Name)
+		insertTools(mcpParam.Name)
 	}
 
 	InitSkills(context.Background())
@@ -300,6 +301,11 @@ func WebReadEnabled() bool {
 }
 
 func InsertTools(clientName string) {
+	insertTools(clientName)
+	RebuildChatToolSets()
+}
+
+func insertTools(clientName string) {
 	if IsBuiltinTool(clientName) {
 		logger.Error("built-in tool name is reserved", "tool", clientName)
 		return
@@ -310,11 +316,11 @@ func InsertTools(clientName string) {
 		logger.Error("get client fail", "err", err)
 		return
 	}
-	TaskTools.Store(clientName, &AgentInfo{
-		Description: fmt.Sprintf("MCP server %s exposes the function tools listed in this agent's schema.", clientName),
-		Tools:       clients.CompileTools(c.Tools()),
-	})
-	RebuildChatToolSets()
+	description := strings.TrimSpace(c.Conf.Description)
+	if description == "" {
+		description = fmt.Sprintf("MCP server %s exposes the function tools listed in this agent's schema.", clientName)
+	}
+	TaskTools.Store(clientName, &AgentInfo{Description: description, Tools: c.ToolSet()})
 }
 
 // ChatTools reads one coherent snapshot across all model providers.

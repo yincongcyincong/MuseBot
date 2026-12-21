@@ -24,7 +24,7 @@ type McpClientGoConfig struct {
 	McpServers map[string]*MCPConfig `json:"mcpServers"`
 }
 
-// ClearDescriptions removes display-only metadata before persisting server settings.
+// ClearDescriptions removes the model-facing descriptions in place.
 func (c *McpClientGoConfig) ClearDescriptions() {
 	for _, server := range c.McpServers {
 		if server != nil {
