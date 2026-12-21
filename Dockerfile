@@ -1,7 +1,8 @@
 # ----------------------
 # Build stage: compile Go application
 # ----------------------
-FROM golang:1.26 AS builder
+FROM golang:1.26 AS go-base
+FROM go-base AS builder
 
 WORKDIR /app
 
@@ -9,8 +10,8 @@ WORKDIR /app
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV GOPROXY=${GOPROXY}
 
-# 使用国内 Debian 镜像源 (deb.debian.org 在国内不稳定)
-RUN sed -i 's|http://deb.debian.org|https://mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list || true
+# Docker forwards optional http_proxy / https_proxy build arguments.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
 
 # 安装构建依赖 (libopus 开发包 + pkg-config)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -18,18 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libopus-dev \
  && rm -rf /var/lib/apt/lists/*
 
-# Copy dependency files first for better caching
-COPY go.mod go.sum ./
-# 构建上下文带 vendor/ 目录时(离线构建)自动跳过下载, go build 会优先使用 vendor
-RUN go mod download || echo "skip module download, vendor dir will be used"
-
-# Copy the rest of the application
+# Go uses vendor/ automatically when present. Cache downloads across builds.
 COPY . .
-
-# Build the Go application
-RUN go build -ldflags="-s -w" -o MuseBot main.go
-RUN go build -ldflags="-s -w" -o MuseBotAdmin admin/main.go
-
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go build -ldflags="-s -w" -o MuseBot . && \
+    go build -ldflags="-s -w" -o MuseBotAdmin ./admin
 
 # ----------------------
 # FFmpeg stage (static multi-arch binaries)
@@ -39,38 +33,45 @@ FROM mwader/static-ffmpeg:7.1 AS ffmpeg-builder
 # ----------------------
 # Runtime stage
 # ----------------------
-FROM debian:stable-slim
+FROM debian:stable-slim AS runtime-deps
 
 WORKDIR /app
 
 # slim 镜像无 CA 证书,先从 builder 阶段复制,保证 https apt 可用
-COPY --from=builder /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=go-base /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-# 使用国内 Debian 镜像源 (deb.debian.org 在国内不稳定)
-RUN sed -i 's|http://deb.debian.org|https://mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list || true
+ARG WITH_WEBROUTER=false
+ARG WEBROUTER_VERSION
+RUN set -eu; \
+    sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; \
+    case "$WITH_WEBROUTER" in \
+        true) extra="python3-venv" ;; \
+        false) extra="" ;; \
+        *) echo "WITH_WEBROUTER must be true or false" >&2; exit 1 ;; \
+    esac; \
+    apt-get -o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt update; \
+    apt-get -o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt install -y --no-install-recommends ca-certificates curl libopus0 supervisor nodejs npm $extra; \
+    rm -rf /var/lib/apt/lists/*
+RUN if [ "$WITH_WEBROUTER" = true ]; then \
+        python3 -m venv /opt/webrouter && \
+        /opt/webrouter/bin/pip install --no-cache-dir "webrouter==${WEBROUTER_VERSION:-0.19.0}" && \
+        ln -s /opt/webrouter/bin/webrouter /usr/local/bin/webrouter && \
+        webrouter search --help >/dev/null && webrouter extract --help >/dev/null; \
+    fi
 
-# 安装运行时依赖 (证书 + nodejs + opus 运行库)
-# 本网络对容器 TLS 直连存在间歇干扰,apt 关闭对端证书校验;仓库内容有 GPG 签名保护,完整性不受影响
-# nodejs 用 Debian 自带包 (trixie = node 20.x),不再走 nodesource
-# 校验开关写在 apt.conf.d 使 update/install 都生效,结束后删除、不进最终镜像
-RUN echo 'Acquire::https::Verify-Peer "false";' > /etc/apt/apt.conf.d/99tls && \
-    sed -i 's|http://deb.debian.org|https://mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list || true && \
-    apt-get -o Acquire::https::Proxy=http://http.docker.internal:3128 update && \
-    apt-get -o Acquire::https::Proxy=http://http.docker.internal:3128 install -y --no-install-recommends ca-certificates curl libopus0 supervisor nodejs npm && \
-    rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99tls
-
+FROM runtime-deps
 ENV PATH="/usr/share/nodejs/corepack/shims:$PATH"
 
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # Create required directories
-RUN mkdir -p ./conf/i18n ./conf/mcp ./conf/img/ ./adminui
+RUN mkdir -p ./conf/mcp ./data/skills && \
+    printf '%s\n' '{"mcpServers":{}}' > ./conf/mcp/mcp.json
 
 # Copy compiled Go application
 COPY --from=builder /app/MuseBot .
 COPY --from=builder /app/MuseBotAdmin .
 COPY --from=builder /app/conf/i18n/ ./conf/i18n/
-COPY --from=builder /app/conf/mcp/ ./conf/mcp/
 COPY --from=builder /app/conf/img/ ./conf/img/
 COPY --from=builder /app/admin/adminui/ ./conf/adminui/
 

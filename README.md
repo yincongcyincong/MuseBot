@@ -385,6 +385,8 @@ the MuseBotAdmin management platform. Both restart automatically if they crash.
    ```
 
 3. **Ports and volumes**
+   - Skills load from `/app/data/skills` by default. Set `SKILL_PATH` to keep a custom directory. The image starts with an empty MCP configuration. Mount your own directory at `/app/conf/mcp` with a `mcp.json` file readable by `appuser`.
+   - To use a build proxy, pass `--build-arg https_proxy` with the variable set in your shell. TLS certificate checks stay enabled.
    - `/app/data`: persist this volume — sqlite database, admin database
      (`muse_bot_admin.db`), media files and the auto-generated admin session key.
    - `36060`: main service HTTP (webhook callbacks, config API, SSE chat).
@@ -428,11 +430,17 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 ### WebRouter
 
-Install the CLI with `pip install webrouter` and set `WEB_SEARCH_PROVIDER=webrouter` (or `-web_search_provider=webrouter`). To use uvx without a separate installation, set `WEBROUTER_COMMAND="uvx --from webrouter webrouter"`.
+Install the CLI with `pip install webrouter`, or set `WEBROUTER_COMMAND="uvx --from webrouter webrouter"` if you use uvx. Set `WEB_SEARCH_PROVIDER=webrouter` or pass `-web_search_provider=webrouter`.
 
-MuseBot runs `webrouter search` with `--max-cost 0` and a minimal environment that excludes MuseBot API keys. Only this provider enables `web_read` for the research agent. It runs `webrouter extract --format markdown` on one public HTTP or HTTPS URL and returns up to 20,000 characters. The reader checks the supplied hostname and IP literals before invoking the CLI. It does not resolve DNS names to check their destination IPs.
+The default Docker image omits the CLI. Build it in with the following command. The build installs WebRouter 0.19.0 by default. Use `--build-arg WEBROUTER_VERSION=X.Y.Z` to choose another version. Pass `-e WEB_SEARCH_PROVIDER=webrouter` to `docker run` with the resulting image.
 
-WebRouter sends the search query or page URL to its chosen backend. Extraction can retry other keyless backends. If all fail, the agent receives the error and retains the search snippets.
+```sh
+docker build --build-arg WITH_WEBROUTER=true -t musebot:webrouter .
+```
+
+MuseBot runs `webrouter search` with `--max-cost 0` and a minimal environment that excludes MuseBot API keys. Only this provider enables `web_read` for the research agent. It runs `webrouter extract --format markdown` on one public HTTP or HTTPS URL and returns up to 20,000 characters. The reader checks hostnames and literal IP addresses without resolving DNS.
+
+WebRouter sends the query or URL to its chosen backend. Extraction can retry other keyless backends. If all fail, the agent receives the error and retains the search snippets.
 
 ## Contributing
 

@@ -26,7 +26,7 @@ Supporting text files under the skill directory are also injected with their rel
 
 ## Configuration
 
-By default, skills are loaded recursively from `conf/skills`.
+MuseBot loads skills recursively from `data/skills` next to the executable. To keep using an existing directory, set `SKILL_PATH` or pass its path at startup.
 
 ```bash
 ./MuseBot -skill_path=/path/to/skills

@@ -72,10 +72,7 @@ func Search(ctx context.Context, name string, req Request) (string, error) {
 	if utf8.RuneCountInString(req.Query) > maxQueryRunes {
 		return "", fmt.Errorf("query exceeds %d characters", maxQueryRunes)
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := withTimeout(ctx)
 	defer cancel()
 	results, err := run(ctx, req)
 	if err != nil {
@@ -83,6 +80,13 @@ func Search(ctx context.Context, name string, req Request) (string, error) {
 	}
 	data, err := json.Marshal(Response{Query: req.Query, Results: results})
 	return string(data), err
+}
+
+func withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithTimeout(ctx, timeout)
 }
 
 // normalize filters each backend's results before deciding whether to fall back.

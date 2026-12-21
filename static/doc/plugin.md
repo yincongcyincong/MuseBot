@@ -152,4 +152,4 @@ Conventions:
 | `robot/registry.go` | `Channel` / `RegisterChannel` / `required` / `startChannels` |
 | `utils/llm.go` | `GetAvailTxtType` etc. — type availability checks (token present = available) |
 
-> Separately, **tool extensions** (MCP servers, `conf/mcp`) and **skill extensions** (`SKILL.md` under `conf/skills`) are compile-free, file-level extensions that take effect by dropping in configuration — see the [functioncall](functioncall.md) and [skills](skills.md) docs.
+> Separately, **tool extensions** (MCP servers, `conf/mcp`) and **skill extensions** (`SKILL.md` under `data/skills`) are compile-free, file-level extensions that take effect by dropping in configuration — see the [functioncall](functioncall.md) and [skills](skills.md) docs.

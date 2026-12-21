@@ -2,7 +2,7 @@
 set -e
 
 if [ -z "$1" ]; then
-  echo "❌ version is necessary: ./push.sh v1.0.0"
+  echo "❌ version is necessary: ./docker.sh v1.0.0"
   exit 1
 fi
 
@@ -31,6 +31,8 @@ echo "🚀 create multi-platform image (local load)..."
 docker buildx build \
   --platform ${PLATFORMS} \
   --provenance=false --sbom=false \
+  --build-arg "WITH_WEBROUTER=${WITH_WEBROUTER:-false}" \
+  --build-arg "WEBROUTER_VERSION=${WEBROUTER_VERSION:-}" \
   ${BUILD_CONTEXT_ARGS:-} \
   ${BUILD_PROXY_ARGS:-} \
   -t ${DOCKER_HUB_REPO}:${VERSION} \
@@ -46,17 +48,15 @@ read_cred() {
   echo "$1" | docker-credential-desktop get | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['Username']+':'+d['Secret'])"
 }
 
-echo "🚀 push to Aliyun (host direct)..."
+echo "🚀 push to Aliyun..."
 skopeo copy --all --dest-creds "$(read_cred crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com)" \
   oci-archive:${TAR} docker://${ALIYUN_REPO}:latest
 
-echo "🚀 push to Docker Hub (via local proxy)..."
-HTTPS_PROXY=http://127.0.0.1:7892 HTTP_PROXY=http://127.0.0.1:7892 \
-  skopeo copy --all --dest-creds "$(read_cred https://index.docker.io/v1/)" \
+echo "🚀 push to Docker Hub..."
+skopeo copy --all --dest-creds "$(read_cred https://index.docker.io/v1/)" \
   oci-archive:${TAR} docker://docker.io/${DOCKER_HUB_REPO}:${VERSION}
 
 echo "🚀 tag latest on Docker Hub..."
-HTTPS_PROXY=http://127.0.0.1:7892 \
-  docker buildx imagetools create -t ${DOCKER_HUB_REPO}:latest ${DOCKER_HUB_REPO}:${VERSION}
+docker buildx imagetools create -t ${DOCKER_HUB_REPO}:latest ${DOCKER_HUB_REPO}:${VERSION}
 
 echo "✅ success"

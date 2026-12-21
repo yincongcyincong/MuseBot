@@ -6,11 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"os"
-	"os/exec"
-	"strconv"
 	"strings"
-	"time"
 )
 
 const (
@@ -38,37 +34,13 @@ func WebRouterReadPage(ctx context.Context, pageURL string) (string, error) {
 	if err := checkWebReadURL(pageURL); err != nil {
 		return "", err
 	}
-	command := strings.Fields(os.Getenv("WEBROUTER_COMMAND"))
-	if len(command) == 0 {
-		command = []string{webRouterDefaultCommand}
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := withTimeout(ctx)
 	defer cancel()
-
-	args := append(append([]string{}, command[1:]...), "extract",
-		"--format", "markdown",
-		"--timeout", strconv.Itoa(int((timeout-5*time.Second)/time.Second)),
-		"--", pageURL)
-	cmd := exec.CommandContext(ctx, command[0], args...)
-	cmd.Env = webRouterCommandEnvironment()
-	stdout := &cappedBuffer{limit: webRouterReadMaxBytes}
-	stderr := &cappedBuffer{limit: webRouterStderrMaxBytes}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-
-	runErr := cmd.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return "", fmt.Errorf("WebRouter extract stopped: %w", ctxErr)
+	data, err := runWebRouter(ctx, "extract", pageURL, webRouterReadMaxBytes, "--format", "markdown")
+	if err != nil {
+		return "", err
 	}
-	if runErr != nil {
-		return "", webRouterError("extract", runErr, stderr.Bytes())
-	}
-	if stdout.overflow {
-		return "", fmt.Errorf("WebRouter extract response exceeds %d bytes", webRouterReadMaxBytes)
-	}
-	return parseWebRouterExtract(pageURL, stdout.Bytes())
+	return parseWebRouterExtract(pageURL, data)
 }
 
 // checkWebReadURL accepts only public http(s) URLs. Local and private hosts are

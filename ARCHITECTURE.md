@@ -132,6 +132,8 @@ CallLLM()
 3. 任务通过 `AgentInfo.ToolSet()` 获取分配给当前步骤的工具。未分配智能体时不携带工具。两种入口都用 `llm.WithTools` 把工具集交给模型。
 4. OpenAI 和 Ollama 的流式响应由 `LLMToolState.streamRound` 处理。需要继续调用时，各自按协议把助手消息和工具结果加入下一轮请求。内置搜索由 `websearch.Search` 选择服务商。
 
+选择 `WEB_SEARCH_PROVIDER=webrouter` 时，搜索智能体额外获得 `web_read`。搜索和网页读取共用 [runWebRouter](websearch/webrouter.go)，统一处理命令参数、子进程环境、取消和错误。外层超时为 45 秒，CLI 超时为 40 秒。搜索和读取的标准输出上限分别为 512 KiB 和 4 MiB，返回给模型的网页正文最多 20,000 个字符。
+
 ### 任务编排（`llm/task.go`，多智能体）
 [ExecuteTask](llm/task.go) 调用 `planTask` 拆分任务，交给 `executePlan` 执行。需要复查时，`reflectTask` 根据结果调整后续步骤，最后由 `summarizeTask` 汇总。联网搜索由规划器按需安排。
 
@@ -212,7 +214,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - `configSections()` 列出八个配置分区。启动加载与 `SaveConf` 共用该清单。显式配置文件可只包含基础字段，也可以按分区组织。指定 `-conf` 或 `CONFIG` 会跳过隐式保存的文件，二者同时存在时优先用 `-conf`。
 - `InitConf` 在加载文件后应用环境变量。空字符串保留已有值。`conf/env.go` 提供按类型解析的函数，基础开关的特殊布尔规则在 `applyEnvConf` 中显式处理。
 - 命令行参数展示和后台配置页面共用 `utils.VisitConfigFields` 遍历字段。命令行按默认值过滤，后台按 `SkipKey` 过滤。
-- MCP 配置在 `conf/mcp/mcp.json`，Cron 模板在 `conf/cron/`，Grafana/systemd 资源随包提供。
+- Skill 默认目录为可执行文件旁的 `data/skills`。显式指定的目录继续生效，环境变量优先使用 `SKILL_PATH`，兼容 `SKILLS_PATH`。
+- MCP 默认配置文件为 `conf/mcp/mcp.json`。Docker 镜像内该文件初始为空配置，部署时可挂载自己的配置目录。
 
 ### MCP 配置与重载
 
@@ -242,7 +245,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
-| HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [搜索请求与响应限制](websearch/http_test.go) |
+| HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [搜索请求与响应限制](websearch/http_test.go) · [WebRouter 搜索](llm/webrouter_search_test.go) · [网页读取](llm/webrouter_read_test.go) |
 
 在仓库根目录运行 `go test ./... -count=1`。五轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
 

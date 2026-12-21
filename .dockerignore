@@ -1,5 +1,33 @@
-.git
-.gigaide
-.idea
-*.md
-*.log
+# Only send build inputs. Local settings, credentials, databases, uploads,
+# logs, release archives and compiled binaries stay on the host.
+**
+!go.mod
+!go.sum
+!main.go
+!admin/**/*.go
+!admin/adminui/**
+!conf/*.go
+!conf/i18n/i18n.*.json
+!conf/img/logo/logo.png
+!db/*.go
+!http/*.go
+!i18n/*.go
+!llm/*.go
+!logger/*.go
+!mcpclient/**/*.go
+!metrics/*.go
+!param/*.go
+!rag/*.go
+!register/*.go
+!robot/*.go
+!taskflow/*.go
+!utils/*.go
+!websearch/*.go
+!supervisord.conf
+# Preserve vendored dependencies for offline builds, including C headers.
+!vendor/**
+**/*_test.go
+**/.env*
+**/*.key
+**/*.db*
+**/*.log

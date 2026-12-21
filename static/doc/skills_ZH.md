@@ -26,7 +26,7 @@ Skill 目录下的可读文本辅助文件会按相对路径一起注入。单�
 
 ## 配置
 
-默认递归加载 `conf/skills`：
+默认从 MuseBot 可执行文件所在目录下的 `data/skills` 递归加载。旧安装可通过 `SKILL_PATH` 指向原目录，也可用启动参数指定路径。
 
 ```bash
 ./MuseBot -skill_path=/path/to/skills

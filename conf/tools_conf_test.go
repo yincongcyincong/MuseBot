@@ -211,3 +211,26 @@ func TestWebReadToolFollowsWebRouterProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillPathDefaults(t *testing.T) {
+	previous, flags := ToolsConfInfo, flag.CommandLine
+	t.Cleanup(func() { ToolsConfInfo, flag.CommandLine = previous, flags })
+	flag.CommandLine = flag.NewFlagSet("skills", flag.ContinueOnError)
+	ToolsConfInfo = new(ToolsConf)
+	InitToolsConf()
+	want := GetAbsPath("data/skills")
+	if got := *ToolsConfInfo.SkillPath; got != want {
+		t.Fatalf("flag default = %q, want %q", got, want)
+	}
+	ToolsConfInfo = new(ToolsConf)
+	applyToolsDefaults()
+	if got := *ToolsConfInfo.SkillPath; got != want {
+		t.Fatalf("fallback = %q, want %q", got, want)
+	}
+	legacy := GetAbsPath("conf/skills")
+	ToolsConfInfo.SkillPath = &legacy
+	applyToolsDefaults()
+	if *ToolsConfInfo.SkillPath != GetAbsPath("conf/skills") {
+		t.Fatal("explicit legacy directory was overridden")
+	}
+}

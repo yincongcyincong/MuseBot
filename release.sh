@@ -45,11 +45,8 @@ package_release() {
     cp -r ./conf/i18n ./output/conf/
     cp -r ./conf/mcp ./output/conf/
     cp -r ./conf/examples ./output/conf/
-    # conf/img is a runtime directory (image_path default), create it empty;
-    # conf/skills (skill_path default) was removed from the repo — same treatment
-    mkdir -p ./output/conf/img
-    mkdir -p ./output/conf/skills
-    mkdir -p ./output/data/
+    # Keep runtime directories empty in release archives.
+    mkdir -p ./output/conf/img ./output/data/skills
 
     # Copy admin UI files
     mkdir -p ./output/adminui/

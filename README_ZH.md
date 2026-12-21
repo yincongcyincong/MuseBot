@@ -348,6 +348,8 @@ docker run -d -v /home/user/data:/app/data \
    ```
 
 3. **端口与数据卷**
+   - Skill 默认从 `/app/data/skills` 加载。已有目录可用 `SKILL_PATH` 指定。镜像内的 MCP 配置默认为空。使用自定义配置时，将包含 `mcp.json` 的目录挂载到 `/app/conf/mcp`，确保 `appuser` 有读取权限。
+   - 需要构建代理时，在终端设置 `https_proxy` 并传入 `--build-arg https_proxy`。构建期间保持 TLS 证书校验。
    - `/app/data`：务必挂载持久化——sqlite 数据库、管理端数据库（`muse_bot_admin.db`）、媒体文件、自动生成的管理端会话密钥都在这里。
    - `36060`：主服务 HTTP（webhook 回调、配置接口、SSE 对话）。
    - `18080`：管理平台 Web 界面。
@@ -371,6 +373,7 @@ docker run -d -v /home/user/data:/app/data \
 | `outcrawl` | [Outcrawl](https://outcrawl.ai) | 必填 `OUTCRAWL_API_KEY` |
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | 必填 `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | 必填 `SOFYA_API_KEY` |
+| `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli)，支持搜索和网页读取 | 无需 |
 | `disabled` | 关闭内置搜索，不影响自定义 MCP 服务 | — |
 
 以 Outcrawl 为例，在启动 MuseBot 前设置以下环境变量。
@@ -384,6 +387,20 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - Parallel 在同一次 `/task` 或 `/mcp` 运行中为各个智能体和重试请求复用同一个匿名会话 ID，匿名调用受服务方限制。
 - Keenable 未配置密钥时按 IP 限流，并[记录查询内容、IP 地址和 User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key)。
+
+### WebRouter
+
+用 `pip install webrouter` 安装命令行工具，或在已安装 uvx 时设置 `WEBROUTER_COMMAND="uvx --from webrouter webrouter"`。设置 `WEB_SEARCH_PROVIDER=webrouter` 或传入 `-web_search_provider=webrouter` 启用。
+
+默认 Docker 镜像不包含此工具。以下命令默认安装 WebRouter 0.19.0，可追加 `--build-arg WEBROUTER_VERSION=X.Y.Z` 指定其他版本。运行新镜像时给 `docker run` 加上 `-e WEB_SEARCH_PROVIDER=webrouter`。
+
+```sh
+docker build --build-arg WITH_WEBROUTER=true -t musebot:webrouter .
+```
+
+MuseBot 使用 `webrouter search --max-cost 0`，仅向子进程传递必要的环境变量，排除 MuseBot 的 API 密钥。只有此服务会为搜索智能体启用 `web_read`。它通过 `webrouter extract --format markdown` 读取一个公开的 HTTP 或 HTTPS 地址，最多返回 20,000 个字符。读取前会检查主机名和直接填写的 IP 地址，不解析 DNS。
+
+WebRouter 会将查询或网址发送给所选后端。网页提取失败时可尝试其他免密钥后端。全部失败时，智能体收到错误并保留搜索摘要。
 
 ## 🤝 贡献
 

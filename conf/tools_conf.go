@@ -20,6 +20,7 @@ import (
 )
 
 const (
+	defaultSkillDir      = "data/skills"
 	BuiltinWebSearchTool = "web_search"
 	BuiltinShellTool     = "shell"
 	BuiltinConfigTool    = "bot_config"
@@ -71,7 +72,7 @@ func InitToolsConf() {
 	flag.Int("command_timeout_sec", 60, "built-in command timeout in seconds")
 
 	ToolsConfInfo.McpConfPath = flag.String("mcp_conf_path", GetAbsPath("conf/mcp/mcp.json"), "mcp conf path")
-	ToolsConfInfo.SkillPath = flag.String("skill_path", GetAbsPath("data/skills"), "skill directory path")
+	ToolsConfInfo.SkillPath = flag.String("skill_path", GetAbsPath(defaultSkillDir), "skill directory path")
 	ToolsConfInfo.FileRootPath = flag.String("file_root_path", GetAbsPath("data/agent_files"), "built-in file operation root")
 }
 
@@ -102,7 +103,7 @@ func applyToolsDefaults() {
 		ToolsConfInfo.McpConfPath = stringPtr(GetAbsPath("conf/mcp/mcp.json"))
 	}
 	if ToolsConfInfo.SkillPath == nil {
-		ToolsConfInfo.SkillPath = stringPtr(GetAbsPath("conf/skills"))
+		ToolsConfInfo.SkillPath = stringPtr(GetAbsPath(defaultSkillDir))
 	}
 	if ToolsConfInfo.FileRootPath == nil {
 		ToolsConfInfo.FileRootPath = stringPtr(GetAbsPath("data/agent_files"))

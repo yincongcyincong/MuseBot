@@ -152,4 +152,4 @@ func init() {
 | `robot/registry.go` | `Channel` / `RegisterChannel` / `required` / `startChannels` |
 | `utils/llm.go` | `GetAvailTxtType` 等类型可用性判断（token 存在即可用） |
 
-> 另外，**工具扩展**（MCP Server，`conf/mcp`）与**技能扩展**（`conf/skills` 的 `SKILL.md`）是免编译的文件级扩展，放置配置即生效，参见 [functioncall](functioncall_ZH.md) 与 [skills](skills_ZH.md) 文档。
+> 另外，**工具扩展**（MCP Server，`conf/mcp`）与**技能扩展**（`data/skills` 的 `SKILL.md`）是免编译的文件级扩展，放置配置即生效，参见 [functioncall](functioncall_ZH.md) 与 [skills](skills_ZH.md) 文档。

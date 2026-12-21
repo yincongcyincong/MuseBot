@@ -310,6 +310,8 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
    ```
 
 3. **Порты и тома**
+   - Навыки загружаются из `/app/data/skills`. Для другого каталога задайте `SKILL_PATH`. В образе конфигурация MCP пустая. Смонтируйте каталог с файлом `mcp.json` в `/app/conf/mcp` и дайте пользователю `appuser` доступ на чтение.
+   - Для сборки через прокси задайте `https_proxy` в оболочке и передайте `--build-arg https_proxy`. Проверка сертификатов TLS остаётся включённой.
    - `/app/data`: обязательно сохраняйте этот том — база данных sqlite, база
      админ-платформы (`muse_bot_admin.db`), медиафайлы и автосгенерированный ключ сессий.
    - `36060`: HTTP основного сервиса (webhook, API конфигурации, SSE-чат).
@@ -335,6 +337,7 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
 | `outcrawl` | [Outcrawl](https://outcrawl.ai) | Обязательный `OUTCRAWL_API_KEY` |
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Обязательный `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Обязательный `SOFYA_API_KEY` |
+| `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) для поиска и чтения страниц | Не нужен |
 | `disabled` | Отключить встроенный поиск, сохранив пользовательские серверы MCP | — |
 
 Чтобы использовать Outcrawl, задайте переменные перед запуском MuseBot.
@@ -348,6 +351,20 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - В Parallel все агенты и повторные запросы одного запуска `/task` или `/mcp` используют общий анонимный идентификатор сеанса. Сервис ограничивает анонимные запросы.
 - Без ключа Keenable ограничивает запросы по IP и [записывает запрос, IP-адрес и User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
+
+### WebRouter
+
+Установите CLI командой `pip install webrouter` или задайте `WEBROUTER_COMMAND="uvx --from webrouter webrouter"`, если у вас есть uvx. Для включения задайте `WEB_SEARCH_PROVIDER=webrouter` или передайте `-web_search_provider=webrouter`.
+
+По умолчанию образ Docker не содержит CLI. Для сборки с CLI выполните команду ниже. По умолчанию устанавливается WebRouter 0.19.0. Чтобы выбрать другую версию, добавьте `--build-arg WEBROUTER_VERSION=X.Y.Z`. При запуске нового образа передайте `docker run` параметр `-e WEB_SEARCH_PROVIDER=webrouter`.
+
+```sh
+docker build --build-arg WITH_WEBROUTER=true -t musebot:webrouter .
+```
+
+MuseBot запускает `webrouter search --max-cost 0` с минимальным набором переменных окружения без ключей API MuseBot. Только этот провайдер добавляет агенту поиска инструмент `web_read`. Команда `webrouter extract --format markdown` читает одну общедоступную страницу HTTP или HTTPS и возвращает до 20 000 символов. MuseBot проверяет имя хоста и явные IP-адреса без разрешения имён через DNS.
+
+WebRouter отправляет запрос или URL выбранному сервису. Если извлечение текста не удалось, WebRouter может попробовать другие сервисы без ключа. Если все они вернут ошибку, агент получит её и сохранит фрагменты результатов поиска.
 
 ## Участие
 
