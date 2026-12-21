@@ -4,11 +4,32 @@ package utils
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/wdvxdr1123/go-silk"
 )
+
+func TestSilkRejectsIncompleteAudio(t *testing.T) {
+	for _, input := range []string{
+		"#!SILK_V3",
+		"\x02#!SILK_V3",
+		"\x02#!SILK_V3\x01",
+		"\x02#!SILK_V3\x00\x00",
+		"\x02#!SILK_V3\xff\xff",
+		"\x02#!SILK_V3\x02\x00a",
+	} {
+		for name, convert := range map[string]func([]byte) ([]byte, error){"mp3": SilkToMp3, "wav": SilkToWav} {
+			got, err := convert([]byte(input))
+			if got != nil || !errors.Is(err, silk.ErrInvalid) {
+				t.Errorf("%s(%q) = %q, %v, want nil, ErrInvalid", name, input, got, err)
+			}
+		}
+	}
+}
 
 func TestAudioConversionPipes(t *testing.T) {
 	dir := t.TempDir()
@@ -31,7 +52,7 @@ exit "$MUSE_TEST_FFMPEG_STATUS"
 		stdin   []byte
 		prefix  string
 	}{
-		{"silk-mp3", func() ([]byte, error) { return SilkToMp3([]byte("\x02#!SILK_V3")) }, "-f s16le -ar 16000 -ac 1 -i pipe:0 -codec:a libmp3lame -b:a 192k -f mp3 pipe:1", nil, "details: "},
+		{"silk-mp3", func() ([]byte, error) { return silkPCMToMP3(data) }, "-f s16le -ar 16000 -ac 1 -i pipe:0 -codec:a libmp3lame -b:a 192k -f mp3 pipe:1", data, "details: "},
 		{"amr-ogg", func() ([]byte, error) { return AmrToOgg(data) }, "-f amr -i pipe:0 -ar 16000 -c:a libopus -f ogg pipe:1", data, "details: "},
 		{"ogg-mp3", func() ([]byte, error) { return OGGToMP3(data) }, "-i pipe:0 -acodec libmp3lame -f mp3 pipe:1", data, ""},
 		{"pcm-amr", func() ([]byte, error) { return PCMToAMR(data, 44100, 2) }, "-f s16le -ar 44100 -ac 2 -i pipe:0 -ar 8000 -ac 1 -ab 12.2k -f amr pipe:1", data, ""},

@@ -301,8 +301,22 @@ func (client *AsrClient) parseResponse(msg []byte) (AsrResponse, error) {
 	return asrResponse, nil
 }
 
+func decodeSilkPCM(data []byte) ([]byte, error) {
+	// A SILK header alone is not audio. Require a complete first packet
+	// before initializing the decoder, allowing Tencent's leading byte.
+	payload, ok := bytes.CutPrefix(bytes.TrimPrefix(data, []byte{2}), []byte("#!SILK_V3"))
+	if !ok || len(payload) < 2 {
+		return nil, silk.ErrInvalid
+	}
+	size := int(int16(binary.LittleEndian.Uint16(payload)))
+	if size <= 0 || size > len(payload)-2 {
+		return nil, silk.ErrInvalid
+	}
+	return silk.DecodeSilkBuffToPcm(data, 16000)
+}
+
 func SilkToWav(silkBytes []byte) ([]byte, error) {
-	pcm, err := silk.DecodeSilkBuffToPcm(silkBytes, 16000)
+	pcm, err := decodeSilkPCM(silkBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -337,11 +351,14 @@ func runAudioFFmpeg(input []byte, stderrPrefix string, args ...string) ([]byte, 
 }
 
 func SilkToMp3(silkBytes []byte) ([]byte, error) {
-	pcm, err := silk.DecodeSilkBuffToPcm(silkBytes, 16000)
+	pcm, err := decodeSilkPCM(silkBytes)
 	if err != nil {
 		return nil, err
 	}
+	return silkPCMToMP3(pcm)
+}
 
+func silkPCMToMP3(pcm []byte) ([]byte, error) {
 	return runAudioFFmpeg(pcm, "details: ",
 		"-f", "s16le",
 		"-ar", "16000",
