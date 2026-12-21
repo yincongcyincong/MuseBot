@@ -58,7 +58,6 @@ func TestTruncateDocText(t *testing.T) {
 	assert.True(t, strings.HasSuffix(got, "xxxx"))
 }
 
-// نص عربي/صيني طويل: حدّا القص (80% و tail) يقعان داخل حرف متعدد البايتات
 func TestTruncateDocTextKeepsValidUTF8(t *testing.T) {
 	for _, unit := range []string{"مرحبا بالعالم ", "文档内容", "😀"} {
 		for pad := 0; pad < 4; pad++ {
