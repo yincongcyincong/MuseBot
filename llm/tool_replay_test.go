@@ -19,7 +19,8 @@ func TestProviderToolReplay(t *testing.T) {
 		provider string
 		stream   bool
 	}{
-		{param.OpenAi, true}, {param.Ollama, true}, {param.OpenAi, false},
+		{param.OpenAi, true}, {param.OpenAi, false},
+		{param.Ollama, true}, {param.Ollama, false},
 	} {
 		t.Run(fmt.Sprintf("%s/stream=%t", tc.provider, tc.stream), func(t *testing.T) {
 			patchConf(t, false, "", 1)
@@ -30,14 +31,19 @@ func TestProviderToolReplay(t *testing.T) {
 				CallID        string                `json:"tool_call_id"`
 				Calls         []struct{ ID string } `json:"tool_calls"`
 			}
-			requests := make(chan []message, MostLoop)
+			type request struct {
+				Model    string
+				Stream   bool
+				Messages []message
+			}
+			requests := make(chan request, MostLoop)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var body struct{ Messages []message }
+				var body request
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 					t.Error(err)
 					return
 				}
-				requests <- body.Messages
+				requests <- body
 
 				delta := `{"content":"done"}`
 				if len(body.Messages) == 1 {
@@ -45,7 +51,7 @@ func TestProviderToolReplay(t *testing.T) {
 				}
 				if !tc.stream {
 					w.Header().Set("Content-Type", "application/json")
-					fmt.Fprintf(w, `{"choices":[{"message":%s}],"usage":{"total_tokens":5}}`, delta)
+					fmt.Fprintf(w, `{"id":"resp","choices":[{"message":%s}],"usage":{"total_tokens":5}}`, delta)
 					return
 				}
 				w.Header().Set("Content-Type", "text/event-stream")
@@ -65,10 +71,17 @@ func TestProviderToolReplay(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, "done", result)
 			}
+			require.Equal(t, 2, l.LoopNum)
 			require.Len(t, requests, 2)
-			<-requests
-			replay := <-requests
+			first, second := <-requests, <-requests
+			for _, req := range []request{first, second} {
+				require.Equal(t, "test", req.Model)
+				require.Equal(t, tc.stream, req.Stream)
+			}
+			require.Equal(t, []message{{Role: "user", Content: "hi"}}, first.Messages)
+			replay := second.Messages
 			require.Len(t, replay, 3)
+			require.Equal(t, first.Messages[0], replay[0])
 			require.Equal(t, "assistant", replay[1].Role)
 			require.Equal(t, "before", replay[1].Content)
 			require.Len(t, replay[1].Calls, 1)
