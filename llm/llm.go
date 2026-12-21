@@ -287,12 +287,15 @@ func (l *LLM) GetMessages(userId string, prompt string) {
 	l.appendHistory(userId)
 	l.appendLatestImage(userId)
 
-	if len(l.Images) > 0 {
-		l.LLMClient.GetImageMessage(l.Images, prompt)
+	l.appendUserPrompt(prompt, l.Images)
+}
+
+func (l *LLM) appendUserPrompt(prompt string, images [][]byte) {
+	if len(images) > 0 {
+		l.LLMClient.GetImageMessage(images, prompt)
 	} else {
 		l.LLMClient.GetMessage(openai.ChatMessageRoleUser, prompt)
 	}
-
 }
 
 // appendHistory appends the user's recent chat history (and any compression
@@ -368,17 +371,13 @@ func (l *LLM) appendLatestImage(userId string) {
 	l.LLMClient.GetImageMessage([][]byte{content}, i18n.GetMessage("latest_image_context", nil))
 }
 
-// CompressHistory summarizes oldSummary + oldAQs into a single condensed summary.
-// It is injected into db.MaybeCompress to avoid a db -> llm import cycle. The call
-// runs synchronously and must not itself load history (UseRecord = false) to avoid
-// recursion.
-func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*db.AQ) (string, error) {
+func formatHistory(summary string, records []*db.AQ) string {
 	var sb strings.Builder
-	if oldSummary != "" {
-		sb.WriteString(oldSummary)
+	if summary != "" {
+		sb.WriteString(summary)
 		sb.WriteString("\n\n")
 	}
-	for _, aq := range oldAQs {
+	for _, aq := range records {
 		if aq.Question != "" {
 			sb.WriteString("Q: " + aq.Question + "\n")
 		}
@@ -386,24 +385,38 @@ func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*d
 			sb.WriteString("A: " + aq.Answer + "\n")
 		}
 	}
+	return sb.String()
+}
 
-	prompt := i18n.GetMessage("compress_history_prompt", map[string]interface{}{
-		"history": sb.String(),
-	})
-
+// Internal history and memory prompts contain their own context. Loading
+// conversation records here could trigger another compression request.
+func requestUtilityText(ctx context.Context, userId, prompt string) (string, int, error) {
 	l := NewLLM(WithUserId(userId), WithContent(prompt), WithContext(ctx), WithUtilityModel())
 	l.Cs.UseRecord = false
 	l.LLMClient.GetModel(l)
 	l.LLMClient.GetMessage(openai.ChatMessageRoleUser, prompt)
 
 	metrics.APIRequestCount.WithLabelValues(l.Model).Inc()
-	summary, err := l.LLMClient.SyncSend(ctx, l)
+	content, err := l.LLMClient.SyncSend(ctx, l)
+	return content, l.Cs.Token, err
+}
+
+// CompressHistory summarizes oldSummary + oldAQs into a single condensed summary.
+// It is injected into db.MaybeCompress to avoid a db -> llm import cycle. The call
+// runs synchronously and must not itself load history (UseRecord = false) to avoid
+// recursion.
+func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*db.AQ) (string, error) {
+	prompt := i18n.GetMessage("compress_history_prompt", map[string]interface{}{
+		"history": formatHistory(oldSummary, oldAQs),
+	})
+
+	summary, tokens, err := requestUtilityText(ctx, userId, prompt)
 	if err != nil {
 		return "", err
 	}
 
-	if l.Cs.Token > 0 {
-		if addErr := db.AddToken(userId, l.Cs.Token); addErr != nil {
+	if tokens > 0 {
+		if addErr := db.AddToken(userId, tokens); addErr != nil {
 			logger.ErrorCtx(ctx, "compress add token fail", "err", addErr)
 		}
 	}

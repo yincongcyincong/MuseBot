@@ -9,12 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sashabaranov/go-openai"
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/i18n"
 	"github.com/yincongcyincong/MuseBot/logger"
-	"github.com/yincongcyincong/MuseBot/metrics"
 )
 
 // errNoMemoryJSON covers both "model replied without a JSON array" and an
@@ -92,33 +90,17 @@ func consolidateMemories(ctx context.Context, userId string, recentAQs []*db.AQ)
 	for _, m := range db.GetMemories(userId) {
 		memBuilder.WriteString("- " + m.Content + "\n")
 	}
-	var histBuilder strings.Builder
-	for _, aq := range recentAQs {
-		if aq.Question != "" {
-			histBuilder.WriteString("Q: " + aq.Question + "\n")
-		}
-		if aq.Answer != "" {
-			histBuilder.WriteString("A: " + aq.Answer + "\n")
-		}
-	}
-
 	maxCount := conf.BaseConfInfo.MemoryMaxCount
 	if maxCount <= 0 {
 		maxCount = 20
 	}
 	prompt := i18n.GetMessage("memory_merge_prompt", map[string]interface{}{
 		"memories":  memBuilder.String(),
-		"history":   histBuilder.String(),
+		"history":   formatHistory("", recentAQs),
 		"max_count": maxCount,
 	})
 
-	l := NewLLM(WithUserId(userId), WithContent(prompt), WithContext(ctx), WithUtilityModel())
-	l.Cs.UseRecord = false
-	l.LLMClient.GetModel(l)
-	l.LLMClient.GetMessage(openai.ChatMessageRoleUser, prompt)
-
-	metrics.APIRequestCount.WithLabelValues(l.Model).Inc()
-	content, err := l.LLMClient.SyncSend(ctx, l)
+	content, _, err := requestUtilityText(ctx, userId, prompt)
 	if err != nil {
 		return err
 	}

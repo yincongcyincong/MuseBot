@@ -68,11 +68,8 @@ func retryRequest[T any](ctx context.Context, operation func() (T, error)) (T, e
 	var value T
 	var err error
 
-	times := conf.BaseConfInfo.LLMRetryTimes
-	if times <= 0 {
-		times = 1
-	}
-	for attempt := 0; attempt < times; attempt++ {
+	times := max(1, conf.BaseConfInfo.LLMRetryTimes)
+	for attempt := range times {
 		value, err = operation()
 		if err == nil {
 			return value, nil

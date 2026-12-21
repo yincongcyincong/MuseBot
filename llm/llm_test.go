@@ -75,3 +75,28 @@ func TestNewLLM_DefaultsToClient(t *testing.T) {
 	assert.Equal(t, "ask", l.Content)
 	assert.Equal(t, "m1", l.Model)
 }
+
+func TestUtilityHistoryText(t *testing.T) {
+	records := []*db.AQ{
+		{Question: "question", Answer: "回答"},
+		{Question: "next"}, {}, {Answer: "last"},
+	}
+	const history = "Q: question\nA: 回答\nQ: next\nA: last\n"
+	assert.Equal(t, history, formatHistory("", records))
+	assert.Equal(t, "summary\n\n"+history, formatHistory("summary", records))
+}
+
+func TestTaskAndChatImagePrompt(t *testing.T) {
+	ctx := ctxWithUser(&param.LLMConfig{TxtType: param.OpenAi})
+	images := [][]byte{[]byte("fixture")}
+	chat := NewLLM(WithContext(ctx), WithImages(images))
+	chat.GetMessages("u1", "describe")
+	task := &LLMTaskReq{Ctx: ctx, Images: images, Cs: &param.ContextState{}}
+	agent := task.newTaskLLM("describe", nil, false)
+	messages := chat.LLMClient.(*OpenAIReq).OpenAIMsgs
+	assert.Equal(t, messages, agent.LLMClient.(*OpenAIReq).OpenAIMsgs)
+	if assert.Len(t, messages, 1) && assert.Len(t, messages[0].MultiContent, 2) {
+		assert.Equal(t, "describe", messages[0].MultiContent[0].Text)
+		assert.Contains(t, messages[0].MultiContent[1].ImageURL.URL, "Zml4dHVyZQ==")
+	}
+}

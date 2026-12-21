@@ -287,36 +287,39 @@ func (d *LLMTaskReq) newTaskLLM(prompt string, tool *conf.AgentInfo, streaming b
 		// resolve against previous conversations
 		llm.appendHistory(d.UserId)
 	}
-	if len(d.Images) > 0 {
-		llm.LLMClient.GetImageMessage(d.Images, prompt)
-	} else {
-		llm.LLMClient.GetMessage(openai.ChatMessageRoleUser, prompt)
-	}
+	llm.appendUserPrompt(prompt, d.Images)
 	llm.LLMClient.GetModel(llm)
 	return llm
 }
 
-func (d *LLMTaskReq) syncTaskLLM(llm *LLM) (string, error) {
-	metrics.APIRequestCount.WithLabelValues(llm.Model).Inc()
-	content, err := llm.LLMClient.SyncSend(d.Ctx, llm)
-	if err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(content) == "" {
-		return "", fmt.Errorf("task state returned an empty response")
-	}
-	return content, nil
+// Only reflection validates the plan inside the request retry budget.
+// Initial planning has its own budget for regenerating a malformed plan.
+func (d *LLMTaskReq) syncTaskLLM(stage string, llm *LLM, validate func(string) error) (string, error) {
+	var content string
+	err := d.retryTaskRequest(stage, func() error {
+		metrics.APIRequestCount.WithLabelValues(llm.Model).Inc()
+		reply, err := llm.LLMClient.SyncSend(d.Ctx, llm)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(reply) == "" {
+			return fmt.Errorf("task state returned an empty response")
+		}
+		content = reply
+		if validate != nil {
+			return validate(reply)
+		}
+		return nil
+	})
+	return content, err
 }
 
 // retryTaskRequest reruns a task-stage LLM request when it fails, so a
 // transient API error does not abort the whole task run.
 func (d *LLMTaskReq) retryTaskRequest(stage string, fn func() error) error {
-	retryTimes := conf.BaseConfInfo.LLMRetryTimes
-	if retryTimes <= 0 {
-		retryTimes = 1
-	}
+	retryTimes := max(1, conf.BaseConfInfo.LLMRetryTimes)
 	var err error
-	for attempt := 0; attempt < retryTimes; attempt++ {
+	for attempt := range retryTimes {
 		if attempt > 0 {
 			time.Sleep(time.Duration(conf.BaseConfInfo.LLMRetryInterval) * time.Millisecond)
 		}
@@ -375,12 +378,7 @@ func (d *LLMTaskReq) planTask(machine *taskStateMachine) (*LLM, *TaskInfo, error
 		// the planner is reused by summarizeTask, which streams its answer to the
 		// user, so it must be created with the parent's channels attached
 		llm := d.newTaskLLM(prompt, nil, d.MessageChan != nil || d.HTTPMsgChan != nil)
-		var content string
-		err := d.retryTaskRequest("plan", func() error {
-			var syncErr error
-			content, syncErr = d.syncTaskLLM(llm)
-			return syncErr
-		})
+		content, err := d.syncTaskLLM("plan", llm, nil)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -432,12 +430,7 @@ func (d *LLMTaskReq) executePlan(machine *taskStateMachine, plan *TaskInfo) erro
 
 		llm := d.newTaskLLM(prompt, tool, true)
 		d.Tracker.StepStarted(i, task.Name)
-		var result string
-		err := d.retryTaskRequest("execute", func() error {
-			var syncErr error
-			result, syncErr = d.syncTaskLLM(llm)
-			return syncErr
-		})
+		result, err := d.syncTaskLLM("execute", llm, nil)
 		// the agent answered, but every tool call it made failed: the step
 		// produced nothing usable — treat it as a failed step
 		if err == nil {
@@ -499,14 +492,8 @@ func (d *LLMTaskReq) reflectTask(planner *LLM, machine *taskStateMachine, repair
 	planner.Content = prompt
 	planner.LLMClient.GetModel(planner)
 
-	var content string
 	var plan *TaskInfo
-	err := d.retryTaskRequest("reflect", func() error {
-		var syncErr error
-		content, syncErr = d.syncTaskLLM(planner)
-		if syncErr != nil {
-			return syncErr
-		}
+	content, err := d.syncTaskLLM("reflect", planner, func(content string) error {
 		plan = new(TaskInfo)
 		if err := extractTaskJSON(content, plan); err != nil {
 			return err
