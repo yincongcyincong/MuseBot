@@ -1,6 +1,9 @@
 package robot
 
 import (
+	"database/sql"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	tg "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -9,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/yincongcyincong/MuseBot/conf"
 	"github.com/yincongcyincong/MuseBot/db"
+	"github.com/yincongcyincong/MuseBot/i18n"
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
@@ -68,4 +72,64 @@ func TestChatCronLifecycle(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
+}
+
+func TestChatCronDeletion(t *testing.T) {
+	setupCronTest(t)
+	i18n.InitI18n()
+	w := httptest.NewRecorder()
+	info := &RobotInfo{Ctx: t.Context(), Robot: &Web{RealUserId: "7", W: w, Flusher: w}}
+	add := func(user string) int64 {
+		t.Helper()
+		bot := &SlackRobot{Event: &slackevents.MessageEvent{User: user, Channel: "room"}}
+		id, err := (&RobotInfo{Ctx: t.Context(), Robot: bot}).InsertCron("0 0 8 * * *", "daily")
+		require.NoError(t, err)
+		return id
+	}
+	check := func(id int64, active bool) {
+		t.Helper()
+		row, err := db.GetCronByID(id)
+		if !active {
+			require.ErrorIs(t, err, sql.ErrNoRows)
+			return
+		}
+		require.NoError(t, err)
+		require.True(t, Cron.Entry(cron.EntryID(row.CronJobId)).Valid())
+	}
+
+	first, second, other := add("7"), add("7"), add("8")
+	for _, invalid := range []string{"", "0", "bad"} {
+		info.Robot.setPrompt(invalid)
+		info.ExecCmd(param.CronDel, nil, nil, nil)
+		check(first, true)
+		check(second, true)
+	}
+	info.Robot.setPrompt(strconv.FormatInt(other, 10))
+	info.ExecCmd(param.CronDel, nil, nil, nil)
+	check(other, true)
+	require.Len(t, Cron.Entries(), 3)
+
+	info.Robot.setPrompt(strconv.FormatInt(first, 10))
+	info.ExecCmd(param.CronDel, nil, nil, nil)
+	check(first, false)
+	check(second, true)
+	check(other, true)
+	require.Len(t, Cron.Entries(), 2)
+
+	info.ExecCmd(param.CronClear, nil, nil, nil)
+	check(second, false)
+	check(other, true)
+	require.Len(t, Cron.Entries(), 1)
+
+	// A scheduled row can be older than the first page of unscheduled rows.
+	oldest := add("7")
+	for i := 0; i < 1000; i++ {
+		_, err := db.InsertCron("pending", "0 0 8 * * *", "", "", "", "daily", param.Slack, "7")
+		require.NoError(t, err)
+	}
+	_, err := info.executeConversationCronAction(&param.ConversationConfigAction{Operation: "clear"}, "7")
+	require.NoError(t, err)
+	check(oldest, false)
+	check(other, true)
+	require.Len(t, Cron.Entries(), 1)
 }

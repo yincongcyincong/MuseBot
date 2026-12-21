@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/i18n"
@@ -66,26 +67,24 @@ func (r *RobotInfo) cronList() {
 	r.SendMsg(chatId, txt, msgId, "", nil)
 }
 
-func (r *RobotInfo) cronDel() {
-	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
-	err := db.DeleteCronByCreateBy(userId, r.Robot.getPrompt())
-	if err != nil {
+func (r *RobotInfo) deleteChatCrons(cmd string) {
+	chat, msg, user := r.GetChatIdAndMsgIdAndUserID()
+	var id int64
+	success := "clear_cron_success"
+	if cmd == param.CronDel {
+		parsed, err := strconv.ParseInt(strings.TrimSpace(r.Robot.getPrompt()), 10, 64)
+		if err != nil || parsed <= 0 {
+			r.SendMsg(chat, "/cron_del <id>", msg, "", nil)
+			return
+		}
+		id, success = parsed, "del_cron_success"
+	}
+	if err := deleteUserCrons(user, id); err != nil {
 		logger.ErrorCtx(r.Ctx, "delete cron failed", "err", err)
-		r.SendMsg(chatId, err.Error(), msgId, "", nil)
+		r.SendMsg(chat, err.Error(), msg, "", nil)
 		return
 	}
-	r.SendMsg(chatId, i18n.GetMessage("del_cron_success", nil), msgId, "", nil)
-}
-
-func (r *RobotInfo) cronClear() {
-	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
-	err := db.DeleteCronByCreateBy(userId, "")
-	if err != nil {
-		logger.ErrorCtx(r.Ctx, "clear cron failed", "err", err)
-		r.SendMsg(chatId, err.Error(), msgId, "", nil)
-		return
-	}
-	r.SendMsg(chatId, i18n.GetMessage("clear_cron_success", nil), msgId, "", nil)
+	r.SendMsg(chat, i18n.GetMessage(success, nil), msg, "", nil)
 }
 
 func (r *RobotInfo) executeConversationCronAction(action *param.ConversationConfigAction, userId string) (string, error) {
@@ -128,15 +127,8 @@ func (r *RobotInfo) executeConversationCronAction(action *param.ConversationConf
 		RemoveCronSchedule(cronInfo)
 		return fmt.Sprintf("deleted cron task %d", cronID), nil
 	case "clear":
-		crons, err := db.GetCronsByPage(1, 1000, "", userId)
-		if err != nil {
+		if err := deleteUserCrons(userId, 0); err != nil {
 			return "", err
-		}
-		if err := db.DeleteCronByCreateBy(userId, ""); err != nil {
-			return "", err
-		}
-		for _, cronInfo := range crons {
-			RemoveCronSchedule(&cronInfo)
 		}
 		return "cleared your cron tasks", nil
 	default:

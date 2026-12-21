@@ -685,10 +685,8 @@ func (r *RobotInfo) ExecCmd(cmd string, defaultFunc func(), modeFunc func(string
 		r.showMode()
 	case param.CronList:
 		r.cronList()
-	case param.CronDel:
-		r.cronDel()
-	case param.CronClear:
-		r.cronClear()
+	case param.CronDel, param.CronClear:
+		r.deleteChatCrons(name)
 	default:
 		// some callers (e.g. slack button handlers) have no sensible default;
 		// calling a nil func here would panic the caller's goroutine

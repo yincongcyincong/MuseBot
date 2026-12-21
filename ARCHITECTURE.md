@@ -91,7 +91,7 @@ go Robot.HandleUpdate(msgChan, encoding)  // 消费：从 channel 读取并回�
 组装上下文（用户图片、人设变量、每条消息长度、MCP 工具集），构造 `llm.NewLLM(...)` 并调用 `CallLLM()`，把流式结果推入 `MessageChan`。
 
 ### 其它分支
-- **命令/回调**：`ExecCmd`、`handleModelUpdate`、`changeType`/`changeModel`、`cronList/Del/Clear` 等处理 `/model`、`/mode`、`/cron` 等。
+- **命令/回调**：`ExecCmd`、`handleModelUpdate`、`changeType`/`changeModel`、`cronList`、`deleteChatCrons` 等处理 `/model`、`/mode`、`/cron` 等。
 - **多模态**：`CreatePhoto`（生图）、`CreateVideo`（生视频）、`GetAudioContent`（语音转文字）、`GetVoiceBaseTTS`/`sendVoice`（TTS 回发）、`recPhoto`（识图）。
 - **多智能体**：`sendMultiAgent`根据类型构造 `llm.LLMTaskReq`，调 `ExecuteMcp()` 或 `ExecuteTask()`。
 
@@ -182,6 +182,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 - [调度器](robot/cron.go)启动后等待 10 秒，再从数据库恢复已启用的任务。启动恢复、聊天创建和 HTTP 注册共用 `AddCron`，按秒解析表达式并回写调度 ID。
 - [聊天命令](robot/cron_command.go)负责从会话中选择私聊或群聊目标，处理斜杠命令和自然语言操作。[HTTP 管理接口](http/cron.go)创建任务时仍要求 `target_id` 非空才立即注册。只有 `group_id` 的任务会保存，更新或重启恢复时可注册。
+- `/cron_del` 仅接受正整数 ID。`/cron_clear` 和对话中的清空操作共用删除流程。数据库更新成功后，按机器人、创建者和任务 ID 移除本进程的调度项，避免只清理第一页记录。已经开始执行的任务会继续运行。
 - [平台消息分发](robot/task_message.go)由 `ExecCron` 和 `ExecWebhook` 共用。每次触发共用一个日志 ID，每个收件人单独创建 `RobotInfo`，跳过交互检查并关闭历史记录。Telegram 先私聊后群聊，个人 QQ 顺序相反。钉钉保留会话 Webhook 原文。
 
 ## 8. HTTP 接口（http 包）
@@ -237,6 +238,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 第四轮 | 统一管理接口请求解析、JSON 响应和指标记录。配置读写共用分区清单，定时任务与 Webhook 共用状态和删除校验 | 63 行 | 重构前后运行同一组测试，核对 21 个处理函数的参数错误、响应计数和配置分区边界 |
 | 第五轮 | 五类模型菜单与调用共用模型清单，集中判断服务商凭据与媒体回退顺序 | 171 行 | 覆盖 512 组配置组合，核对服务商顺序、菜单和模型选择。仅对无序的模型菜单排序，重构前后 6,262 条输出逐字节一致 |
 | 第六轮 | 分离调度注册、聊天命令和平台消息构造，统一启动恢复和运行时注册 | 190 行 | 重构前后核对七个平台的收件顺序、消息与上下文。用 SQLite 和未启动的秒级调度器验证聊天与 HTTP 的增删改、重复启停和异常输入 |
+
+第六轮另附删除修复，未计入重构行数。测试覆盖空 ID、无效 ID、跨用户删除、删除后停止调度，以及超过 1,000 条记录时清空任务。
 
 **兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。第六轮将七个按平台导出的 `ExecXxx` 函数收进内部消息分发，外部调用方应使用 `ExecCron` 或 `ExecWebhook`。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
 

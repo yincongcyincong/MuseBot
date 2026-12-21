@@ -3,6 +3,7 @@ package robot
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -55,6 +56,37 @@ func RemoveCronSchedule(c *db.Cron) {
 	}
 }
 
+// Retain the database identity with the job. Scheduler entry IDs are local to
+// one process and can be reused on restart.
+type cronJob struct{ task *db.Cron }
+
+func (j cronJob) Run() { ExecCron(j.task) }
+
+// An explicit clear passes zero. Only unschedule jobs after the write succeeds.
+func deleteUserCrons(owner string, id int64) error {
+	var filter string
+	if id != 0 {
+		filter = strconv.FormatInt(id, 10)
+	}
+	var entries []cron.Entry
+	if Cron != nil {
+		entries = Cron.Entries()
+	}
+	if err := db.DeleteCronByCreateBy(owner, filter); err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		job, ok := entry.Job.(cronJob)
+		if !ok || job.task.FromBot != conf.BaseConfInfo.BotName || job.task.CreateBy != owner {
+			continue
+		}
+		if id == 0 || job.task.ID == id {
+			Cron.Remove(entry.ID)
+		}
+	}
+	return nil
+}
+
 func AddCron(cronInfo *db.Cron) error {
 	// InitCron creates the scheduler, chat side cron edits can get here before
 	// that happened; without a scheduler the row is stored but not scheduled
@@ -62,9 +94,7 @@ func AddCron(cronInfo *db.Cron) error {
 		return errors.New("cron scheduler is not ready yet")
 	}
 
-	cronJobId, err := Cron.AddFunc(cronInfo.CronSpec, func() {
-		ExecCron(cronInfo)
-	})
+	cronJobId, err := Cron.AddJob(cronInfo.CronSpec, cronJob{task: cronInfo})
 	if err != nil {
 		return err
 	}
