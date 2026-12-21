@@ -3,6 +3,7 @@ package rag
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -55,4 +56,16 @@ func TestTruncateDocText(t *testing.T) {
 	assert.Contains(t, got, "(document truncated)")
 	assert.True(t, strings.HasPrefix(got, "xxxx"))
 	assert.True(t, strings.HasSuffix(got, "xxxx"))
+}
+
+// نص عربي/صيني طويل: حدّا القص (80% و tail) يقعان داخل حرف متعدد البايتات
+func TestTruncateDocTextKeepsValidUTF8(t *testing.T) {
+	for _, unit := range []string{"مرحبا بالعالم ", "文档内容", "😀"} {
+		for pad := 0; pad < 4; pad++ {
+			long := strings.Repeat("a", pad) + strings.Repeat(unit, MaxDocTextLen)
+			got := TruncateDocText(long)
+			assert.True(t, utf8.ValidString(got), "unit %q pad %d", unit, pad)
+			assert.LessOrEqual(t, len(got), MaxDocTextLen)
+		}
+	}
 }

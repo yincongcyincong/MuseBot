@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yincongcyincong/MuseBot/utils"
 	"github.com/yincongcyincong/langchaingo/documentloaders"
@@ -85,5 +86,13 @@ func TruncateDocText(s string) string {
 
 	headLen := MaxDocTextLen * 4 / 5
 	tailLen := MaxDocTextLen - headLen - len(docTruncateNotice)
-	return s[:headLen] + docTruncateNotice + s[len(s)-tailLen:]
+	// move both cut points to rune boundaries so truncated UTF-8 never reaches the prompt
+	for headLen > 0 && !utf8.RuneStart(s[headLen]) {
+		headLen--
+	}
+	tailStart := len(s) - tailLen
+	for tailStart < len(s) && !utf8.RuneStart(s[tailStart]) {
+		tailStart++
+	}
+	return s[:headLen] + docTruncateNotice + s[tailStart:]
 }
