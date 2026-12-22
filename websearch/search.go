@@ -46,6 +46,7 @@ var providers = map[string]provider{
 	"specstream": specstream.search,
 	"keenable":   keenable.search,
 	"sofya":      sofya.search,
+	"searchapi":  searchAPI.search,
 	"webrouter":  webRouterSearch,
 }
 

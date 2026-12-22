@@ -413,6 +413,7 @@ The built-in `web_search` tool returns up to eight results with titles, source U
 | `outcrawl` | [Outcrawl](https://outcrawl.ai) | Required `OUTCRAWL_API_KEY` |
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Required `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Required `SOFYA_API_KEY` |
+| `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (Google results) | Required `SEARCHAPI_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) with search and page reading | None |
 | `disabled` | Disable built-in search without affecting custom MCP servers | — |
 
@@ -427,6 +428,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - Parallel uses `https://search.parallel.ai/mcp`. Agents and retries within one `/task` or `/mcp` run share an anonymous session ID. Anonymous usage is subject to service limits.
 - Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
+- SearchApi returns Google results as they come. Some result URLs are Google redirect links (`https://www.google.com/goto?url=...`) that open the publisher's page in a browser; their titles end with the publisher's domain when SearchApi reports it.
 
 ### WebRouter
 
