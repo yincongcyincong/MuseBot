@@ -83,3 +83,53 @@ func TestSearchRejectsBeforeTransport(t *testing.T) {
 		require.Empty(t, output)
 	}
 }
+
+func TestSearchHTTPRedirects(t *testing.T) {
+	t.Setenv("TINYFISH_API_KEY", "local-test")
+	t.Setenv("KEENABLE_API_KEY", "local-test")
+	for _, tc := range []struct {
+		name, provider, location string
+		requests                 int
+		allowed                  bool
+	}{
+		{"same origin", "tinyfish", "/next", 2, true},
+		{"different host", "tinyfish", "https://other.example/next", 1, false},
+		{"different port", "tinyfish", "https://api.search.tinyfish.ai:8443/next", 1, false},
+		{"downgrade", "tinyfish", "http://api.search.tinyfish.ai/next", 1, false},
+		{"redirect limit", "tinyfish", "/loop", 10, false},
+		{"other provider", "keenable", "https://other.example/next", 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requests := 0
+			useSearchTransport(t, func(r *http.Request) (*http.Response, error) {
+				requests++
+				if r.Body != nil {
+					defer r.Body.Close()
+				}
+				require.LessOrEqual(t, requests, tc.requests)
+				require.Equal(t, "local-test", r.Header.Get("X-API-Key"))
+				if r.URL.Path == "/next" {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       io.NopCloser(strings.NewReader(`{"results":[{"url":"https://example.org"}]}`)),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusTemporaryRedirect,
+					Header:     http.Header{"Location": {tc.location}},
+					Body:       io.NopCloser(strings.NewReader(`{"message":"private response"}`)),
+				}, nil
+			})
+			output, err := Search(t.Context(), tc.provider, Request{Query: "example"})
+			require.Equal(t, tc.requests, requests)
+			if tc.allowed {
+				require.NoError(t, err)
+				require.Contains(t, output, "https://example.org")
+				return
+			}
+			require.Empty(t, output)
+			require.ErrorContains(t, err, "redirect refused")
+			require.NotContains(t, err.Error(), "private response")
+		})
+	}
+}

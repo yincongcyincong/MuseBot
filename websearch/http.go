@@ -19,6 +19,16 @@ type httpProvider struct {
 	statusError func(*http.Request, int, []byte) error
 }
 
+var searchHTTPClient = &http.Client{
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		origin := via[0].URL
+		if len(via) >= 10 || req.URL.Scheme != origin.Scheme || !strings.EqualFold(req.URL.Host, origin.Host) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	},
+}
+
 func postJSON(ctx context.Context, endpoint string, payload any) (*http.Request, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -49,11 +59,14 @@ func (p httpProvider) search(ctx context.Context, input Request) ([]Result, erro
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "MuseBot/"+p.name+"Search")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := searchHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return nil, fmt.Errorf("%s search returned HTTP %d: redirect refused", p.name, resp.StatusCode)
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
 		return nil, err

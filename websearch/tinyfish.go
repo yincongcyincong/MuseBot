@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// TinyFish Search API: https://docs.tinyfish.ai/tinysearch/api/search
 const (
 	tinyFishSearchURL  = "https://api.search.tinyfish.ai"
 	tinyFishClientName = "musebot"
@@ -19,12 +18,10 @@ const (
 var tinyFish = httpProvider{
 	name: "TinyFish",
 	build: func(ctx context.Context, query string) (*http.Request, error) {
-		// TinyFish takes X-API-Key, so bearerEnv stays empty.
 		apiKey := strings.TrimSpace(os.Getenv("TINYFISH_API_KEY"))
 		if apiKey == "" {
 			return nil, fmt.Errorf("TINYFISH_API_KEY is not set")
 		}
-		// The API has no result-count parameter; normalize keeps the first maxResults.
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, tinyFishSearchURL+"?"+url.Values{"query": {query}}.Encode(), nil)
 		if err != nil {
 			return nil, err
@@ -43,7 +40,6 @@ var tinyFish = httpProvider{
 	statusError: tinyFishSearchError,
 }
 
-// tinyFishSearchError names the common failures and leaves the response body out.
 func tinyFishSearchError(_ *http.Request, status int, _ []byte) error {
 	switch status {
 	case http.StatusUnauthorized:
