@@ -32,6 +32,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 		{"keenable", "KEENABLE_API_KEY", `{"results":[` + item + `]}`},
 		{"specstream", "SPECSTREAM_API_KEY", `{"data":{"sources":[` + item + `]}}`},
 		{"searchapi", "SEARCHAPI_API_KEY", `{"organic_results":[{"link":"https://example.org","title":"result","snippet":"text"}]}`},
+		{"tinyfish", "TINYFISH_API_KEY", `{"results":[` + item + `]}`},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
 			t.Setenv(tc.key, "local-test")
@@ -64,6 +65,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 
 func TestSearchRejectsBeforeTransport(t *testing.T) {
 	t.Setenv("OUTCRAWL_API_KEY", "  ")
+	t.Setenv("TINYFISH_API_KEY", " ")
 	useSearchTransport(t, func(*http.Request) (*http.Response, error) {
 		t.Fatal("invalid search reached transport")
 		return nil, nil
@@ -72,6 +74,7 @@ func TestSearchRejectsBeforeTransport(t *testing.T) {
 		{"disabled", "example", "disabled"},
 		{"unknown", "example", "unknown"},
 		{"outcrawl", "example", "OUTCRAWL_API_KEY"},
+		{"tinyfish", "example", "TINYFISH_API_KEY"},
 		{"outcrawl", " ", "query is required"},
 		{"keenable", strings.Repeat("文", 257), "256"},
 	} {

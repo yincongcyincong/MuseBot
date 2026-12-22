@@ -334,6 +334,7 @@ docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin08
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Обязательный `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Обязательный `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (результаты Google) | Обязательный `SEARCHAPI_API_KEY` |
+| `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Обязательный `TINYFISH_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) для поиска и чтения страниц | Не нужен |
 | `disabled` | Отключить встроенный поиск, сохранив пользовательские серверы MCP | — |
 
@@ -349,6 +350,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 - В Parallel все агенты и повторные запросы одного запуска `/task` или `/mcp` используют общий анонимный идентификатор сеанса. Сервис ограничивает анонимные запросы.
 - Без ключа Keenable ограничивает запросы по IP и [записывает запрос, IP-адрес и User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
 - SearchApi возвращает результаты Google без изменений. Некоторые ссылки в результатах ведут через переадресацию Google (`https://www.google.com/goto?url=...`) и открывают страницу источника в браузере; если SearchApi сообщает домен источника, он указан в конце заголовка.
+- Запросы к TinyFish передают `X-TF-Client-Name: musebot`, чтобы TinyFish видел трафик из MuseBot.
 
 ### WebRouter
 
