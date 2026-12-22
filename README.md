@@ -411,6 +411,7 @@ The built-in `web_search` tool returns up to eight results with titles, source U
 | `sofya` | [Sofya](https://sofya.co/docs) | Required `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (Google results) | Required `SEARCHAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Required `TINYFISH_API_KEY` |
+| `contextdev` | [Context.dev](https://docs.context.dev/search/overview) (web search) | Required `CONTEXT_DEV_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) with search and page reading | None |
 | `disabled` | Disable built-in search without affecting custom MCP servers | — |
 
@@ -427,6 +428,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 - Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
 - SearchApi returns Google results as they come. Some result URLs are Google redirect links (`https://www.google.com/goto?url=...`) that open the publisher's page in a browser; their titles end with the publisher's domain when SearchApi reports it.
 - TinyFish requests send `X-TF-Client-Name: musebot` so TinyFish can see traffic from MuseBot.
+- Context.dev receives the query when selected and called. Each call requests up to eight web results using your account's [search credits](https://docs.context.dev/account/credits). It does not request highlights, read result pages, or fall back to keyless search.
 
 ### WebRouter
 

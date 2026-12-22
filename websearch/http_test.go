@@ -33,6 +33,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 		{"specstream", "SPECSTREAM_API_KEY", `{"data":{"sources":[` + item + `]}}`},
 		{"searchapi", "SEARCHAPI_API_KEY", `{"organic_results":[{"link":"https://example.org","title":"result","snippet":"text"}]}`},
 		{"tinyfish", "TINYFISH_API_KEY", `{"results":[` + item + `]}`},
+		{"contextdev", "CONTEXT_DEV_API_KEY", `{"results":[` + item + `]}`},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
 			t.Setenv(tc.key, "local-test")

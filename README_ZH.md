@@ -378,6 +378,7 @@ docker run -d -v musebot-data:/app/data \
 | `sofya` | [Sofya](https://sofya.co/docs) | 必填 `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google)（Google 搜索结果） | 必填 `SEARCHAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | 必填 `TINYFISH_API_KEY` |
+| `contextdev` | [Context.dev](https://docs.context.dev/search/overview)（网页搜索） | 必填 `CONTEXT_DEV_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli)，支持搜索和网页读取 | 无需 |
 | `disabled` | 关闭内置搜索，不影响自定义 MCP 服务 | — |
 
@@ -394,6 +395,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 - Keenable 未配置密钥时按 IP 限流，并[记录查询内容、IP 地址和 User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key)。
 - SearchApi 原样返回 Google 搜索结果。部分结果链接是 Google 跳转链接（`https://www.google.com/goto?url=...`），在浏览器中打开后会跳转到来源网页；如果 SearchApi 提供了来源域名，标题末尾会注明。
 - TinyFish 请求会带上 `X-TF-Client-Name: musebot`，便于 TinyFish 识别来自 MuseBot 的流量。
+- 仅在选中并调用 Context.dev 时，才会向其发送查询。每次调用最多请求 8 条网页搜索结果，使用账户的[搜索额度](https://docs.context.dev/account/credits)；不会请求高亮片段、读取结果网页或退回到无密钥搜索。
 
 ### WebRouter
 

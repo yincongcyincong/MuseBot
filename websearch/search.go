@@ -47,6 +47,7 @@ var providers = map[string]provider{
 	"sofya":      sofya.search,
 	"searchapi":  searchAPI.search,
 	"tinyfish":   tinyFish.search,
+	"contextdev": contextDevSearch,
 	"webrouter":  webRouterSearch,
 }
 
