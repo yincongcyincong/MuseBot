@@ -428,7 +428,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - Parallel uses `https://search.parallel.ai/mcp`. Agents and retries within one `/task` or `/mcp` run share an anonymous session ID. Anonymous usage is subject to service limits.
 - Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).
-- SearchApi returns Google results as they come. Some result URLs are Google redirect links (`https://www.google.com/goto?url=...`) that open the publisher's page in a browser.
+- SearchApi returns Google results as they come. Some result URLs are Google redirect links (`https://www.google.com/goto?url=...`) that open the publisher's page in a browser; their titles end with the publisher's domain when SearchApi reports it.
 
 ### WebRouter
 

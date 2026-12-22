@@ -47,7 +47,7 @@ func mockSearchAPISearch(t *testing.T, handle func(http.ResponseWriter, url.Valu
 	t.Setenv("SEARCHAPI_API_KEY", "searchapi-test-key")
 }
 
-const searchAPIResultsFixture = `{"search_metadata":{"id":"search_1","status":"Success"},"search_parameters":{"engine":"google","q":"first run"},"organic_results":[{"position":1,"title":"MCP reference","link":"https://example.com/reference","domain":"example.com","snippet":"Useful current information"},{"position":2,"title":"Redirected result","link":"https://www.google.com/goto?url=CAESabc","link_token":"token","snippet":"Opens the publisher page"},{"position":3,"title":"","link":"http://example.org/","domain":"example.org"},{"position":4,"title":"x","link":"javascript:alert(1)"},{"position":5,"title":"again","link":"https://example.com/reference"}]}`
+const searchAPIResultsFixture = `{"search_metadata":{"id":"search_1","status":"Success"},"search_parameters":{"engine":"google","q":"first run"},"organic_results":[{"position":1,"title":"MCP reference","link":"https://example.com/reference","domain":"example.com","snippet":"Useful current information"},{"position":2,"title":"Redirected result","link":"https://www.google.com/goto?url=CAESabc","link_token":"token","domain":"publisher.example","snippet":"Opens the publisher page"},{"position":3,"title":"","link":"http://example.org/","domain":"example.org"},{"position":4,"title":"x","link":"javascript:alert(1)"},{"position":5,"title":"again","link":"https://example.com/reference"}]}`
 
 func TestSearchAPISearchTaskDispatcher(t *testing.T) {
 	mockSearchAPISearch(t, func(w http.ResponseWriter, query url.Values) {
@@ -69,7 +69,9 @@ func TestSearchAPISearchTaskDispatcher(t *testing.T) {
 	}
 	if result.Query != "first run" || len(result.Results) != 3 ||
 		result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
+		result.Results[0].Title != "MCP reference" ||
 		result.Results[1].URL != "https://www.google.com/goto?url=CAESabc" ||
+		result.Results[1].Title != "Redirected result (publisher.example)" ||
 		result.Results[2].Title != "http://example.org/" {
 		t.Fatalf("unusable downstream result: %+v", result)
 	}

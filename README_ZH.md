@@ -388,7 +388,7 @@ export OUTCRAWL_API_KEY="your-api-key"
 
 - Parallel 在同一次 `/task` 或 `/mcp` 运行中为各个智能体和重试请求复用同一个匿名会话 ID，匿名调用受服务方限制。
 - Keenable 未配置密钥时按 IP 限流，并[记录查询内容、IP 地址和 User-Agent](https://docs.keenable.ai/authentication#try-it-without-a-key)。
-- SearchApi 原样返回 Google 搜索结果。部分结果链接是 Google 跳转链接（`https://www.google.com/goto?url=...`），在浏览器中打开后会跳转到来源网页。
+- SearchApi 原样返回 Google 搜索结果。部分结果链接是 Google 跳转链接（`https://www.google.com/goto?url=...`），在浏览器中打开后会跳转到来源网页；如果 SearchApi 提供了来源域名，标题末尾会注明。
 
 ### WebRouter
 

@@ -8,6 +8,7 @@ import (
 
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // SearchApi Google Search API: https://www.searchapi.io/docs/google
@@ -16,6 +17,9 @@ const searchAPISearchURL = "https://www.searchapi.io/api/v1/search"
 // searchAPINoResults is the error SearchApi returns with HTTP 200 when Google
 // has no results for the query.
 const searchAPINoResults = "Google didn't return any results."
+
+// searchAPIRedirectPrefix starts the opaque links Google serves for many results.
+const searchAPIRedirectPrefix = "https://www.google.com/goto?"
 
 var searchAPI = httpProvider{
 	name:      "SearchApi",
@@ -32,6 +36,7 @@ var searchAPI = httpProvider{
 			OrganicResults []struct {
 				Title   string `json:"title"`
 				Link    string `json:"link"`
+				Domain  string `json:"domain"`
 				Snippet string `json:"snippet"`
 			} `json:"organic_results"`
 		}
@@ -43,7 +48,16 @@ var searchAPI = httpProvider{
 		}
 		items := make([]Result, 0, len(response.OrganicResults))
 		for _, item := range response.OrganicResults {
-			items = append(items, Result{Title: item.Title, URL: item.Link, Snippet: item.Snippet})
+			title := item.Title
+			// A Google redirect link hides the publisher, so name it in the title.
+			if item.Domain != "" && strings.HasPrefix(item.Link, searchAPIRedirectPrefix) {
+				if title == "" {
+					title = item.Domain
+				} else {
+					title += " (" + item.Domain + ")"
+				}
+			}
+			items = append(items, Result{Title: title, URL: item.Link, Snippet: item.Snippet})
 		}
 		return items, nil
 	},
