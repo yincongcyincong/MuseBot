@@ -46,8 +46,12 @@ var tinyFish = httpProvider{
 // tinyFishSearchError names the common failures and leaves the response body out.
 func tinyFishSearchError(_ *http.Request, status int, _ []byte) error {
 	switch status {
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
 		return fmt.Errorf("TinyFish search returned HTTP %d: check TINYFISH_API_KEY", status)
+	case http.StatusPaymentRequired:
+		return fmt.Errorf("TinyFish search returned HTTP %d: no credits left", status)
+	case http.StatusForbidden:
+		return fmt.Errorf("TinyFish search returned HTTP %d: search refused by the upstream service", status)
 	case http.StatusTooManyRequests:
 		return fmt.Errorf("TinyFish search returned HTTP %d: rate limited", status)
 	}

@@ -116,6 +116,10 @@ func TestTinyFishSearchErrors(t *testing.T) {
 		case "invalid key":
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`Unauthorized: tinyfish-test-key is invalid`))
+		case "no credits":
+			w.WriteHeader(http.StatusPaymentRequired)
+		case "forbidden":
+			w.WriteHeader(http.StatusForbidden)
 		case "rate limited":
 			w.WriteHeader(http.StatusTooManyRequests)
 		case "http error":
@@ -133,6 +137,8 @@ func TestTinyFishSearchErrors(t *testing.T) {
 	})
 	for query, reason := range map[string]string{
 		"invalid key":  "check TINYFISH_API_KEY",
+		"no credits":   "returned HTTP 402: no credits left",
+		"forbidden":    "returned HTTP 403: search refused by the upstream service",
 		"rate limited": "rate limited",
 		"http error":   "returned HTTP 400",
 		"empty":        "no usable results",
