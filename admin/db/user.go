@@ -69,7 +69,6 @@ func ListUsers(offset, limit int, username string) ([]User, int, error) {
 
 	users := make([]User, 0)
 
-	// 构建查询 SQL; the password hash is never selected for listing
 	if username != "" {
 		query = `SELECT id, username, create_time, update_time FROM admin_users WHERE username LIKE ? LIMIT ? OFFSET ?`
 		args = append(args, "%"+username+"%", limit, offset)
@@ -93,7 +92,6 @@ func ListUsers(offset, limit int, username string) ([]User, int, error) {
 		users = append(users, u)
 	}
 
-	// 统计总数
 	var countQuery string
 	var countArgs []interface{}
 

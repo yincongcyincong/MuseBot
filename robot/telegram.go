@@ -25,8 +25,6 @@ import (
 )
 
 var (
-	// TelegramBot is swapped by StartTelegramRobot on (re)connect while cron
-	// and webhook goroutines read it concurrently, hence the lock
 	telegramBotMu sync.RWMutex
 	TelegramBot   *tgbotapi.BotAPI
 )
@@ -37,8 +35,6 @@ func setTelegramBot(bot *tgbotapi.BotAPI) {
 	TelegramBot = bot
 }
 
-// GetTelegramBot is the concurrency-safe read for goroutines outside the
-// telegram update loop (cron jobs, webhooks).
 func GetTelegramBot() *tgbotapi.BotAPI {
 	telegramBotMu.RLock()
 	defer telegramBotMu.RUnlock()
@@ -70,7 +66,6 @@ func NewTelegramRobot(update tgbotapi.Update, bot *tgbotapi.BotAPI) *TelegramRob
 	return t
 }
 
-// StartTelegramRobot start listen robot callback
 func StartTelegramRobot(ctx context.Context) {
 
 	defer func() {
@@ -127,7 +122,6 @@ func CreateBot(ctx context.Context) *tgbotapi.BotAPI {
 		bot.Debug = true
 	}
 
-	// set command
 	cmdCfg := tgbotapi.NewSetMyCommands(
 		tgbotapi.BotCommand{
 			Command:     param.Help,
@@ -246,15 +240,10 @@ func (t *TelegramRobot) checkValid() bool {
 		}
 
 		t.ImageContent = t.GetPhotoContent()
-		// Telegram stickers cannot carry a caption, so a sticker on its own
-		// would have an empty prompt and never reach the model
 		if len(t.ImageContent) > 0 && strings.TrimSpace(t.Prompt) == "" &&
 			t.Update.Message.Sticker != nil {
 			t.Prompt = i18n.GetMessage("sticker_prompt", nil)
 		}
-		// a sticker that could not be converted (animated .tgs, video .webm,
-		// oversized or failed download) carries no text at all — hint
-		// instead of dropping the message silently
 		if t.Update.Message.Sticker != nil && len(t.ImageContent) == 0 &&
 			strings.TrimSpace(t.Prompt) == "" {
 			t.Robot.SendMsg(chatId, i18n.GetMessage("sticker_unsupported", nil), msgId, "", nil)
@@ -294,7 +283,6 @@ func (t *TelegramRobot) getMsgContent() string {
 	return content
 }
 
-// requestLLMAndResp request deepseek api
 func (t *TelegramRobot) requestLLM(content string) {
 	if t.handleCommandAndCallback() {
 		return
@@ -303,16 +291,12 @@ func (t *TelegramRobot) requestLLM(content string) {
 	t.sendChatMessage()
 }
 
-// executeLLM directly interact llm
 func (t *TelegramRobot) executeLLM() {
 	t.Robot.runLLM(t, "ogg_opus", false)
 }
 
-// sleepUtilNoLimit handle "Too Many Requests" error
 func (t *TelegramRobot) sleepUtilNoLimit(msgId int, err error) bool {
 	var apiErr *tgbotapi.Error
-	// telegram reports 429 as "Too Many Requests: retry after N", so the
-	// message must be matched by substring (or code), never by equality
 	if errors.As(err, &apiErr) &&
 		(apiErr.Code == http.StatusTooManyRequests || strings.Contains(apiErr.Message, "Too Many Requests")) {
 		waitTime := time.Duration(apiErr.RetryAfter) * time.Second
@@ -327,9 +311,7 @@ func (t *TelegramRobot) sleepUtilNoLimit(msgId int, err error) bool {
 	return false
 }
 
-// handleCommandAndCallback telegram command and callback function
 func (t *TelegramRobot) handleCommandAndCallback() bool {
-	// if it's command, directly
 	if t.Update.Message != nil && (t.Command != "" || t.Update.Message.IsCommand()) {
 		go t.handleCommand()
 		return true
@@ -349,7 +331,6 @@ func (t *TelegramRobot) handleCommandAndCallback() bool {
 	return false
 }
 
-// skipThisMsg check if msg trigger llm
 func (t *TelegramRobot) skipThisMsg() bool {
 	if t.Robot.cs.SkipCheck {
 		return false
@@ -382,7 +363,6 @@ func (t *TelegramRobot) skipThisMsg() bool {
 	return false
 }
 
-// handleCommand handle multiple commands
 func (t *TelegramRobot) handleCommand() {
 	defer func() {
 		if err := recover(); err != nil {
@@ -397,7 +377,6 @@ func (t *TelegramRobot) handleCommand() {
 	t.Robot.ExecCmd(t.Command, t.sendChatMessage, t.changeModel, t.changeType)
 }
 
-// sendChatMessage response chat command to telegram
 func (t *TelegramRobot) sendChatMessage() {
 	chatId, msgID, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
 	messageText := t.Prompt
@@ -409,7 +388,6 @@ func (t *TelegramRobot) sendChatMessage() {
 		t.Update.Message = new(tgbotapi.Message)
 	}
 
-	// Remove /chat and /chat@botUserName from the message
 	content := utils.ReplaceCommand(messageText, "/chat", t.Bot.Self.UserName)
 	t.Update.Message.Text = content
 	t.Prompt = content
@@ -425,7 +403,6 @@ func (t *TelegramRobot) sendChatMessage() {
 		return
 	}
 
-	// Reply to the chat content
 	t.Robot.TalkingPreCheck(func() {
 		t.executeLLM()
 	})
@@ -462,11 +439,9 @@ func (t *TelegramRobot) sendChoices(names []string) {
 	t.Robot.SendMsg(chatID, i18n.GetMessage("chat_mode", nil), msgID, tgbotapi.ModeMarkdown, &keyboard)
 }
 
-// sendHelpConfigurationOptions
 func (t *TelegramRobot) sendHelpConfigurationOptions() {
 	chatID, msgId, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
 
-	// create inline button
 	inlineKeyboard := tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
 			tgbotapi.NewInlineKeyboardButtonData("clear", "clear"),
@@ -486,7 +461,6 @@ func (t *TelegramRobot) sendHelpConfigurationOptions() {
 		msgId, tgbotapi.ModeMarkdown, &inlineKeyboard)
 }
 
-// handleCallbackQuery handle callback response
 func (t *TelegramRobot) handleCallbackQuery() {
 	defer func() {
 		if err := recover(); err != nil {
@@ -510,7 +484,6 @@ func (t *TelegramRobot) handleCallbackQuery() {
 	t.Robot.ExecCmd(t.Update.CallbackQuery.Data, nil, nil, nil)
 }
 
-// sendVideo send video to telegram
 func (t *TelegramRobot) sendVideo() {
 	t.Robot.TalkingPreCheck(func() {
 		chatId, replyToMessageID, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
@@ -559,10 +532,6 @@ func (t *TelegramRobot) sendVideo() {
 	})
 }
 
-// sendImg send img to telegram
-// editThinkingMsg replaces a "thinking" placeholder with the failure reason so
-// an aborted generation does not leave a dangling placeholder; if the edit is
-// rejected (e.g. text unchanged), fall back to a fresh reply.
 func (t *TelegramRobot) editThinkingMsg(chatId, msgId, text string) {
 	edit := tgbotapi.NewEditMessageText(int64(utils.ParseInt(chatId)), utils.ParseInt(msgId), text)
 	if _, err := t.Bot.Request(edit); err != nil {
@@ -684,7 +653,6 @@ func (t *TelegramRobot) sendMedia(mediaContent []byte, contentType, sType string
 	return nil
 }
 
-// ExecuteForceReply use force reply interact with user
 func (t *TelegramRobot) ExecuteForceReply() {
 	defer func() {
 		if err := recover(); err != nil {
@@ -707,9 +675,6 @@ func (t *TelegramRobot) ExecuteForceReply() {
 	case i18n.GetMessage("mcp_empty_content", nil):
 		t.Robot.sendMultiAgent(t.sendForceReply("mcp_empty_content"))
 	default:
-		// Replying to an ordinary bot message is not an answer to a ForceReply
-		// prompt. Without this fallback the switch matched nothing and the
-		// message was dropped silently, so replying to the bot never worked.
 		t.sendChatMessage()
 	}
 }
@@ -740,8 +705,6 @@ func (t *TelegramRobot) GetPhotoContent() []byte {
 		return nil
 	}
 
-	// static stickers are WebP images, convert them so the vision models can
-	// read them; animated (.tgs) and video (.webm) stickers are skipped
 	if t.Update.Message.Photo == nil {
 		if sticker := t.Update.Message.Sticker; sticker != nil {
 			return t.getStickerContent(sticker)
@@ -774,12 +737,7 @@ func (t *TelegramRobot) GetPhotoContent() []byte {
 	return photoContent
 }
 
-// getStickerContent downloads a static sticker and converts it to PNG.
-// Animated (.tgs) and video (.webm) stickers cannot be read by vision models,
-// so they are dropped with a warning instead of failing the whole message.
 func (t *TelegramRobot) getStickerContent(sticker *tgbotapi.Sticker) []byte {
-	// tgbotapi v5 has no IsVideo field, so video stickers are recognised from
-	// the downloaded bytes instead of from the message
 	if sticker.IsAnimated {
 		logger.WarnCtx(t.Robot.Ctx, "animated sticker not supported", "emoji", sticker.Emoji)
 		return nil
@@ -814,16 +772,11 @@ func (t *TelegramRobot) getStickerContent(sticker *tgbotapi.Sticker) []byte {
 	return pngContent
 }
 
-// isVideoSticker reports whether content is a WebM container, which is what
-// Telegram uses for video stickers. WebP files start with "RIFF" instead.
 func isVideoSticker(content []byte) bool {
 	return len(content) >= 4 && content[0] == 0x1A && content[1] == 0x45 &&
 		content[2] == 0xDF && content[3] == 0xA3
 }
 
-// GetDocumentContent downloads the document attachment of the message.
-// Known extensions keep their type, any other text-like file (e.g. .bat,
-// .diff) is accepted as plain text; binary files are rejected with a hint.
 func (t *TelegramRobot) GetDocumentContent() *param.DocInfo {
 	if t.Update.Message == nil || t.Update.Message.Document == nil {
 		return nil
@@ -883,9 +836,6 @@ func (t *TelegramRobot) sendForceReply(agentType string) func() {
 
 func ForceReply(chatId int64, msgId int, i18MsgId string, bot *tgbotapi.BotAPI) error {
 	if chatId == 0 {
-		// synthetic updates (e.g. cron replay with an unparseable target id)
-		// have no chat to reply to; Telegram would just answer
-		// "Bad Request: chat_id is empty"
 		return nil
 	}
 	msg := tgbotapi.NewMessage(chatId, i18n.GetMessage(i18MsgId, nil))
@@ -922,7 +872,6 @@ func (t *TelegramRobot) sendTextStream(messageChan *MsgChan) {
 					tgMsgInfo.ParseMode = ""
 					sendInfo, err = t.Bot.Send(tgMsgInfo)
 				} else {
-					// keep the retry's message id: later segments edit this message
 					sendInfo, err = t.Bot.Send(tgMsgInfo)
 				}
 				if err != nil {
@@ -936,7 +885,6 @@ func (t *TelegramRobot) sendTextStream(messageChan *MsgChan) {
 			updateMsg.ParseMode = parseMode
 			_, err := t.Bot.Send(updateMsg)
 			if err != nil {
-				// try again
 				if t.sleepUtilNoLimit(msgId, err) {
 					_, err = t.Bot.Send(updateMsg)
 				} else if strings.Contains(err.Error(), "can't parse entities") {
@@ -975,14 +923,12 @@ func (*TelegramRobot) platform() string { return param.Telegram }
 func (t *TelegramRobot) messageIDs() (chatID, msgID, userID string) {
 	if t.Update.Message != nil {
 		chatID = strconv.FormatInt(t.Update.Message.Chat.ID, 10)
-		// channel posts and some forwards carry no From
 		if t.Update.Message.From != nil {
 			userID = strconv.FormatInt(t.Update.Message.From.ID, 10)
 		}
 		msgID = strconv.Itoa(t.Update.Message.MessageID)
 	}
 	if t.Update.CallbackQuery != nil {
-		// Message is nil for inline-mode callbacks
 		if t.Update.CallbackQuery.Message != nil {
 			chatID = strconv.FormatInt(t.Update.CallbackQuery.Message.Chat.ID, 10)
 			msgID = strconv.Itoa(t.Update.CallbackQuery.Message.MessageID)
@@ -1021,20 +967,13 @@ func init() {
 	})
 }
 
-// telegramReactionEmoji maps turn statuses to reactions Telegram allows
-// bots to set (fixed whitelist; 👀/👍/😢 are all in it).
 var telegramReactionEmoji = map[string]string{
 	ReactionWorking: "👀",
 	ReactionOK:      "👍",
 	ReactionError:   "😢",
 }
 
-// react mirrors the turn state on the user's message. tgbotapi v5 predates
-// setMessageReaction, so the Bot API call goes over HTTP on the bot's own
-// client; failures only warn, the turn itself is unaffected.
 func (t *TelegramRobot) react(status string) {
-	// cron replays build synthetic messages without a message id; there is
-	// nothing to attach a reaction to then
 	if t.Update.Message == nil || t.Update.Message.MessageID == 0 || t.Bot == nil {
 		return
 	}
@@ -1072,13 +1011,10 @@ func (t *TelegramRobot) react(status string) {
 	}
 }
 
-// sendTyping keeps the chat's typing indicator alive while the LLM works.
 func (t *TelegramRobot) sendTyping() {
 	if t.Update.Message == nil || t.Bot == nil {
 		return
 	}
-	// Request (not Send): sendChatAction answers {"ok":true,"result":true},
-	// which Send cannot decode into tgbotapi.Message
 	if _, err := t.Bot.Request(tgbotapi.NewChatAction(t.Update.Message.Chat.ID, tgbotapi.ChatTyping)); err != nil {
 		logger.WarnCtx(t.Robot.Ctx, "send typing action fail", "err", err)
 	}

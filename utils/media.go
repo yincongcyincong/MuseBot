@@ -14,8 +14,6 @@ import (
 
 const MediaRootDir = "data/media"
 
-// SanitizeChatId keeps only path-safe characters so a chat id (or a
-// user-controlled web user id) can never escape its media folder.
 func SanitizeChatId(chatId string) string {
 	var b strings.Builder
 	for _, r := range chatId {
@@ -40,9 +38,6 @@ func IsMediaPath(p string) bool {
 	return strings.HasPrefix(p, MediaRootDir+"/")
 }
 
-// DecodeStoredImage turns a value stored in a record's answer/content column
-// back into raw image bytes. Records may hold a base64 data URI, a path under
-// data/media/, or a remote URL.
 func DecodeStoredImage(v string) ([]byte, error) {
 	switch {
 	case strings.HasPrefix(v, "data:image/"):
@@ -59,9 +54,6 @@ func DecodeStoredImage(v string) ([]byte, error) {
 	return DownloadFile(v)
 }
 
-// SaveMediaFile writes content into data/media/{folder}/ and returns the
-// relative path stored in db records. folder must already be sanitized
-// (see SanitizeChatId), origName may be empty.
 func SaveMediaFile(folder, origName string, content []byte, ext string) (string, error) {
 	ext = strings.TrimPrefix(strings.ToLower(ext), ".")
 	base := sanitizeFileBase(origName)
@@ -100,7 +92,6 @@ func sanitizeFileBase(name string) string {
 	return b.String()
 }
 
-// ReadMediaFile reads back a media file by its relative path stored in db.
 func ReadMediaFile(relPath string) ([]byte, error) {
 	if !IsMediaPath(relPath) || strings.Contains(relPath, "..") {
 		return nil, fmt.Errorf("invalid media path: %s", relPath)
@@ -108,8 +99,6 @@ func ReadMediaFile(relPath string) ([]byte, error) {
 	return os.ReadFile(GetAbsPath(relPath))
 }
 
-// StartMediaRetention launches the daily media cleanup goroutine.
-// days <= 0 disables cleanup.
 func StartMediaRetention(days int) {
 	if days <= 0 {
 		return
@@ -125,14 +114,11 @@ func StartMediaRetention(days int) {
 	}()
 }
 
-// RunMediaRetention deletes media files older than days, then removes the
-// empty conversation folders left behind.
 func RunMediaRetention(days int) {
 	if days <= 0 {
 		return
 	}
 	if _, err := os.Stat(MediaAbsDir()); err != nil {
-		// nothing stored yet
 		return
 	}
 
@@ -145,8 +131,6 @@ func RunMediaRetention(days int) {
 		}
 		if d.IsDir() {
 			if path != MediaAbsDir() {
-				// WalkDir yields parents before children, so reversing
-				// later removes leaf folders first.
 				folders = append(folders, path)
 			}
 			return nil
@@ -169,7 +153,6 @@ func RunMediaRetention(days int) {
 		return
 	}
 
-	// reversed: deepest first so emptied leaf folders can empty their parents
 	for i := len(folders) - 1; i >= 0; i-- {
 		entries, err := os.ReadDir(folders[i])
 		if err == nil && len(entries) == 0 {

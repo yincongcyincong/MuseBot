@@ -37,7 +37,6 @@ var (
 	sensitiveConfig = regexp.MustCompile(`(?i)(token|secret|password|passphrase|credential|db_conf|encoding_aes|cert|key_file|ca_file|crt_file|_ak$|_sk$)`)
 )
 
-// isAdminUser reports whether the user may run MuseBot configuration actions.
 func (r *RobotInfo) isAdminUser(userId string) bool {
 	if len(conf.BaseConfInfo.AdminUserIds) == 0 || conf.BaseConfInfo.AdminUserIds["0"] {
 		return false
@@ -45,10 +44,6 @@ func (r *RobotInfo) isAdminUser(userId string) bool {
 	return conf.BaseConfInfo.AdminUserIds[userId]
 }
 
-// executeConversationConfigAction runs a single configuration action. It is
-// exposed to the /task workflow through the bot_config tool; the admin gate
-// is enforced here so every entry path is protected. approve (when non-nil)
-// lets boundary expansions ask the triggering user first.
 func (r *RobotInfo) executeConversationConfigAction(action *param.ConversationConfigAction, userId string, approve llm.TaskApprovalFunc) (string, error) {
 	if action == nil {
 		return "", fmt.Errorf("empty action")
@@ -195,11 +190,6 @@ func setConversationConfigField(target interface{}, key string, value json.RawMe
 	return fmt.Errorf("unknown config key %q", key)
 }
 
-// coerceConfigValue repairs scalar type mismatches that models produce
-// frequently: booleans and numbers quoted as strings ("false", "10"), and
-// string fields receiving unquoted scalars (5, true). Values that do not
-// match the target kind are returned unchanged so the decoder reports the
-// original error.
 func coerceConfigValue(value json.RawMessage, kind reflect.Kind) json.RawMessage {
 	trimmed := bytes.TrimSpace(value)
 	if len(trimmed) == 0 {
@@ -233,7 +223,7 @@ func coerceConfigValue(value json.RawMessage, kind reflect.Kind) json.RawMessage
 		return json.RawMessage(text)
 	case reflect.String:
 		if trimmed[0] == '"' {
-			return value // already a JSON string
+			return value
 		}
 		var raw interface{}
 		if err := json.Unmarshal(trimmed, &raw); err != nil {
@@ -458,8 +448,6 @@ func (r *RobotInfo) executeSkillAction(action *param.ConversationConfigAction, a
 		}
 		return "created and loaded skill " + action.Name, nil
 	case "delete":
-		// deleting skill directories is destructive, so it always goes
-		// through the interactive approval flow
 		name := strings.TrimSpace(action.Name)
 		if approve == nil {
 			return "", fmt.Errorf("skill deletion requires user approval")
@@ -501,8 +489,6 @@ func (r *RobotInfo) executeConversationCommandAction(action *param.ConversationC
 	if err != nil {
 		return "", err
 	}
-	// an unapproved command triggers an interactive approval: the user can
-	// add it to the allowlist and run it right away
 	if !conf.IsCommandAllowed(executable) {
 		if approve == nil {
 			return "", fmt.Errorf("command %q is not allowed; add it to the startup allowlist (ALLOWED_COMMANDS or -allowed_commands) to permit it", action.Args[0])
@@ -596,12 +582,8 @@ func conversationFileRoot() (string, error) {
 	return filepath.EvalSymlinks(root)
 }
 
-// errConversationPathOutsideRoots marks paths outside every allowed root so
-// callers can offer an interactive approval to add the path as a new root.
 var errConversationPathOutsideRoots = errors.New("path must stay inside the allowed file operation roots")
 
-// conversationFileRoots returns the evaluated absolute sandbox roots: the
-// configured file root plus the roots approved at runtime.
 func conversationFileRoots() ([]string, error) {
 	configured := conf.AllowedPathRoots()
 	if len(configured) == 0 {
@@ -614,7 +596,6 @@ func conversationFileRoots() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		// the configured root is created on demand; runtime roots must exist
 		if index == 0 {
 			if err := os.MkdirAll(absoluteRoot, 0755); err != nil {
 				return nil, err
@@ -642,8 +623,6 @@ func secureConversationFilePath(path string, mustExist bool) (string, error) {
 	if !filepath.IsAbs(absolutePath) {
 		absolutePath = filepath.Join(roots[0], absolutePath)
 	}
-	// resolve symlinked ancestors (e.g. /var -> /private/var) before the
-	// prefix match; symlinks inside a root are still rejected below
 	evaluatedPath := utils.EvalExistingPathPrefix(absolutePath)
 	root := roots[0]
 	inside := false

@@ -113,7 +113,6 @@ func (d *DingRobot) checkValid() bool {
 		return false
 	}
 
-	// group need to at bot
 	atBot, err := d.GetMessageContent()
 	if err != nil {
 		logger.ErrorCtx(d.Robot.Ctx, "get message content error", "err", err)
@@ -223,8 +222,6 @@ func (d *DingRobot) GetMessageContent() (bool, error) {
 					break
 				}
 				if _, ok := cMap["downloadCode"].(string); ok {
-					// the download api is type-agnostic, sniff the bytes to
-					// tell images and documents apart
 					mediaContent, err := d.GetImageContent(accessToken, cMap)
 					if err != nil {
 						logger.WarnCtx(d.Robot.Ctx, "get media content fail", "err", err)
@@ -384,15 +381,9 @@ func (d *DingRobot) CreateDingInteractClient() (_result *dingtalkaiinteraction.C
 }
 
 func (d *DingRobot) GetAccessToken() (string, error) {
-	// the token is a process-wide cache shared by every ding robot instance;
-	// concurrent messages would otherwise race on the read-modify-write below
 	accessTokenMu.Lock()
 	defer accessTokenMu.Unlock()
 
-	// ExpiredTime is a future "valid until" stamp (set to now+ExpiresIn-300
-	// below): the cached token is only usable while that stamp is still ahead;
-	// the old `<` served the token while valid never cached it, then kept
-	// returning the expired one forever
 	if accessTokenInfo.ExpiredTime > time.Now().Unix() {
 		return accessTokenInfo.AccessToken, nil
 	}
@@ -431,7 +422,6 @@ func (d *DingRobot) UploadFileWithType(accessToken, fileType, filePath string, f
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 
-	// media 字段，上传文件内容
 	part, err := writer.CreateFormFile("media", filePath)
 	if err != nil {
 		return "", err

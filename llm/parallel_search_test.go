@@ -23,8 +23,6 @@ type searchRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f searchRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// The fixture replaces only the network transport. Production endpoint, headers,
-// MCP SDK, resolver, tool dispatcher and downstream result collection still run.
 func mockParallelSearch(t *testing.T, call func(http.ResponseWriter, *http.Request, map[string]interface{})) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,8 +35,6 @@ func mockParallelSearch(t *testing.T, call func(http.ResponseWriter, *http.Reque
 		var result interface{}
 		switch request["method"] {
 		case "server/discover":
-			// the official SDK probes SEP-2575 discover first; answering
-			// method-not-found makes it fall back to the legacy handshake below
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"jsonrpc": "2.0", "id": request["id"],
 				"error": map[string]interface{}{"code": -32601, "message": "method not found"},
@@ -77,7 +73,6 @@ func mockParallelSearch(t *testing.T, call func(http.ResponseWriter, *http.Reque
 	previous := conf.ToolsConfInfo.WebSearchProvider
 	conf.ToolsConfInfo.WebSearchProvider = "parallel"
 	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	// Deliberately hostile ambient keys must not be sent to the anonymous server.
 	t.Setenv("PARALLEL_API_KEY", "ambient-key-must-not-be-used")
 	t.Setenv("OPENAI_API_KEY", "ambient-model-key-must-not-be-used")
 }
@@ -129,8 +124,6 @@ func TestParallelSearchTaskDispatcher(t *testing.T) {
 		searchFixtureResponse(w, request, parallelResultsFixture, false)
 	})
 	a, b := newSearchTask(), newSearchTask()
-	// Different agents and follow-up searches in a run share identity. Independent
-	// and restarted research runs remain isolated, including interleaved calls.
 	for _, task := range []*LLMTaskReq{a, b, a, b, newSearchTask()} {
 		query := "first run"
 		if task == b {
@@ -161,7 +154,6 @@ func TestParallelSearchTaskDispatcher(t *testing.T) {
 		wg.Add(1)
 		go func(d *LLMTaskReq) {
 			defer wg.Done()
-			// Construction stays outside the goroutine; only execution is concurrent.
 			l := &LLM{Ctx: d.Ctx, searchSession: &d.searchSession}
 			if _, err := runSearchTool(d.Ctx, l, "concurrent"); err != nil {
 				t.Error(err)
@@ -199,8 +191,6 @@ func TestParallelSearchErrorsAndRetryIdentity(t *testing.T) {
 	task := newSearchTask()
 	for _, query := range []string{"quota", "http error", "rpc error", "malformed", "no URLs", "large"} {
 		state, err := runSearchTool(task.Ctx, searchTaskAgent(task), query)
-		// search failures are fed back to the LLM as the tool result instead of
-		// aborting the request, so the agent can adapt or report them
 		if err != nil {
 			t.Fatalf("%q returned unexpected error: %v", query, err)
 		}
@@ -244,7 +234,6 @@ func TestWebSearchDisabledAndInvalidProvider(t *testing.T) {
 	for _, provider := range []string{"disabled", "misspelled"} {
 		conf.ToolsConfInfo.WebSearchProvider = provider
 		state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "query")
-		// provider errors are fed back to the LLM instead of aborting the request
 		if err != nil {
 			t.Fatalf("%q search returned unexpected error: %v", provider, err)
 		}
@@ -296,7 +285,6 @@ func TestParallelSearchRejectsInvalidQueriesBeforeNetwork(t *testing.T) {
 	})
 	for _, query := range []string{"", "  ", strings.Repeat("界", 257)} {
 		state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), query)
-		// invalid queries are fed back to the LLM so it can retry with a corrected query
 		if err != nil {
 			t.Fatalf("invalid query %q returned unexpected error: %v", query, err)
 		}

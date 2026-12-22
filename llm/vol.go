@@ -23,7 +23,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// GenerateVolImg generate image
 func GenerateVolImg(ctx context.Context, prompt string, imageContent []byte) (string, int, error) {
 	start := time.Now()
 	metrics.APIRequestCount.WithLabelValues(conf.PhotoConfInfo.ModelVersion).Inc()
@@ -88,7 +87,6 @@ func GenerateVolImg(ctx context.Context, prompt string, imageContent []byte) (st
 	return data.Data.ImageUrls[0], param.ImageTokenUsage, nil
 }
 
-// GenerateVolVideo generate video
 func GenerateVolVideo(ctx context.Context, prompt string, imageContent []byte) (string, int, error) {
 	if prompt == "" {
 		logger.WarnCtx(ctx, "prompt is empty", "prompt", prompt)
@@ -223,8 +221,6 @@ func VolTTS(ctx context.Context, text, userId, encoding string) ([]byte, int, in
 
 	httpClient := utils.GetLLMProxyClient()
 
-	// rebuild the request per attempt: a consumed body would make the
-	// retries send an empty payload
 	resp, err := retryRequest(ctx, func() (*http.Response, error) {
 		req, err := http.NewRequest(http.MethodPost, url, bytes.NewBuffer(bodyStr))
 		if err != nil {
@@ -283,8 +279,6 @@ func GetVolClient() *arkruntime.Client {
 }
 
 func init() {
-	// Vol speech recognition authenticates with the audio app credentials
-	// instead of VolToken, so its recognizer lives in utils (see GetAvailRecType).
 	RegisterRecognizer(param.Vol, func(ctx context.Context, audioContent []byte) (string, int, error) {
 		text, err := utils.FileRecognize(ctx, audioContent)
 		return text, param.AudioTokenUsage, err

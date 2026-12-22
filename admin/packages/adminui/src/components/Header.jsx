@@ -38,7 +38,6 @@ export default function Header({ username = "USER", avatarUrl = "" }) {
 
     return (
         <header className="flex justify-between items-center px-6 py-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 shadow-lg z-1000">
-            {/* 左侧标题 */}
             <div className="text-xl font-bold text-white drop-shadow-md">
                 <a
                     href="https://github.com/yincongcyincong/MuseBot"
@@ -50,7 +49,6 @@ export default function Header({ username = "USER", avatarUrl = "" }) {
             </div>
 
             <div className="flex items-center space-x-4">
-                {/* 🌐 语言选择 */}
                 <div className="relative" ref={langRef}>
                     <button
                         onClick={() => setLangOpen(!langOpen)}
@@ -72,7 +70,6 @@ export default function Header({ username = "USER", avatarUrl = "" }) {
                         </svg>
                     </button>
 
-                    {/* 下拉语言菜单 */}
                     <div
                         className={`absolute right-0 mt-2 w-28 bg-white border border-gray-200 rounded shadow-lg
                                     transition-all duration-200 ease-in-out
@@ -93,7 +90,6 @@ export default function Header({ username = "USER", avatarUrl = "" }) {
                     </div>
                 </div>
 
-                {/* 用户菜单 */}
                 <div className="relative" ref={menuRef}>
                     <button
                         onClick={() => setMenuOpen(!menuOpen)}

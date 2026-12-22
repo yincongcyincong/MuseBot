@@ -97,7 +97,6 @@ func (r *RobotInfo) executeConversationCronAction(action *param.ConversationConf
 		if err != nil {
 			return "", err
 		}
-		// the id is what later delete/update calls need, so the model must see it
 		return fmt.Sprintf("created cron task %d (cron: %s, prompt: %s)", cronID, action.Cron, action.Prompt), nil
 	case "list":
 		crons, err := db.GetCronsByPage(1, 20, "", userId)
@@ -203,7 +202,6 @@ func (r *RobotInfo) setConversationCronStatus(id int64, enabled bool) (string, e
 	return fmt.Sprintf("cron task %d status set to %d", id, status), nil
 }
 
-// Remove the old entry before reading back the persisted command.
 func refreshCron(previous *db.Cron, enabled bool) error {
 	RemoveCronSchedule(previous)
 	if !enabled {

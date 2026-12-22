@@ -17,7 +17,6 @@ import (
 
 func TestCronLifecycle(t *testing.T) {
 	old := robot.Cron
-	// Do not start the scheduler. Inspect real entries without firing jobs.
 	robot.Cron = cron.New(cron.WithSeconds())
 	t.Cleanup(func() { robot.Cron = old })
 	call := func(h http.HandlerFunc, path string, body any, code int) any {

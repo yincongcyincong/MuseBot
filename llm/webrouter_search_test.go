@@ -15,8 +15,6 @@ import (
 
 const webRouterResultsFixture = `{"provider":"you-mcp","query":"first run","results":[{"url":"https://example.com/reference","title":"MCP reference","description":"Useful current information","content":"Longer page text","score":null,"published_date":null},{"url":"http://example.org/","title":"","description":"","content":"Page text only"},{"url":"javascript:alert(1)","title":"x"},{"url":"https://example.com/reference","title":"again"}],"answer":null,"cost_usd":0.0}`
 
-// TestWebRouterHelperProcess stands in for the webrouter command. It only acts
-// when the provider runs the test binary with the fake-webrouter marker.
 func TestWebRouterHelperProcess(t *testing.T) {
 	args := os.Args
 	for len(args) > 0 && args[0] != "fake-webrouter" {
@@ -103,8 +101,6 @@ func TestWebRouterSearchErrors(t *testing.T) {
 	}
 	for query, detail := range expected {
 		state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), query)
-		// search failures are fed back to the LLM as the tool result instead of
-		// aborting the request, so the agent can adapt or report them
 		if err != nil {
 			t.Fatalf("%q returned unexpected error: %v", query, err)
 		}

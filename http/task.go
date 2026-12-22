@@ -12,8 +12,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// GetTaskList 返回任务执行列表：内存 Registry 中运行中的任务置顶，
-// 之后接 task_runs 表里的历史快照（分页、按开始时间倒序）。
 func GetTaskList(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if !parseForm(w, r) {
@@ -37,7 +35,6 @@ func GetTaskList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 历史里可能混有刚结束、Registry 尚未淘汰的 run，按 run_id 去重
 	seen := make(map[string]bool, len(running))
 	for _, run := range running {
 		seen[run.RunId] = true
@@ -57,8 +54,6 @@ func GetTaskList(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// GetTaskRun 返回一次任务执行的完整快照（含步骤、事件与最终结果）：
-// 优先取内存 Registry（运行中），不存在再查历史表。
 func GetTaskRun(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	runId := r.URL.Query().Get("run_id")
@@ -74,7 +69,6 @@ func GetTaskRun(w http.ResponseWriter, r *http.Request) {
 
 	record, err := db.GetTaskRunByRunID(runId)
 	if err != nil {
-		// an unknown run_id (typo, or lost on restart) is not a server fault
 		if errors.Is(err, sql.ErrNoRows) {
 			utils.Failure(ctx, w, r, param.CodeParamError, "task run not found", nil)
 			return
@@ -86,8 +80,6 @@ func GetTaskRun(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, taskRunRecordView(record))
 }
 
-// taskRunRecordView 把 DB 记录转成与内存快照同构的视图：steps/events
-// 从 JSON 字符串解码成对象，前端拿到即可渲染。
 func taskRunRecordView(record *db.TaskRunRecord) map[string]interface{} {
 	return map[string]interface{}{
 		"run_id":       record.RunId,

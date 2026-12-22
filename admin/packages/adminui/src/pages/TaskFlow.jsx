@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from "react";
+import React, {useCallback, useEffect, useState} from "react";
 import {useSearchParams} from "react-router-dom";
 import BotSelector from "../components/BotSelector";
 import Toast from "../components/Toast";
@@ -6,11 +6,9 @@ import Pagination from "../components/Pagination.jsx";
 import {useTranslation} from "react-i18next";
 import ReactMarkdown from "react-markdown";
 
-// 状态机节点顺序（与后端 taskflow 保持一致）
 const STAGE_NODES = ["PLAN", "EXECUTE", "REFLECT", "SUMMARIZE"];
 const TERMINAL_STATES = ["DONE", "FAILED", "CANCELED"];
 
-// 状态 → 展示配置
 const STATE_STYLE = {
     PLAN: {label: "PLAN", color: "bg-blue-500", text: "text-blue-600"},
     EXECUTE: {label: "EXECUTE", color: "bg-indigo-500", text: "text-indigo-600"},
@@ -57,15 +55,13 @@ function formatDuration(start, end) {
     return `${Math.floor(secs / 60)}m${secs % 60}s`;
 }
 
-// 状态流转图：PLAN → EXECUTE → REFLECT (↔ 循环) → SUMMARIZE → 终态
 function FlowDiagram({run}) {
     const {t} = useTranslation();
     const state = run.state || "PLAN";
     const terminal = isTerminal(state);
-    // 已完成的阶段 = 流转到当前节点所经过的节点
     const currentIdx = STAGE_NODES.indexOf(state);
     const passed = (node) => {
-        if (terminal) return true; // 终态时全流程已走完
+        if (terminal) return true;
         const idx = STAGE_NODES.indexOf(node);
         return currentIdx >= 0 && idx < currentIdx;
     };
@@ -86,7 +82,6 @@ function FlowDiagram({run}) {
                         {i > 0 && (
                             <div className="flex flex-col items-center">
                                 {i === 2 && (
-                                    // REFLECT → PLAN 回环提示
                                     <span className="text-[10px] text-purple-500 mb-0.5">
                                         ↻ {t("taskflow_loop", {loop: run.loop || 1, max: run.max_loops || "-"})}
                                     </span>
@@ -107,7 +102,6 @@ function FlowDiagram({run}) {
                         </div>
                     </React.Fragment>
                 ))}
-                {/* 终态节点 */}
                 <div className="w-8 h-0.5 bg-gray-200"/>
                 <div
                     className={`w-16 h-16 rounded-full flex items-center justify-center text-xs font-bold ${
@@ -120,7 +114,6 @@ function FlowDiagram({run}) {
     );
 }
 
-// 计划步骤卡片
 function StepList({steps}) {
     const {t} = useTranslation();
     if (!steps || steps.length === 0) {
@@ -154,7 +147,6 @@ function StepList({steps}) {
     );
 }
 
-// 事件时间线（倒序显示最新在上）
 function EventTimeline({events}) {
     const {t} = useTranslation();
     if (!events || events.length === 0) {
@@ -187,73 +179,73 @@ function TaskFlow() {
     const [total, setTotal] = useState(0);
     const [running, setRunning] = useState([]);
     const [history, setHistory] = useState([]);
-    // 详情的 run_id 挂在 URL（?run=...）：刷新页面或直接打开链接仍停留在详情页，
-    // 浏览器返回键也能自然回到列表
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedRunId = searchParams.get("run");
     const [detail, setDetail] = useState(null);
     const [toast, setToast] = useState({show: false, message: "", type: "error"});
 
-    const pollTimer = useRef(null);
-
     const showToast = (message, type = "error") => setToast({show: true, message, type});
 
-    const fetchList = useCallback(async () => {
+    const fetchList = useCallback(async (signal) => {
         if (!botId) return;
         try {
             const params = new URLSearchParams({page, page_size: pageSize, id: botId});
-            const res = await fetch(`/bot/task/list?${params.toString()}`);
+            const res = await fetch(`/bot/task/list?${params.toString()}`, {signal});
             const data = await res.json();
+            if (signal.aborted) return;
             if (data.code !== 0) return showToast(data.message || t("request_error"));
             setRunning(data.data?.running || []);
             setHistory(data.data?.list || []);
             setTotal(data.data?.total || 0);
         } catch (err) {
+            if (signal.aborted) return;
             showToast(t("request_error") + ": " + err.message);
         }
     }, [botId, page, pageSize, t]);
 
-    const fetchDetail = useCallback(async (runId) => {
+    const fetchDetail = useCallback(async (runId, signal) => {
         if (!botId || !runId) return;
         try {
             const params = new URLSearchParams({run_id: runId, id: botId});
-            const res = await fetch(`/bot/task/get?${params.toString()}`);
+            const res = await fetch(`/bot/task/get?${params.toString()}`, {signal});
             const data = await res.json();
+            if (signal.aborted) return;
             if (data.code !== 0) return showToast(data.message || t("request_error"));
             setDetail(data.data);
         } catch (err) {
+            if (signal.aborted) return;
             showToast(t("request_error") + ": " + err.message);
         }
     }, [botId, t]);
 
-    // 列表加载 + 运行中 2s 轮询
     useEffect(() => {
-        if (botId !== null) fetchList();
-    }, [botId, page, pageSize]);
+        const controller = new AbortController();
+        fetchList(controller.signal);
+        return () => controller.abort();
+    }, [fetchList]);
+
+    const shouldPoll = running.length > 0 || (detail != null && !isTerminal(detail.state));
 
     useEffect(() => {
-        if (botId === null) return;
-        const hasRunning = running.length > 0 || (detail && !isTerminal(detail.state));
-        if (!hasRunning) return;
-        pollTimer.current = setInterval(() => {
-            fetchList();
-            if (selectedRunId) fetchDetail(selectedRunId);
+        if (botId === null || !shouldPoll) return;
+        const controller = new AbortController();
+        const timer = setInterval(() => {
+            fetchList(controller.signal);
+            if (selectedRunId) fetchDetail(selectedRunId, controller.signal);
         }, 2000);
-        return () => clearInterval(pollTimer.current);
-        // fetchList/fetchDetail must be deps: their identity changes with page,
-        // otherwise the interval keeps the stale closure and re-fetches the old page
-    }, [running.length, detail?.state, selectedRunId, fetchList, fetchDetail]);
+        return () => {
+            clearInterval(timer);
+            controller.abort();
+        };
+    }, [botId, shouldPoll, selectedRunId, fetchList, fetchDetail]);
 
-    // 详情加载。deps 必须含 botId：直接打开/刷新 ?run= 链接时，首次触发时
-    // botId 还是 null（fetchDetail 会短路），等 BotSelector 自动选中后再真正拉取
     useEffect(() => {
-        if (selectedRunId) {
-            setDetail(null);
-            if (botId !== null) fetchDetail(selectedRunId);
-        } else {
-            setDetail(null);
-        }
-    }, [selectedRunId, botId, fetchDetail]);
+        setDetail(null);
+        if (!selectedRunId) return;
+        const controller = new AbortController();
+        fetchDetail(selectedRunId, controller.signal);
+        return () => controller.abort();
+    }, [selectedRunId, fetchDetail]);
 
     const stateBadge = (state) => {
         const s = STATE_STYLE[state] || STATE_STYLE.PLAN;
@@ -269,7 +261,6 @@ function TaskFlow() {
 
     const openDetail = (runId) => setSearchParams(runId ? {run: runId} : {});
 
-    // ---------------- 详情视图 ----------------
     if (selectedRunId) {
         return (
             <div className="p-6 bg-gray-100 min-h-screen">
@@ -283,9 +274,6 @@ function TaskFlow() {
                     <h2 className="text-2xl font-bold text-gray-800">{t("taskflow_detail")}</h2>
                     {detail && stateBadge(detail.state)}
                     {!detail && <span className="text-sm text-gray-400">{t("taskflow_loading")}</span>}
-                    {/* 详情视图也要渲染 BotSelector：直接打开/刷新 ?run= 链接时，
-                        只有它能（通过缓存）初始化 botId，否则详情请求永远发不出去。
-                        切换 bot 不清 run 参数，避免初始化时的自动选中把用户弹回列表 */}
                     <div className="w-72 ml-auto">
                         <BotSelector
                             value={botId}
@@ -299,7 +287,6 @@ function TaskFlow() {
 
                 {detail && (
                     <div className="space-y-4">
-                        {/* 用户请求 */}
                         <div className="bg-white rounded-lg shadow p-4">
                             <div className="text-xs text-gray-400 mb-1">
                                 {t("taskflow_request")} · {detail.user_id} · {formatTime(detail.started_at)}
@@ -308,23 +295,19 @@ function TaskFlow() {
                             <div className="text-gray-800 whitespace-pre-wrap break-words">{detail.content}</div>
                         </div>
 
-                        {/* 流程图 */}
                         <FlowDiagram run={detail}/>
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            {/* 计划步骤 */}
                             <div className="bg-white rounded-lg shadow p-4">
                                 <h3 className="font-bold text-gray-700 mb-3">{t("taskflow_plan")}</h3>
                                 <StepList steps={detail.plan}/>
                             </div>
-                            {/* 事件时间线 */}
                             <div className="bg-white rounded-lg shadow p-4">
                                 <h3 className="font-bold text-gray-700 mb-3">{t("taskflow_events")}</h3>
                                 <EventTimeline events={detail.events}/>
                             </div>
                         </div>
 
-                        {/* 最终结果 / 错误信息 */}
                         {detail.final_result && (
                             <div className="bg-white rounded-lg shadow p-4">
                                 <h3 className="font-bold text-gray-700 mb-3">{t("taskflow_final_result")}</h3>
@@ -345,7 +328,6 @@ function TaskFlow() {
         );
     }
 
-    // ---------------- 列表视图 ----------------
     return (
         <div className="p-6 bg-gray-100 min-h-screen">
             {toast.show && (
@@ -366,7 +348,6 @@ function TaskFlow() {
                 </div>
             </div>
 
-            {/* 运行中 */}
             <div className="bg-white rounded-lg shadow mb-6 overflow-x-auto">
                 <div className="px-4 py-3 border-b border-gray-100 font-semibold text-gray-700 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"/>
@@ -407,7 +388,6 @@ function TaskFlow() {
                 </table>
             </div>
 
-            {/* 历史 */}
             <div className="bg-white rounded-lg shadow overflow-x-auto">
                 <div className="px-4 py-3 border-b border-gray-100 font-semibold text-gray-700">
                     {t("taskflow_history")}

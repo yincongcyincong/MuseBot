@@ -15,9 +15,6 @@ import (
 
 const webRouterExtractFixture = `{"provider":"jina","documents":[{"url":"https://example.com/article","title":"Example article","content":"# Example article\n\nThe full page text.","format":"markdown","status_code":200}],"failures":[],"cost_usd":0.0}`
 
-// TestWebRouterExtractHelperProcess stands in for `webrouter extract`. It only
-// acts when the reader runs the test binary with the fake-webrouter-extract
-// marker.
 func TestWebRouterExtractHelperProcess(t *testing.T) {
 	args := os.Args
 	for len(args) > 0 && args[0] != "fake-webrouter-extract" {
@@ -120,7 +117,6 @@ func TestWebRouterReadErrors(t *testing.T) {
 	}
 	for pageURL, detail := range expected {
 		state, err := runReadTool(context.Background(), searchTaskAgent(newSearchTask()), pageURL)
-		// a failed read is fed back to the model, which still has the snippets
 		if err != nil {
 			t.Fatalf("%q returned unexpected error: %v", pageURL, err)
 		}
@@ -151,7 +147,6 @@ func TestWebRouterReadRejectsURLsBeforeRunning(t *testing.T) {
 			t.Fatalf("%q was not refused before running the command: %+v", pageURL, state.Results)
 		}
 	}
-	// a public URL does reach the command
 	state, _ := runReadTool(context.Background(), searchTaskAgent(newSearchTask()), "https://example.com/page")
 	if !strings.Contains(state.Results[0].Content, "pip install webrouter") {
 		t.Fatalf("public URL did not reach the command: %+v", state.Results)

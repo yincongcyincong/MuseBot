@@ -76,8 +76,6 @@ func NewComWechatRobot(event contract.EventInterface) *ComWechatRobot {
 		msg := &serverModel.MessageText{}
 		err := event.ReadMessage(msg)
 		if err != nil {
-			// c.Robot is still nil here (the caller assigns it after this
-			// constructor returns), so log without a robot context
 			logger.Error("ComWechatRobot", "err", err)
 			return nil
 		}

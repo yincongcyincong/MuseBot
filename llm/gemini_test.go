@@ -43,14 +43,12 @@ func TestGenerateGeminiVideo_InvalidPrompt(t *testing.T) {
 }
 
 func TestInteractionStepError(t *testing.T) {
-	// nil response and empty steps carry no error
 	assert.NoError(t, interactionStepError(nil))
 	assert.NoError(t, interactionStepError(&operations.CreateInteractionResponse{}))
 	assert.NoError(t, interactionStepError(&operations.CreateInteractionResponse{
 		Interaction: &interactions.Interaction{},
 	}))
 
-	// a failed model-output step surfaces the server's message
 	res := &operations.CreateInteractionResponse{
 		Interaction: &interactions.Interaction{Steps: []interactions.Step{{
 			ModelOutputStep: &interactions.ModelOutputStep{
@@ -63,7 +61,6 @@ func TestInteractionStepError(t *testing.T) {
 		assert.Contains(t, err.Error(), "quota exceeded")
 	}
 
-	// an error step without a message still fails explicitly
 	res.Interaction.Steps[0].ModelOutputStep.Error.Message = nil
 	err = interactionStepError(res)
 	if assert.Error(t, err) {

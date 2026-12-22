@@ -1,5 +1,5 @@
 import {useEffect} from "react";
-import {useUser} from "../context/UserContext.jsx";
+import {useUser} from "../context/useUser.js";
 
 export function useAuthCheck() {
     const {setUser} = useUser();

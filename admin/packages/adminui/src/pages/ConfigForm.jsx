@@ -15,24 +15,31 @@ function ConfigForm({ botId }) {
     };
 
     useEffect(() => {
-        fetchConfig();
-    }, []);
+        const controller = new AbortController();
+        const { signal } = controller;
 
-    const fetchConfig = async () => {
-        try {
-            const res = await fetch(`/bot/conf/get?id=${botId}`);
-            const data = await res.json();
-            if (data.code !== 0) {
-                showToast(data.message || "Failed to fetch config");
-                return;
+        async function fetchConfig() {
+            setLoading(true);
+            setConfigData(null);
+            try {
+                const res = await fetch(`/bot/conf/get?id=${botId}`, { signal });
+                const data = await res.json();
+                if (signal.aborted) return;
+                if (data.code !== 0) {
+                    showToast(data.message || "Failed to fetch config");
+                    return;
+                }
+                setConfigData(data.data);
+            } catch (err) {
+                if (!signal.aborted) showToast("Request error: " + err.message);
+            } finally {
+                if (!signal.aborted) setLoading(false);
             }
-            setConfigData(data.data);
-        } catch (err) {
-            showToast("Request error: " + err.message);
-        } finally {
-            setLoading(false);
         }
-    };
+
+        fetchConfig();
+        return () => controller.abort();
+    }, [botId]);
 
     const handleChange = (section, key, value) => {
         setConfigData((prev) => ({

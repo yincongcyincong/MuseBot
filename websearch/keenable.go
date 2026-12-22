@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// Keenable Search API: https://docs.keenable.ai/api-reference/search
 const (
 	keenableSearchURL       = "https://api.keenable.ai/v1/search"
 	keenablePublicSearchURL = "https://api.keenable.ai/v1/search/public"
@@ -47,8 +46,6 @@ var keenable = httpProvider{
 	statusError: keenableSearchError,
 }
 
-// keenableSearchError names the documented failures (https://docs.keenable.ai/errors)
-// and keeps the API's own message for the rest.
 func keenableSearchError(req *http.Request, status int, content []byte) error {
 	var body struct {
 		Message string `json:"message"`

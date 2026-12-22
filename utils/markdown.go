@@ -9,26 +9,21 @@ import (
 	"github.com/yincongcyincong/MuseBot/logger"
 )
 
-// MediaItem struct holds the information for an extracted media link.
 type MediaItem struct {
 	URL     string
 	Content []byte
 }
 
 type ContentBlock struct {
-	Type    string    // "text" or "image" or "video"
-	Content string    // For Type="text"
-	Media   MediaItem // For Type="media"
+	Type    string
+	Content string
+	Media   MediaItem
 }
 
-// 假设 isVideoURL 是一个外部函数
 func isVideoURL(url string) bool {
-	// 简单的判断逻辑，可根据实际需求调整
 	return strings.HasSuffix(url, ".mp4") || strings.HasSuffix(url, ".webm") || strings.HasSuffix(url, ".mov")
 }
 
-// mediaRegex 仅匹配 Markdown 图像格式：![描述文字](URL)
-// 捕获组 1 (.+?) 用于提取干净的 URL。
 var mediaRegex = regexp.MustCompile(
 	`!\[.*?\]\((.+?)\)`,
 )
@@ -39,7 +34,6 @@ func ExtractContentBlocks(ctx context.Context, sourceText string, textFunc func(
 
 	lastIndex := 0
 
-	// 刷新文本块的辅助函数（保留所有原始字符）
 	flushText := func(text string) {
 		if text != "" {
 			for _, line := range textFunc(text) {
@@ -111,11 +105,9 @@ func ExtractContentBlocks(ctx context.Context, sourceText string, textFunc func(
 			})
 		}
 
-		// 更新起始位置到整个匹配的末尾，从而跳过描述文字和 Markdown 语法
 		lastIndex = matchEnd
 	}
 
-	// 4. **提取末尾剩余的文本块**
 	textAfter := sourceText[lastIndex:]
 	flushText(textAfter)
 

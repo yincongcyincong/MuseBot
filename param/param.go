@@ -13,21 +13,17 @@ const (
 	Vol    = "vol"
 	Aliyun = "aliyun"
 
-	Gemini = "gemini"
-	// Gemini 4 系列
-	ModelGemini4Carbon string = "gemini-4-carbon"
-	ModelGemini4Argon  string = "gemini-4-argon"
-	// Gemini 3.x 系列
+	Gemini                        = "gemini"
+	ModelGemini4Carbon     string = "gemini-4-carbon"
+	ModelGemini4Argon      string = "gemini-4-argon"
 	ModelGemini38Flash     string = "gemini-3.8-flash"
 	ModelGemini36Flash     string = "gemini-3.6-flash"
 	ModelGemini35FlashLite string = "gemini-3.5-flash-lite"
 	ModelGemini31Pro       string = "gemini-3.1-pro-preview"
 	ModelGemini30Flash     string = "gemini-3-flash-preview"
-	// 2.5 系列已被官方标记弃用（2026-12-01 起自动路由到新模型），保留兼容存量配置
-	ModelGemini25Pro   string = "gemini-2.5-pro"
-	ModelGemini25Flash string = "gemini-2.5-flash"
+	ModelGemini25Pro       string = "gemini-2.5-pro"
+	ModelGemini25Flash     string = "gemini-2.5-flash"
 
-	// Gemini 向量模型（现行；旧 embedding-001 已下线）
 	ModelGeminiEmbedding001 string = "gemini-embedding-001"
 
 	OpenAi = "openai"
@@ -42,9 +38,6 @@ const (
 )
 
 const (
-	// 火山方舟现行模型。旧的 seed-1.6 / doubao-1.5 / deepseek-r1 快照版已按
-	// 第 6–10 批下线公告于 2026-03 至 2026-11 间全部 EOS，官方迁移目标如下：
-	// https://ark.volcengine.com/region:cn-beijing/docs/model-deprecation-notice
 	DoubaoSeed20Lite  = "doubao-seed-2-0-lite-260428"
 	DoubaoSeed20Mini  = "doubao-seed-2-0-mini-260428"
 	DoubaoSeed21Lite  = "doubao-seed-2-1-lite-260915"
@@ -61,7 +54,6 @@ const (
 	ModelDeepSeekR1Qwen32bQ = "deepseek-r1-distill-qwen-32b"
 	ModelDeepSeekR1Qwen7bQ  = "deepseek-r1-distill-qwen-7b"
 
-	// DeepSeek 官方 API 现行模型（V4 系列；deepseek-chat/reasoner 为旧别名）
 	ModelDeepseekFlash = "deepseek-flash"
 	ModelDeepseekV4Pro = "deepseek-v4-pro"
 
@@ -93,8 +85,6 @@ const (
 	ModelImageGPT26Sunburst = "gpt-image-2.6-sunburst"
 	ModelImageGPT26Flare    = "gpt-image-2.6-flare"
 
-	// OpenAI speech/transcription models: tts-1 retires on 2027-01-06 and
-	// whisper-1 on 2027-02-26 (https://developers.openai.com/api/docs/deprecations)
 	ModelGPTRealtime21Mini = "gpt-realtime-2.1-mini"
 	ModelGPTTranscribe     = "gpt-transcribe"
 
@@ -168,18 +158,15 @@ var (
 	}
 
 	GeminiModels = map[string]bool{
-		// Gemini 4
-		ModelGemini4Carbon: true,
-		ModelGemini4Argon:  true,
-		// Gemini 3.x
+		ModelGemini4Carbon:     true,
+		ModelGemini4Argon:      true,
 		ModelGemini38Flash:     true,
 		ModelGemini36Flash:     true,
 		ModelGemini35FlashLite: true,
 		ModelGemini31Pro:       true,
 		ModelGemini30Flash:     true,
-		// 2.5 legacy（2026-12-01 起自动路由）
-		ModelGemini25Pro:   true,
-		ModelGemini25Flash: true,
+		ModelGemini25Pro:       true,
+		ModelGemini25Flash:     true,
 	}
 
 	GeminiRecModels = map[string]bool{
@@ -188,9 +175,8 @@ var (
 		ModelGemini38Flash:     true,
 		ModelGemini36Flash:     true,
 		ModelGemini35FlashLite: true,
-		// 2.5 legacy
-		ModelGemini25Pro:   true,
-		ModelGemini25Flash: true,
+		ModelGemini25Pro:       true,
+		ModelGemini25Flash:     true,
 	}
 
 	GeminiTTSModels = map[string]bool{
@@ -198,8 +184,6 @@ var (
 		Gemini38FlashLiteTTS: true,
 	}
 
-	// Vol whitelists hold only current Ark models; retired snapshots fall back
-	// to the defaults in utils.GetUsing*Model (batch 6-10 deprecations)
 	VolImageModels = map[string]bool{
 		DoubaoSeed20Lite: true,
 	}
@@ -240,44 +224,22 @@ var (
 		Qwen3TTSFlash: true,
 	}
 
-	//OpenAIImageModels = map[string]bool{
-	//	ModelImageGPT26Sunburst: true,
-	//	ModelImageGPT26Flare:    true,
-	//}
-	//
-	//OpenAiRecModels = map[string]bool{
-	//	ModelGPTTranscribe: true,
-	//}
-	//
-
-	// OpenAI shut gpt-image-1 down on 2026-10-23 and retires gpt-image-1.5
-	// on 2026-12-01. Map the retired names to the recommended replacement so
-	// user configs stored before the shutdown keep working.
-	// https://developers.openai.com/api/docs/deprecations
 	DeprecatedOpenAIImageModels = map[string]string{
 		"gpt-image-1":   ModelImageGPT26Sunburst,
 		"gpt-image-1.5": ModelImageGPT26Sunburst,
 	}
 
-	// Retired or retiring OpenAI speech models (tts-1 family shuts down on
-	// 2027-01-06) map to the recommended replacement gpt-realtime-2.1-mini.
 	DeprecatedOpenAITTSModels = map[string]string{
 		"tts-1":           ModelGPTRealtime21Mini,
 		"tts-1-hd":        ModelGPTRealtime21Mini,
 		"gpt-4o-mini-tts": ModelGPTRealtime21Mini,
 	}
 
-	// Former OpenAI/ChatAnyWhere default text models map to their
-	// replacement (gpt-4o family retires on 2027-01-14; chatgpt-4o-latest
-	// already shut down on 2026-02-17). Custom relay model names not listed
-	// here are passed through untouched.
 	DeprecatedOpenAITxtModels = map[string]string{
 		"gpt-4o-mini":       ModelGPT6Luna,
 		"gpt-4o":            ModelGPT6Luna,
 		"chatgpt-4o-latest": ModelGPT6Luna,
 	}
-	// gemini-omni-1.1-flash shut down on 2026-12-03; stored configs fall back
-	// to gemini-omni-1.2-flash. https://ai.google.dev/gemini-api/docs/deprecations
 	GeminiVideoModels = map[string]bool{
 		GeminiVideoOmni12Flash: true,
 	}
@@ -290,21 +252,17 @@ var (
 	}
 
 	DeepseekModels = map[string]bool{
-		// V4 现行模型
-		ModelDeepseekFlash: true,
-		ModelDeepseekV4Pro: true,
-		// 旧别名，仍被 API 接受
+		ModelDeepseekFlash:        true,
+		ModelDeepseekV4Pro:        true,
 		deepseek.DeepSeekChat:     true,
 		deepseek.DeepSeekReasoner: true,
 	}
 
 	VolModels = map[string]bool{
-		// doubao Seed 2.x
 		DoubaoSeed21Lite: true,
 		DoubaoSeed20Lite: true,
 		DoubaoSeed20Mini: true,
 
-		// 方舟托管的 DeepSeek
 		DeepseekV41Flash:  true,
 		DeepseekV4FlashGA: true,
 	}
@@ -317,13 +275,10 @@ var (
 		qwen.QwenMax1201:        true,
 		qwen.QwenMaxLongContext: true,
 
-		// multi-modal model.
 		qwen.QwenVLPlus:     true,
 		qwen.QwenVLMax:      true,
 		qwen.QwenAudioTurbo: true,
 
-		// Aliyun-hosted DeepSeek entries kept as literals; their availability
-		// is tracked by DashScope, not the Volcano Ark deprecation batches
 		"deepseek-r1-250528": true,
 		ModelDeepSeekR1:      true,
 		ModelDeepseekV3:      true,
@@ -376,7 +331,6 @@ type ContextState struct {
 	UseRecord bool
 }
 
-// DocInfo carries a chat document received from an IM platform.
 type DocInfo struct {
 	FileName string
 	Content  []byte

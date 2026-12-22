@@ -71,7 +71,7 @@
 主 API 服务**没有**对应的 HTTP 接口。修改用户模式（mode）的方式：
 
 * 用户在聊天中发送 `/mode` 命令自行切换（见 README 命令列表）；
-* 或由管理员在管理平台操作（`http://<host>:18080`，见[管理平台文档](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md)）——管理平台路由为
+* 或由管理员在管理平台操作（`http://127.0.0.1:18080`，见[管理平台文档](admin_ZH.md)）——管理平台路由为
   admin 端口的 `POST /bot/user/mode/update?userId={id}&mode={mode}`，需要管理员登录会话。
 
 ---

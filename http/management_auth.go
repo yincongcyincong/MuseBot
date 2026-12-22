@@ -14,8 +14,6 @@ func requireManagementAccess(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// Trust the direct peer only. Require a local Host and reject browser
-		// cross-origin requests to keep local management inaccessible to websites.
 		peer, _, _ := net.SplitHostPort(r.RemoteAddr)
 		host := r.Host
 		if name, _, err := net.SplitHostPort(host); err == nil {

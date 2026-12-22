@@ -16,8 +16,6 @@ func GetCrtClient(bot *db.Bot) *http.Client {
 	return newCrtClient(bot, time.Minute)
 }
 
-// Streaming responses inherit cancellation from the incoming request, while
-// connection establishment and response headers retain bounded timeouts.
 func GetSSECrtClient(bot *db.Bot) *http.Client {
 	return newCrtClient(bot, 0)
 }
@@ -43,14 +41,12 @@ func newCrtClient(bot *db.Bot, timeout time.Duration) *http.Client {
 			return client
 		}
 
-		// Load CA cert from memory into cert pool
 		caCertPool := x509.NewCertPool()
 		if ok := caCertPool.AppendCertsFromPEM([]byte(bot.CaFile)); !ok {
 			logger.Error("Failed to append CA certificate to pool")
 			return client
 		}
 
-		// TLS config with mTLS
 		tlsConfig := &tls.Config{
 			Certificates: []tls.Certificate{clientCert},
 			RootCAs:      caCertPool,

@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
-
-const UserContext = createContext(null);
+import React, { useState, useEffect } from "react";
+import { UserContext } from "./useUser.js";
 
 export function UserProvider({ children }) {
     const [user, setUser] = useState(null);
@@ -10,7 +9,7 @@ export function UserProvider({ children }) {
         async function checkAuth() {
             try {
                 const response = await fetch("/user/me", {
-                    credentials: "include", // 确保发送 cookie
+                    credentials: "include",
                 });
 
                 if (response.ok) {
@@ -40,12 +39,4 @@ export function UserProvider({ children }) {
             {!isLoading && children}
         </UserContext.Provider>
     );
-}
-
-export function useUser() {
-    const context = useContext(UserContext);
-    if (!context) {
-        throw new Error("useUser must be used within a UserProvider");
-    }
-    return context;
 }

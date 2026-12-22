@@ -180,8 +180,6 @@ func SlackMessageHandler(message *slackevents.MessageEvent) {
 }
 
 func (s *SlackRobot) checkValid() bool {
-	// group need at bot: in channels a message WITHOUT the mention is chatter
-	// and must be ignored — the mention itself is what makes it valid
 	atRobot := fmt.Sprintf("<@%s>", slackUserId)
 	if (strings.HasPrefix(s.Event.Channel, "C") || strings.HasPrefix(s.Event.Channel, "G")) &&
 		!strings.Contains(s.Event.Text, atRobot) {
@@ -205,7 +203,6 @@ func (s *SlackRobot) getMessageContent() bool {
 			}
 
 		case "audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4":
-			// 下载音频
 			s.VoiceContent, err = s.downloadSlackFile(file.URLPrivateDownload)
 			if err != nil {
 				logger.ErrorCtx(s.Robot.Ctx, "download audio failed", "err", err)
@@ -219,8 +216,6 @@ func (s *SlackRobot) getMessageContent() bool {
 			}
 
 		default:
-			// any other shared file (pdf, txt, csv, html, and text-like
-			// files with other extensions such as .bat/.diff) is a document
 			docContent, err := s.downloadSlackFile(file.URLPrivateDownload)
 			if err != nil {
 				logger.ErrorCtx(s.Robot.Ctx, "download document failed", "err", err)
@@ -467,15 +462,12 @@ func init() {
 	})
 }
 
-// slackReactionEmoji maps turn statuses to Slack reaction names.
 var slackReactionEmoji = map[string]string{
 	ReactionWorking: "eyes",
 	ReactionOK:      "+1",
 	ReactionError:   "cry",
 }
 
-// react mirrors the turn state on the user's message. Slack exposes no bot
-// typing indicator, so SlackRobot only implements Reactor, not Typer.
 func (s *SlackRobot) react(status string) {
 	if s.Event == nil || s.Event.TimeStamp == "" || s.Client == nil {
 		return

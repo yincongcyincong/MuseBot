@@ -10,11 +10,7 @@ import (
 )
 
 type RagConf struct {
-	EmbeddingType string `json:"embedding_type"`
-	// EmbeddingModel overrides the embedder's default model. Empty keeps the
-	// provider default: gemini -> gemini-embedding-001, openai -> text-embedding-ada-002.
-	// Changing it on an existing collection requires re-importing the knowledge
-	// base: vectors from different models (or dimensions) are not comparable.
+	EmbeddingType  string `json:"embedding_type"`
 	EmbeddingModel string `json:"embedding_model"`
 	KnowledgePath  string `json:"knowledge_path"`
 	VectorDBType   string `json:"vector_db_type"`

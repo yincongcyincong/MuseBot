@@ -20,9 +20,7 @@ import (
 const (
 	taskCommandMaxOutputBytes = 16 << 10
 	taskCommandMaxTimeoutSec  = 600
-	// after the timeout kills the shell, pip/npm grandchildren keep the stdout
-	// pipe open; WaitDelay bounds how long Run waits for the pipe to close
-	taskCommandKillGrace = 10 * time.Second
+	taskCommandKillGrace      = 10 * time.Second
 )
 
 type taskShellResult struct {
@@ -45,9 +43,6 @@ func (l *LLM) executeTaskShellTool(ctx context.Context, property map[string]inte
 		return "", err
 	}
 
-	// a command outside the allowlist triggers an interactive approval: the
-	// user can add it to the allowlist and run it right away, so no startup
-	// configuration is required
 	boundaryApproved := false
 	if !conf.IsCommandAllowed(executable) {
 		detail := fmt.Sprintf("command %q is not in the allowlist; approving adds it to the allowlist and runs it now: argv %s",
@@ -77,7 +72,6 @@ func (l *LLM) executeTaskShellTool(ctx context.Context, property map[string]inte
 		return "", errors.New("command timeout must be positive")
 	}
 
-	// the boundary approval above already confirmed this exact argv
 	if !boundaryApproved {
 		detail := fmt.Sprintf("argv %s; timeout %ds", formatTaskCommandArgs(args), timeout)
 		approved, err := requestTaskToolApproval(ctx, l, "shell", relativeCwd, detail)
@@ -97,8 +91,6 @@ func (l *LLM) executeTaskShellTool(ctx context.Context, property map[string]inte
 	command.Dir = workingDir
 	command.Stdout = &stdout
 	command.Stderr = &stderr
-	// the timeout only kills the direct child shell; grandchildren inherit the
-	// stdout pipe and would block Wait forever without this grace bound
 	command.WaitDelay = taskCommandKillGrace
 	runErr := command.Run()
 
@@ -192,8 +184,6 @@ func formatTaskCommandOutput(stdout, stderr []byte) string {
 		return string(output)
 	}
 
-	// keep head and tail, each cut on a rune boundary so multi-byte
-	// characters are not split in half
 	prefix := utils.TruncateUTF8(string(output), taskCommandMaxOutputBytes/2)
 	suffix := utils.TruncateUTF8Tail(string(output), taskCommandMaxOutputBytes/2)
 	return string(bytes.Join([][]byte{
@@ -229,8 +219,6 @@ func minInt(left, right int) int {
 	return right
 }
 
-// errTaskPathOutsideRoots reports that the requested path is not inside any
-// allowed sandbox root; callers may offer an interactive approval to add it.
 var errTaskPathOutsideRoots = errors.New("file path is outside the allowed sandbox roots")
 
 func taskFilePath(pathInput string) (string, string, error) {
@@ -244,8 +232,6 @@ func taskFilePath(pathInput string) (string, string, error) {
 		return "", "", errors.New("task file sandbox is not configured")
 	}
 
-	// pick the root the path belongs to; relative inputs always use the first
-	// (configured) root
 	rootIndex := 0
 	relativePath := ""
 	if filepath.IsAbs(pathInput) {
@@ -277,7 +263,6 @@ func taskFilePath(pathInput string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	// the configured root is created on demand; runtime-approved roots must exist
 	if rootIndex == 0 {
 		if err := os.MkdirAll(absoluteRoot, 0o700); err != nil {
 			return "", "", err
@@ -306,8 +291,6 @@ func taskFilePath(pathInput string) (string, string, error) {
 	return current, relativePath, nil
 }
 
-// pathWithinRoot reports whether absolute path lies under root and returns
-// the path relative to the root.
 func pathWithinRoot(absolutePath, root string) (string, bool) {
 	absoluteRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -317,9 +300,6 @@ func pathWithinRoot(absolutePath, root string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	// resolve symlinked ancestors of the input (e.g. /var -> /private/var)
-	// before the prefix match; symlinks inside the root are still rejected by
-	// the segment walk in taskFilePath
 	evaluatedInput := utils.EvalExistingPathPrefix(absolutePath)
 	for _, candidate := range []string{absolutePath, evaluatedInput} {
 		if candidate == evaluatedRoot {

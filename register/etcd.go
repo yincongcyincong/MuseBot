@@ -81,7 +81,6 @@ func StartEtcdRegister() {
 
 			cli.Close()
 
-			// 如果 keepalive 挂了，3 秒后重试注册
 			if !keepAliveOK {
 				time.Sleep(3 * time.Second)
 			}

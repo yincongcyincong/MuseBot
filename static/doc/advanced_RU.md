@@ -31,14 +31,16 @@ go run main.go -telegram_bot_token=your-telegram-token \
 Запуск в Docker:
 
 ```sh
-docker run -d -v /home/user/data:/app/data \
+docker run -d -v musebot-data:/app/data \
   -e TELEGRAM_BOT_TOKEN="your-telegram-token" \
   -e TYPE="openai" \
   -e OPENAI_TOKEN="sk-xxx" \
   -e CUSTOM_URL="https://open.bigmodel.cn/api/paas/v4" \
   -e DEFAULT_MODEL="glm-4.6" \
-  -p 36060:36060 -p 18080:18080 --name my-bot jackyin0822/musebot:latest
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 --name my-bot jackyin0822/musebot:latest
 ```
+
+Для удалённого доступа и обновления см. [Безопасное развёртывание](../../README_RU.md#безопасное-развёртывание).
 
 ### Популярные сторонние сервисы
 
@@ -73,12 +75,11 @@ docker run -d -v /home/user/data:/app/data \
 Во время классификации бот отправляет уведомление «Анализирую ваш запрос...».
 
 ```sh
-# флаг / переменная окружения
 go run main.go -smart_mode=true
 SMART_MODE=true ./MuseBot
 ```
 
-Если выключено, все сообщения обрабатываются как обычный чат, а сложные задачи требуют явной команды `/task`. Ключ конфигурации `smart_mode` также можно переключать на ходу в панели администратора (`http://your-host:18080`).
+Если выключено, все сообщения обрабатываются как обычный чат, а сложные задачи требуют явной команды `/task`. Ключ конфигурации `smart_mode` также можно переключать на ходу в панели администратора (`http://127.0.0.1:18080`).
 
 ---
 
@@ -103,11 +104,9 @@ SMART_MODE=true ./MuseBot
 В доверенном окружении можно отключить ручное подтверждение:
 
 ```sh
-# флаг
 go run main.go -task_auto_approve=true
 
-# переменная окружения
-TASK_AUTO_APPROVE=true
+TASK_AUTO_APPROVE=true ./MuseBot
 ```
 
 При включённом автоподтверждении все операции инструментов задачи выполняются сразу, без запроса `/y`. Ключ `task_auto_approve` также можно переключать на ходу в панели администратора.

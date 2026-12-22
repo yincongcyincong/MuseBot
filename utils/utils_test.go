@@ -11,7 +11,7 @@ func TestUtf16len(t *testing.T) {
 	tests := map[string]int{
 		"hello":   5,
 		"你好":      2,
-		"𠀀":       2, // surrogate pair in utf16
+		"𠀀":       2,
 		"":        0,
 		"abc𠀀def": 8,
 	}
@@ -84,7 +84,6 @@ func TestMapKeysToString(t *testing.T) {
 	assert.True(strings.Contains(result, "b"))
 }
 
-// 测试 NormalizeHTTP 函数
 func TestNormalizeHTTP(t *testing.T) {
 	tests := []struct {
 		input, expected string

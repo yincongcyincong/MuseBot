@@ -47,7 +47,6 @@ func TestFindDirEntry(t *testing.T) {
 }
 
 func TestBuildContextWithoutStore(t *testing.T) {
-	// no vector store configured: empty context, never touches a db
 	orig := conf.RagConfInfo.Store
 	defer func() { conf.RagConfInfo.Store = orig }()
 	conf.RagConfInfo.Store = nil

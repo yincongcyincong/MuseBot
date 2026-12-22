@@ -10,10 +10,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
-// GetDefaultLLMConfig builds the config assigned to first-time users. An
-// empty txtType falls back to the default chain; a non-empty pair (usually
-// the last successful conversation, passed by the caller from db) is used
-// as-is, because a completed conversation proves the pair is served here.
 func GetDefaultLLMConfig(txtType, txtModel string) string {
 	if txtType == "" {
 		txtType = GetDefaultTxtType()
@@ -35,8 +31,6 @@ func GetDefaultLLMConfig(txtType, txtModel string) string {
 	return string(b)
 }
 
-// GetDefaultTxtType returns the first txt type whose token is configured,
-// and finally the configured base type.
 func GetDefaultTxtType() string {
 	if aType := GetAvailTxtType(); len(aType) > 0 {
 		return aType[0]
@@ -44,9 +38,6 @@ func GetDefaultTxtType() string {
 	return conf.BaseConfInfo.Type
 }
 
-// GetTxtType returns the txt type stored in the user config. The config is
-// written to db with a valid type, so the stored value is trusted instead of
-// being re-derived from available tokens on every read.
 func GetTxtType(llmConf *param.LLMConfig) string {
 	if llmConf == nil || llmConf.TxtType == "" {
 		return GetDefaultTxtType()
@@ -55,7 +46,6 @@ func GetTxtType(llmConf *param.LLMConfig) string {
 	return llmConf.TxtType
 }
 
-// Text trusts a stored provider. Media requires a currently available one.
 func mediaProvider(preferred string, available []string, fallback string) string {
 	if slices.Contains(available, preferred) {
 		return preferred
@@ -157,7 +147,6 @@ func GetTxtModel(t string) string {
 	return param.ModelDeepseekFlash
 }
 
-// Order is also the fallback priority when the user's choice is unavailable.
 func GetAvailTxtType() []string {
 	return availableProviders(param.TxtType, param.DeepSeek, param.Gemini, param.OpenAi, param.Aliyun, param.Vol, param.ChatAnyWhere, param.Ollama)
 }
@@ -216,7 +205,6 @@ type modelSet struct {
 	fallback string
 }
 
-// Only providers with a fixed model list belong here. Relay names are open-ended.
 var modelCatalog = map[string]map[string]modelSet{
 	param.TxtModel: {
 		param.DeepSeek: {param.DeepseekModels, param.ModelDeepseekFlash},
@@ -246,7 +234,6 @@ var modelCatalog = map[string]map[string]modelSet{
 	},
 }
 
-// ModelNames returns the menu choices without exposing the shared map.
 func ModelNames(command, provider string) []string {
 	return slices.Collect(maps.Keys(modelCatalog[command][provider].models))
 }

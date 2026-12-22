@@ -10,7 +10,6 @@ openssl genrsa -out ca.key 4096
 openssl req -x509 -new -nodes -key ca.key -sha256 -days 3650 -out ca.crt \
   -subj "/C=US/ST=CA/L=SanFrancisco/O=MyOrg/OU=CA/CN=MyRootCA"
 
-# Create OpenSSL config for SAN
 cat > server-openssl.cnf <<EOF
 [req]
 distinguished_name = req_distinguished_name

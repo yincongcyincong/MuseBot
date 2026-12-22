@@ -16,8 +16,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// The fixture replaces only the network transport. Production endpoint, headers,
-// tool dispatcher and downstream result collection still run.
 func mockSpecStreamSearch(t *testing.T, handle func(http.ResponseWriter, url.Values)) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +98,6 @@ func TestSpecStreamSearchErrors(t *testing.T) {
 	})
 	for _, query := range []string{"invalid key", "no balance", "over limit", "busy", "http error", "malformed", "no URLs", "large"} {
 		state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), query)
-		// search failures are fed back to the LLM as the tool result instead of
-		// aborting the request, so the agent can adapt or report them
 		if err != nil {
 			t.Fatalf("%q returned unexpected error: %v", query, err)
 		}

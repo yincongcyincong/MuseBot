@@ -99,14 +99,8 @@ func DeleteMsgRecord(ctx context.Context, userId string) {
 	}
 }
 
-// CompressFunc summarizes oldSummary + oldAQs into a new summary. Implemented in
-// the llm package and injected to avoid a db -> llm import cycle.
 type CompressFunc func(ctx context.Context, userId, oldSummary string, oldAQs []*AQ) (string, error)
 
-// MaybeCompress compresses the earliest QA pairs into msgRecord.Summary once the
-// accumulated context token exceeds threshold, keeping the most recent keepPairs
-// pairs untouched. On any failure it leaves the record unchanged so the caller
-// falls back to the existing truncation behaviour.
 func MaybeCompress(ctx context.Context, userId string, msgRecord *MsgRecordInfo, threshold, keepPairs int, compressFn CompressFunc) {
 	if msgRecord == nil || compressFn == nil {
 		return
@@ -144,13 +138,10 @@ func MaybeCompress(ctx context.Context, userId string, msgRecord *MsgRecordInfo,
 	msgRecord.updateTime = time.Now().Unix()
 	MsgRecord.Store(userId, msgRecord)
 
-	// persist summary so it survives restarts; old text records are soft-deleted
-	// on the next /clear, the summary record keeps the compressed context.
 	go saveSummaryRecord(ctx, userId, summary)
 	logger.InfoCtx(ctx, "compress history done", "userID", userId, "compressedPairs", len(oldAQs))
 }
 
-// saveSummaryRecord upserts the single summary record for a user.
 func saveSummaryRecord(ctx context.Context, userId, summary string) {
 	query := `UPDATE records SET answer = ?, update_time = ? WHERE user_id = ? and record_type = ? and is_deleted = 0`
 	result, err := DB.Exec(query, summary, time.Now().Unix(), userId, param.SummaryRecordType)
@@ -170,7 +161,6 @@ func saveSummaryRecord(ctx context.Context, userId, summary string) {
 	}
 }
 
-// getSummaryByUserId returns the persisted compressed summary for a user, if any.
 func getSummaryByUserId(userId string) string {
 	query := `SELECT answer FROM records WHERE user_id = ? and record_type = ? and is_deleted = 0 order by id desc limit 1`
 	var summary string
@@ -217,13 +207,10 @@ func InsertRecord(ctx context.Context) {
 
 }
 
-// getRecordsByUserId get latest 10 records by user_id
 func getRecordsByUserId(userId string) ([]Record, error) {
-	// construct SQL statements
 	query := fmt.Sprintf("SELECT id, user_id, question, answer, content, mode, create_time FROM records WHERE user_id =  ? " +
 		"and is_deleted = 0 and record_type = 0 order by create_time desc limit ?")
 
-	// execute query
 	rows, err := DB.Query(query, userId, conf.BaseConfInfo.MaxQAPair)
 	if err != nil {
 		return nil, err
@@ -243,12 +230,6 @@ func getRecordsByUserId(userId string) ([]Record, error) {
 	return records, nil
 }
 
-// GetLastSuccessLLMConf derives the txt type and model behind the most recent
-// completed conversation. A text record with a non-empty answer proves that
-// model is actually served in this deployment (relay/custom_url setups only
-// serve a limited model list), so it is the safest default for first-time
-// users. The user's current config is read, which self-heals once any newer
-// conversation succeeds. Returns empty strings when no completed record exists.
 func GetLastSuccessLLMConf() (txtType, txtModel string) {
 	query := `SELECT u.llm_config FROM records r
 		JOIN users u ON u.user_id = r.user_id
@@ -267,7 +248,6 @@ func GetLastSuccessLLMConf() (txtType, txtModel string) {
 	return llmConf.TxtType, llmConf.TxtModel
 }
 
-// InsertRecordInfo insert record
 func InsertRecordInfo(ctx context.Context, record *Record) (int64, error) {
 	query := `INSERT INTO records (user_id, question, answer, content, token, create_time, is_deleted, record_type, mode, from_bot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	result, err := DB.Exec(query, record.UserId, record.Question, record.Answer, record.Content, record.Token, time.Now().Unix(), record.IsDeleted, record.RecordType, record.Mode, conf.BaseConfInfo.BotName)
@@ -284,7 +264,6 @@ func InsertRecordInfo(ctx context.Context, record *Record) (int64, error) {
 	return result.LastInsertId()
 }
 
-// DeleteRecord delete record
 func DeleteRecord(userId string) error {
 	query := `UPDATE records set is_deleted = 1, update_time = ? WHERE user_id = ?`
 	_, err := DB.Exec(query, time.Now().Unix(), userId)
@@ -295,12 +274,10 @@ func GetTokenByUserIdAndTime(userId string, start, end int64) (int, error) {
 	querySQL := `SELECT sum(token) FROM records WHERE user_id = ? and create_time >= ? and create_time <= ?`
 	row := DB.QueryRow(querySQL, userId, start, end)
 
-	// scan row get result
 	var user User
 	err := row.Scan(&user.Token)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			// 如果没有找到数据，返回 nil
 			return 0, nil
 		}
 		return 0, err
@@ -440,7 +417,6 @@ func AddRecordContent(recordID int64, content string) error {
 	return nil
 }
 
-// EstimateTokens calculate token
 func EstimateTokens(text string) int {
 	count := 0
 	for _, r := range text {

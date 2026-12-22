@@ -17,8 +17,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
-// Verify the conversation the provider receives, including the association
-// between each tool call and its result on the follow-up request.
 func TestOpenAISyncToolReplay(t *testing.T) {
 	const inline = `<tool_call>{"name":"bot_config","arguments":{"type":"skill","operation":"list"}}</tool_call>`
 	const nativeArgs = `{"action":{"type":"config","operation":"get"}}`

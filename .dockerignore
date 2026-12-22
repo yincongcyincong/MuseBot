@@ -1,5 +1,3 @@
-# Only send build inputs. Local settings, credentials, databases, uploads,
-# logs, release archives and compiled binaries stay on the host.
 **
 !go.mod
 !go.sum
@@ -24,7 +22,6 @@
 !utils/*.go
 !websearch/*.go
 !supervisord.conf
-# Preserve vendored dependencies for offline builds, including C headers.
 !vendor/**
 **/*_test.go
 **/.env*

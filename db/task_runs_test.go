@@ -37,7 +37,6 @@ func TestTaskRunInsertAndQuery(t *testing.T) {
 	assert.Equal(t, int64(1700000000), got.StartTime)
 	assert.Equal(t, int64(1700000100), got.EndTime)
 
-	// steps/events JSON 可解码为前端可用的对象列表
 	steps := TaskRunSteps(got.Steps)
 	assert.Len(t, steps, 1)
 	assert.Equal(t, "search", steps[0]["name"])
@@ -47,13 +46,11 @@ func TestTaskRunInsertAndQuery(t *testing.T) {
 	assert.Len(t, events, 1)
 	assert.Equal(t, "run_started", events[0]["type"])
 
-	// 损坏的 JSON 解码为空，不报错
 	assert.Nil(t, TaskRunSteps("{broken"))
 	assert.Nil(t, TaskRunEvents(""))
 }
 
 func TestTaskRunPageOrdering(t *testing.T) {
-	// 同一 run_id 唯一，插入两条不同时间的记录验证倒序
 	old := &TaskRunRecord{RunId: "page-old", State: "DONE", StartTime: 1700000000, EndTime: 1700000050}
 	new := &TaskRunRecord{RunId: "page-new", State: "FAILED", StartTime: 1800000000, EndTime: 1800000050, ErrMsg: "boom"}
 	assert.NoError(t, InsertTaskRun(old))
@@ -63,7 +60,6 @@ func TestTaskRunPageOrdering(t *testing.T) {
 	assert.NoError(t, err)
 	assert.GreaterOrEqual(t, len(runs), 2)
 
-	// 最新开始时间在前
 	foundNew, foundOld := false, false
 	lastStart := int64(1 << 62)
 	for _, run := range runs {

@@ -67,8 +67,6 @@ func TestApplyEnvConf(t *testing.T) {
 }
 
 func TestEnvToolsConfSkillPath(t *testing.T) {
-	// other tests in this package never call InitToolsConf, so the pointer
-	// may still be nil here
 	applyToolsDefaults()
 	origPath := *ToolsConfInfo.SkillPath
 	origProvider := ToolsConfInfo.WebSearchProvider
@@ -142,8 +140,6 @@ func TestLoadCustomConfLegacyKey(t *testing.T) {
 	}
 }
 
-// These settings have historically used different boolean and numeric parsers.
-// Keep those differences when sharing the environment override code.
 func TestEnvOverrideParsing(t *testing.T) {
 	oldBase, oldPhoto, oldTools := BaseConfInfo, PhotoConfInfo, ToolsConfInfo
 	t.Cleanup(func() { BaseConfInfo, PhotoConfInfo, ToolsConfInfo = oldBase, oldPhoto, oldTools })

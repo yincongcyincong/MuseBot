@@ -33,7 +33,6 @@ func TestSilkRejectsIncompleteAudio(t *testing.T) {
 
 func TestAudioConversionPipes(t *testing.T) {
 	dir := t.TempDir()
-	// Echo the argv and binary stdin separately from diagnostics, without requiring codecs.
 	const stub = `#!/bin/sh
 printf '%s\n' "$@"
 cat

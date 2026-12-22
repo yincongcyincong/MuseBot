@@ -24,7 +24,6 @@ func TestGetLastImageContentCompat(t *testing.T) {
 	r := newMediaTestRobot(t)
 	ctx := context.Background()
 
-	// legacy row: base64 data uri still decodes
 	legacyBytes := []byte("legacy-image-bytes")
 	legacyURI := "data:image/png;base64," + base64.StdEncoding.EncodeToString(legacyBytes)
 	_, err := db.InsertRecordInfo(ctx, &db.Record{
@@ -38,7 +37,6 @@ func TestGetLastImageContentCompat(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, legacyBytes, got)
 
-	// new row: local media path wins as the latest record
 	newBytes := []byte("file-image-bytes")
 	mediaPath, err := utils.SaveMediaFile("web_media_compat_user", "", newBytes, "png")
 	assert.NoError(t, err)

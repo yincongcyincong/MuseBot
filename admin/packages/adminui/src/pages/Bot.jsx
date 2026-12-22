@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Modal from "../components/Modal";
 import Pagination from "../components/Pagination";
 import Toast from "../components/Toast";
@@ -9,6 +10,7 @@ import { useTranslation } from "react-i18next";
 function Bots() {
     const [bots, setBots] = useState([]);
     const [search, setSearch] = useState("");
+    const [appliedSearch, setAppliedSearch] = useState("");
     const [modalVisible, setModalVisible] = useState(false);
     const [editingBot, setEditingBot] = useState(null);
     const [form, setForm] = useState({
@@ -49,16 +51,13 @@ function Bots() {
         setToast({ show: true, message, type });
     };
 
-    useEffect(() => {
-        fetchBots();
-    }, [page]);
-
-    const fetchBots = async () => {
+    const fetchBots = useCallback(async (signal) => {
         try {
             const res = await fetch(
-                `/bot/list?page=${page}&page_size=${pageSize}&address=${encodeURIComponent(search)}`
+                `/bot/list?page=${page}&page_size=${pageSize}&address=${encodeURIComponent(appliedSearch)}`, { signal }
             );
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.code !== 0) {
                 showToast(data.message || "Failed to fetch bots");
                 return;
@@ -67,9 +66,12 @@ function Bots() {
             setTotal(data.data.total);
             setIsRegister(data.data.is_register);
         } catch (err) {
+            if (signal?.aborted) return;
             showToast("Request error: " + err.message);
         }
-    };
+    }, [page, pageSize, appliedSearch]);
+
+    useListRefresh(fetchBots, 10000);
 
     const handleRestart = async () => {
         try {
@@ -90,16 +92,10 @@ function Bots() {
     };
 
     const handleSearch = () => {
+        if (page === 1 && search === appliedSearch) return fetchBots();
+        setAppliedSearch(search);
         setPage(1);
-        fetchBots();
     };
-
-    useEffect(() => {
-        const intervalId = setInterval(() => {
-            fetchBots();
-        }, 10000);
-        return () => clearInterval(intervalId);
-    }, []);
 
     const handleAddClick = () => {
         setForm({
@@ -287,7 +283,6 @@ function Bots() {
                             <td className="px-6 py-4 text-sm text-gray-800">{bot.name}</td>
                             <td className="px-6 py-4 text-sm text-gray-800">{bot.address}</td>
                             <td className="px-6 py-4 text-sm text-gray-800">
-                                {/* 在线状态图标，悬停显示具体状态 */}
                                 <div className="relative inline-block group">
                                     {bot.status === "online" ? (
                                         <span className="relative flex h-3 w-3">
@@ -354,7 +349,6 @@ function Bots() {
                 onClose={() => setModalVisible(false)}
             >
                 <input type="hidden" value={form.id} />
-                {/* Command Editor */}
                 <div className="mb-4">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Command</label>
                     <Editor
@@ -369,7 +363,6 @@ function Bots() {
                     />
                 </div>
 
-                {/* Is Start 单选改为勾选方框，和标签在同一行 */}
                 <div className="mb-4 flex items-center space-x-2">
                     <label className="text-sm font-medium text-gray-700">{t('local_start')}:</label>
                     <div
@@ -392,7 +385,6 @@ function Bots() {
                 </div>
 
 
-                {/* HTTPS Config 折叠 */}
                 <div className="mb-4 border rounded">
                     <div
                         onClick={toggleHttps}

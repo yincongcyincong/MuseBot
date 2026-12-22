@@ -199,8 +199,6 @@ func (q *QQRobot) checkValid() bool {
 		!strings.Contains(q.GetAttachment().ContentType, "image") &&
 		!strings.Contains(q.GetAttachment().ContentType, "voice") &&
 		!strings.Contains(q.GetAttachment().ContentType, "video") {
-		// any other attachment (pdf, txt, csv, html, and text-like files
-		// with other extensions) is a document
 		docContent, err := utils.DownloadFile(q.GetAttachment().URL)
 		if err != nil {
 			q.Robot.SendMsg(chatId, "get media fail", msgId, tgbotapi.ModeMarkdown, nil)
@@ -269,11 +267,7 @@ func (q *QQRobot) sendMedia(media []byte, contentType, sType string) error {
 	return nil
 }
 
-// sendVideo keeps its own body: unlike the other platforms it re-downloads the
-// message attachment as the image-to-video source instead of reusing
-// ImageContent.
 func (q *QQRobot) sendVideo() {
-	// 检查 prompt
 	q.Robot.TalkingPreCheck(func() {
 		chatId, msgId, _ := q.Robot.GetChatIdAndMsgIdAndUserID()
 
@@ -345,7 +339,6 @@ func (q *QQRobot) UploadFile(imageContent string, fileType int) ([]byte, error) 
 
 	apiURL := fmt.Sprintf("https://api.sgroup.qq.com/v2/users/%s/files", chatId)
 	if q.ATMessage != nil {
-		// guild channels use the channel file endpoint
 		apiURL = fmt.Sprintf("https://api.sgroup.qq.com/v2/channels/%s/files", chatId)
 	}
 	if q.GroupAtMessage != nil {
@@ -374,7 +367,7 @@ func (q *QQRobot) UploadFile(imageContent string, fileType int) ([]byte, error) 
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "QQBot "+tokenInfo.AccessToken) // 如果需要鉴权的话
+	req.Header.Set("Authorization", "QQBot "+tokenInfo.AccessToken)
 
 	client := &http.Client{Timeout: 5 * time.Minute}
 	resp, err := client.Do(req)
@@ -493,7 +486,6 @@ func (q *QQRobot) PostStreamMessage(state, idx int32, id, content string) (strin
 	}
 
 	if q.ATMessage != nil {
-		// guild channels send through the channel endpoint, not the group one
 		resp, err := q.QQApi.PostMessage(q.Robot.Ctx, q.ATMessage.GuildID, msg)
 		if err != nil {
 			return "", err

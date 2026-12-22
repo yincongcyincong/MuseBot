@@ -79,7 +79,6 @@ func TestTaskShellToolDeniedBoundaryApproval(t *testing.T) {
 		done <- runErr
 	}()
 
-	// the command is not allowlisted: an allow_command approval is requested
 	approvalMessage := <-messageChan
 	assert.NotNil(t, approvalMessage)
 	assert.True(t, ResolveTaskToolApproval("user", "chat", "", false))
@@ -87,8 +86,6 @@ func TestTaskShellToolDeniedBoundaryApproval(t *testing.T) {
 	err = <-done
 	assert.ErrorContains(t, err, "was not approved")
 }
-
-// ---- task file tools tests ----
 
 func TestMain(m *testing.M) {
 	i18n.InitI18n()
@@ -171,18 +168,15 @@ func TestTaskFilePathSupportsRuntimeApprovedRoots(t *testing.T) {
 	conf.RuntimeBoundaryFileOverride = filepath.Join(t.TempDir(), "boundary.json")
 	resetRuntimeBoundaryForTest()
 
-	// absolute path outside every root fails with the boundary sentinel
 	if _, _, err := taskFilePath(approvedFile); !errors.Is(err, errTaskPathOutsideRoots) {
 		t.Fatalf("err = %v, want errTaskPathOutsideRoots", err)
 	}
 
-	// once the user approves the root, the same path resolves
 	conf.AddAllowedPathRoot(approved)
 	absolute, relative, err := taskFilePath(approvedFile)
 	if err != nil {
 		t.Fatalf("approved root path failed: %v", err)
 	}
-	// the resolved path is the symlink-free form (e.g. /private/var on macOS)
 	if want := utils.EvalExistingPathPrefix(approvedFile); absolute != want {
 		t.Errorf("absolute = %q, want %q", absolute, want)
 	}
@@ -190,7 +184,6 @@ func TestTaskFilePathSupportsRuntimeApprovedRoots(t *testing.T) {
 		t.Errorf("relative = %q, want notes.txt", relative)
 	}
 
-	// subpaths of the approved root are covered too
 	subdir := filepath.Join(approved, "nested")
 	if err := os.MkdirAll(subdir, 0755); err != nil {
 		t.Fatal(err)
@@ -199,7 +192,6 @@ func TestTaskFilePathSupportsRuntimeApprovedRoots(t *testing.T) {
 		t.Fatalf("subpath should resolve: %v", err)
 	}
 
-	// paths outside all roots are still rejected
 	if _, _, err := taskFilePath(filepath.Join(t.TempDir(), "other.txt")); !errors.Is(err, errTaskPathOutsideRoots) {
 		t.Fatalf("err = %v, want errTaskPathOutsideRoots", err)
 	}

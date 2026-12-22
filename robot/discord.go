@@ -62,13 +62,10 @@ func StartDiscordRobot(ctx context.Context) {
 	}
 	DiscordSession.Client = utils.GetRobotProxyClient()
 
-	// 添加消息处理函数
 	DiscordSession.AddHandler(messageCreate)
 	DiscordSession.AddHandler(onInteractionCreate)
-	// 监听语音状态更新事件
 	DiscordSession.AddHandler(voiceStateUpdate)
 
-	// 打开连接
 	err = DiscordSession.Open()
 	if err != nil {
 		logger.ErrorCtx(ctx, "connect fail", "err", err)
@@ -98,8 +95,6 @@ func NewDiscordRobot(s *discordgo.Session, msg *discordgo.MessageCreate, i *disc
 	}
 
 	if i != nil {
-		// guild interactions carry the user inside Member; User is only set
-		// for DM-invoked commands (discordgo v0.29 fills exactly one of them)
 		if i.User != nil {
 			dr.UserName = i.User.Username
 		} else if i.Member != nil && i.Member.User != nil {
@@ -203,8 +198,6 @@ func (d *DiscordRobot) getMessageContent() {
 				if !strings.HasPrefix(att.ContentType, "image/") &&
 					!strings.HasPrefix(att.ContentType, "audio/") &&
 					!strings.HasPrefix(att.ContentType, "video/") {
-					// any other attachment (pdf, txt, csv, html, and
-					// text-like files with other extensions) is a document
 					docContent, err := utils.DownloadFile(att.URL)
 					if err != nil {
 						logger.ErrorCtx(d.Robot.Ctx, "document url empty", "url", att.URL, "err", err)
@@ -277,16 +270,12 @@ func (d *DiscordRobot) sendTextStream(messageChan *MsgChan) {
 	}
 
 	var msg *param.MsgInfo
-	// the LLM producer reuses the same *MsgInfo pointer for every update of a
-	// segment, so writing msg.MsgId back is how later chunks target the same
-	// message; a fresh pointer (empty MsgId) starts a new message
 	initialResponseUsed := false
 	for msg = range messageChan.NormalMessageChan {
 		if len(msg.Content) == 0 {
 			msg.Content = "get nothing from llm!"
 		}
 
-		// the first segment replaces the "thinking..." placeholder message
 		if d.Msg != nil && msg.MsgId == "" && originalMsgID != "" {
 			msg.MsgId = originalMsgID
 			originalMsgID = ""
@@ -309,7 +298,6 @@ func (d *DiscordRobot) sendTextStream(messageChan *MsgChan) {
 		} else if d.Inter != nil {
 			switch {
 			case msg.MsgId == "" && !initialResponseUsed:
-				// the first segment streams into the deferred interaction response
 				_, err = d.Session.InteractionResponseEdit(d.Inter.Interaction, &discordgo.WebhookEdit{
 					Content: &msg.Content,
 				})
@@ -380,8 +368,6 @@ func (d *DiscordRobot) skipThisMsg() bool {
 	return false
 }
 
-// recoverDiscordHandler keeps a panic inside a discordgo event handler from
-// killing the session's dispatch goroutine (and with it the whole bot).
 func recoverDiscordHandler(handler string) {
 	if err := recover(); err != nil {
 		logger.Error("discord handler panic", "handler", handler, "err", err, "stack", string(debug.Stack()))
@@ -473,7 +459,6 @@ func (d *DiscordRobot) sendChatMessage() {
 
 func (d *DiscordRobot) sendImg() {
 	d.Robot.TalkingPreCheck(func() {
-		// show the thinking placeholder only when there is something to create
 		if strings.TrimSpace(d.Prompt) != "" {
 			chatId, msgId, _ := d.Robot.GetChatIdAndMsgIdAndUserID()
 			d.Robot.SendMsg(chatId, i18n.GetMessage("thinking", nil), msgId, tgbotapi.ModeMarkdown, nil)
@@ -548,7 +533,6 @@ func (d *DiscordRobot) sendMedia(media []byte, contentType, sType string) error 
 
 func (d *DiscordRobot) sendVideo() {
 	d.Robot.TalkingPreCheck(func() {
-		// show the thinking placeholder only when there is something to create
 		if strings.TrimSpace(d.Prompt) != "" {
 			chatId, msgId, _ := d.Robot.GetChatIdAndMsgIdAndUserID()
 			d.Robot.SendMsg(chatId, i18n.GetMessage("thinking", nil), msgId, tgbotapi.ModeMarkdown, nil)
@@ -562,7 +546,6 @@ func (*DiscordRobot) platform() string { return param.Discord }
 func (d *DiscordRobot) messageIDs() (chatID, msgID, userID string) {
 	if d.Msg != nil {
 		chatID = d.Msg.ChannelID
-		// webhook/system messages can carry a nil Author
 		if d.Msg.Author != nil {
 			userID = d.Msg.Author.ID
 		}
@@ -648,8 +631,6 @@ func (d *DiscordRobot) sendVoiceContent(voiceContent []byte, duration int) error
 
 func (d *DiscordRobot) Talk() {
 	d.Robot.TalkingPreCheck(func() {
-		// "talk" is reachable from plain messages too (requestLLM dispatches
-		// the command), where Inter is nil; take the guild from the message
 		gid := ""
 		if d.Inter != nil {
 			gid = d.Inter.GuildID
@@ -683,9 +664,6 @@ func (d *DiscordRobot) Talk() {
 				return
 			}
 
-			// any setup failure below must release the voice slot and the ws
-			// conn again, otherwise VoiceConnections never empties and the
-			// bot answers "bot_talking" to every later /talk until restart
 			cleanupFailedSetup := func() {
 				if volDialog.VolWsConn != nil {
 					volDialog.VolWsConn.Close()
@@ -761,8 +739,6 @@ func (d *DiscordRobot) PlayAudioToDiscord(vc *discordgo.VoiceConnection) {
 		CloseTalk(vc)
 	}()
 
-	// bind to this session's conn and ctx: CloseTalk (or a newer Talk) can
-	// swap the globals under us at any time
 	wsConn := volDialog.VolWsConn
 	dialogCtx := volDialog.Ctx
 
@@ -850,11 +826,10 @@ func (d *DiscordRobot) sendAudioToDiscord(vc *discordgo.VoiceConnection, audioCo
 
 func upsampleAndStereoLinear(mono16k []int16) []int16 {
 	inLen := len(mono16k)
-	outLen := inLen * 3            // 16kHz -> 48kHz
-	out := make([]int16, outLen*2) // *2 for stereo
+	outLen := inLen * 3
+	out := make([]int16, outLen*2)
 
 	for i := 0; i < outLen; i++ {
-		// 线性插值
 		pos := float64(i) / 3.0
 		idx := int(pos)
 		if idx >= inLen-1 {
@@ -863,13 +838,12 @@ func upsampleAndStereoLinear(mono16k []int16) []int16 {
 		frac := pos - float64(idx)
 		sample := int16((1-frac)*float64(mono16k[idx]) + frac*float64(mono16k[idx+1]))
 
-		out[2*i] = sample   // left
-		out[2*i+1] = sample // right
+		out[2*i] = sample
+		out[2*i+1] = sample
 	}
 	return out
 }
 
-// PCM16 byte -> int16 slice (little endian)
 func bytesToInt16LE(data []byte) []int16 {
 	out := make([]int16, len(data)/2)
 	for i := 0; i < len(out); i++ {
@@ -891,8 +865,6 @@ func (d *DiscordRobot) receiveVoice(vc *discordgo.VoiceConnection) {
 
 	_, _, userId := d.Robot.GetChatIdAndMsgIdAndUserID()
 
-	// bind to this session's conn and ctx: CloseTalk (or a newer Talk) can
-	// swap the globals under us at any time
 	wsConn := volDialog.VolWsConn
 	dialogCtx := volDialog.Ctx
 
@@ -926,26 +898,18 @@ func (d *DiscordRobot) receiveVoice(vc *discordgo.VoiceConnection) {
 func voiceStateUpdate(s *discordgo.Session, v *discordgo.VoiceStateUpdate) {
 	defer recoverDiscordHandler("voiceStateUpdate")
 
-	// 1. Get the bot's own voice state.
-	// s.State.User.ID is your bot's ID.
 	botVoiceState, err := s.State.VoiceState(v.GuildID, s.State.User.ID)
 	if err != nil || botVoiceState == nil || botVoiceState.ChannelID == "" {
-		// If the bot isn't in a voice channel, there's no need to handle voice state updates.
 		return
 	}
 
-	// 2. Check if the event is relevant to the bot's channel.
-	// We need to check both v.ChannelID and v.BeforeUpdate.ChannelID for user joins and leaves.
 	isRelevant := false
 	if v.ChannelID != "" && v.ChannelID == botVoiceState.ChannelID {
-		// The event occurred in the bot's channel (user joined).
 		isRelevant = true
 	} else if v.BeforeUpdate != nil && v.BeforeUpdate.ChannelID == botVoiceState.ChannelID {
-		// The event occurred in the bot's channel (user left).
 		isRelevant = true
 	}
 
-	// If the event is not relevant to the bot's channel, return early.
 	if !isRelevant {
 		return
 	}
@@ -974,12 +938,9 @@ func voiceStateUpdate(s *discordgo.Session, v *discordgo.VoiceStateUpdate) {
 }
 
 func CloseTalk(vc *discordgo.VoiceConnection) {
-	// called from several places (both voice loops' defers, member-leave) and
-	// possibly before Talk finished setting up: be idempotent and nil-safe
 	wsConn := volDialog.VolWsConn
 	cancel := volDialog.Cancel
 	if wsConn == nil || cancel == nil {
-		// nothing (or nothing left) to tear down; still release the voice slot
 		if vc != nil {
 			vc.Disconnect()
 		}
@@ -1017,15 +978,12 @@ func init() {
 	})
 }
 
-// discordReactionEmoji maps turn statuses to unicode reactions.
 var discordReactionEmoji = map[string]string{
 	ReactionWorking: "👀",
 	ReactionOK:      "👍",
 	ReactionError:   "😢",
 }
 
-// react mirrors the turn state on the user's message. Slash-command turns
-// (d.Inter set, d.Msg nil) are skipped: there is no message to react on.
 func (d *DiscordRobot) react(status string) {
 	if d.Msg == nil || d.Session == nil {
 		return
@@ -1039,7 +997,6 @@ func (d *DiscordRobot) react(status string) {
 	}
 }
 
-// sendTyping triggers the channel's typing indicator while the LLM works.
 func (d *DiscordRobot) sendTyping() {
 	if d.Msg == nil || d.Session == nil {
 		return

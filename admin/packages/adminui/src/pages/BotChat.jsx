@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Pagination from "../components/Pagination";
 import BotSelector from "../components/BotSelector";
 import ReactMarkdown from 'react-markdown';
@@ -31,13 +32,7 @@ function BotRecordsPage() {
         )
     );
 
-    useEffect(() => {
-        if (botId !== null) {
-            fetchBotRecords();
-        }
-    }, [botId, page, userIdSearch]);
-
-    const fetchBotRecords = async () => {
+    const fetchBotRecords = useCallback(async (signal) => {
         try {
             const params = new URLSearchParams({
                 id: botId,
@@ -47,14 +42,18 @@ function BotRecordsPage() {
             if (userIdSearch.trim() !== "") {
                 params.append("userId", userIdSearch.trim());
             }
-            const res = await fetch(`/bot/record/list?${params.toString()}`);
+            const res = await fetch(`/bot/record/list?${params.toString()}`, { signal });
             const data = await res.json();
+            if (signal?.aborted) return;
             setRecords(data.data.list || []);
             setTotal(data.data.total || 0);
         } catch (err) {
+            if (signal?.aborted) return;
             showToast("Failed to fetch bot records: " + err.message);
         }
-    };
+    }, [botId, page, pageSize, userIdSearch]);
+
+    useListRefresh(botId === null ? null : fetchBotRecords);
 
     const insertRecords = async () => {
         try {
@@ -91,7 +90,6 @@ function BotRecordsPage() {
             return null;
         }
 
-        // 🎥 视频展示
         if (answer.startsWith("data:video/")) {
             return (
                 <video
@@ -102,7 +100,6 @@ function BotRecordsPage() {
             );
         }
 
-        // 🎧 音频展示
         if (answer.startsWith("data:audio/")) {
             return (
                 <audio
@@ -113,7 +110,6 @@ function BotRecordsPage() {
             );
         }
 
-        // 🖼 图片展示
         if (answer.startsWith('data:image/')) {
             return (
                 <img
@@ -124,12 +120,11 @@ function BotRecordsPage() {
             );
         }
 
-        // 📝 Markdown 内容展示
         return (
             <ReactMarkdown
                 components={{
-                    img: ({ node, ...props }) => (
-                        <img {...props} className="max-w-[300px] w-full rounded shadow" />
+                    img: ({ src, alt, title }) => (
+                        <img src={src} alt={alt} title={title} className="max-w-[300px] w-full rounded shadow" />
                     ),
                 }}
             >

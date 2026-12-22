@@ -26,8 +26,6 @@ var outcrawl = httpProvider{
 	statusError: outcrawlSearchError,
 }
 
-// outcrawlSearchError names the common failures (401 invalid key, 402 out of
-// credits, 429 rate limited) and keeps the API's own message for the rest.
 func outcrawlSearchError(_ *http.Request, status int, content []byte) error {
 	var body struct {
 		Message string `json:"message"`

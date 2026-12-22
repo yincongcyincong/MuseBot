@@ -71,7 +71,7 @@ Management endpoints, including chat, users, records and RAG, require direct loo
 There is **no HTTP endpoint for this on the main API server**. To change a user's mode (model):
 
 * The user switches it in chat with the `/mode` command (see the README command list);
-* Or an administrator uses the admin panel (`http://<host>:18080`, see [admin doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md)) — the admin route is
+* Or an administrator uses the admin panel (`http://127.0.0.1:18080`, see [admin doc](admin.md)) — the admin route is
   `POST /bot/user/mode/update?userId={id}&mode={mode}` on the admin port and requires a logged-in admin session.
 
 ---

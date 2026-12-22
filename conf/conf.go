@@ -425,8 +425,6 @@ type configSection struct {
 	target any
 }
 
-// Resolve the current pointers each time. Loading and saving use the same
-// sections, in the order in which persisted settings have always been applied.
 func configSections() []configSection {
 	return []configSection{
 		{"base", BaseConfInfo},
@@ -440,12 +438,6 @@ func configSections() []configSection {
 	}
 }
 
-// loadCustomConf applies the json config file given via the -conf flag or the
-// CONFIG env var (the flag wins when both are set). A flat file (top-level
-// base keys only) or the same sectioned layout as the admin-persisted config
-// (base/audio/llm/photo/rag/video/register/tools) both work. File values
-// override flag defaults; environment variables applied afterwards still take
-// precedence.
 func loadCustomConf(flagValue string) {
 	path := strings.TrimSpace(flagValue)
 	if path == "" {
@@ -468,7 +460,6 @@ func loadCustomConf(flagValue string) {
 	}
 
 	if _, nested := m["base"]; !nested {
-		// Flat files contain base settings only.
 		m = map[string]any{"base": m}
 	}
 	for _, section := range configSections() {
@@ -492,9 +483,6 @@ func loadCustomConf(flagValue string) {
 	logger.Info("CONF", "ConfFile", path)
 }
 
-// applyEnvConf applies environment variable overrides on top of flag
-// defaults and any loaded config file. Extracted from InitConf so tests
-// can exercise single variables in isolation.
 func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 	envString(&BaseConfInfo.TelegramBotToken, "TELEGRAM_BOT_TOKEN")
 	envString(&BaseConfInfo.ChatAnyWhereToken, "CHAT_ANY_WHERE_TOKEN")
@@ -653,7 +641,6 @@ func GetAbsPath(relPath string) string {
 }
 
 func loadConf() bool {
-	// An explicit environment file has the same precedence as -conf.
 	if strings.TrimSpace(os.Getenv("CONFIG")) != "" {
 		return false
 	}
@@ -672,7 +659,6 @@ func loadConf() bool {
 		return false
 	}
 
-	// an explicit -conf file replaces the implicit persisted config entirely
 	if _, ok := m["conf"]; ok {
 		return false
 	}
@@ -703,9 +689,6 @@ func loadConf() bool {
 		hasNewField = hasNewField || newField
 	}
 
-	// New fields were added to the config structs but are missing from the
-	// persisted file. Re-write the file so the new fields are stored with their
-	// default values, without altering any existing (old) values.
 	if hasNewField {
 		SaveConf()
 	}
@@ -713,8 +696,6 @@ func loadConf() bool {
 	return true
 }
 
-// saveConfMutex serializes config file writes: concurrent callers must not
-// interleave partial JSON into the persisted file.
 var saveConfMutex sync.Mutex
 
 func SaveConf() {
@@ -771,9 +752,6 @@ func NormalizeHTTP(addr string) string {
 	return addr
 }
 
-// applyLegacyConfKeys renames config keys that were misspelled in older
-// versions to their current names, so config files written before the fix
-// keep working. Only applied when the current name is absent.
 func applyLegacyConfKeys(m map[string]interface{}) {
 	if _, ok := m["max_qa_pair"]; !ok {
 		if v, ok := m["max_qa_pari"]; ok {
@@ -783,11 +761,6 @@ func applyLegacyConfKeys(m map[string]interface{}) {
 	}
 }
 
-// TransferMapToConf unmarshals the persisted config map m into conf. Values
-// present in m always win, so existing (old) config is never changed. It also
-// reports whether conf contains fields that are absent from m — i.e. fields
-// newly added to the struct since the config file was last written — so the
-// caller can re-persist the config file to include them.
 func TransferMapToConf(m map[string]interface{}, conf interface{}) (bool, error) {
 	data, err := json.Marshal(m)
 	if err != nil {
@@ -798,8 +771,6 @@ func TransferMapToConf(m map[string]interface{}, conf interface{}) (bool, error)
 		return false, err
 	}
 
-	// Marshal conf back to a map to obtain the full set of current fields, then
-	// detect any that the persisted map is missing.
 	confData, err := json.Marshal(conf)
 	if err != nil {
 		return false, err

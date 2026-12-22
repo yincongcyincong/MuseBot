@@ -16,8 +16,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// The fixture replaces only the network transport. Production endpoint, headers,
-// tool dispatcher and downstream result collection still run.
 func mockKeenableSearch(t *testing.T, apiKey string, handle func(http.ResponseWriter, map[string]interface{})) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +58,6 @@ func mockKeenableSearch(t *testing.T, apiKey string, handle func(http.ResponseWr
 	t.Setenv("KEENABLE_API_KEY", apiKey)
 }
 
-// Shape of a documented 200 from POST /v1/search: `description` is deprecated and empty.
 const keenableResultsFixture = `{"query":"first run","mode":"pro","results":[{"title":"MCP reference","url":"https://example.com/reference","snippet":"Useful current information","description":""},{"url":"http://example.org/","snippet":"","description":""},{"title":"bad","url":"javascript:alert(1)"},{"title":"dup","url":"https://example.com/reference"}]}`
 
 func TestKeenableSearchTaskDispatcher(t *testing.T) {
@@ -119,8 +116,6 @@ func TestKeenableSearchErrors(t *testing.T) {
 			})
 			for _, query := range []string{"invalid key", "revoked", "no credits", "rate limited", "http error", "malformed", "no URLs", "large"} {
 				state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), query)
-				// search failures are fed back to the LLM as the tool result instead of
-				// aborting the request, so the agent can adapt or report them
 				if err != nil {
 					t.Fatalf("%q returned unexpected error: %v", query, err)
 				}

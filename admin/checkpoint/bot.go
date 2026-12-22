@@ -63,13 +63,11 @@ func ManualCheckPoint() {
 	}
 }
 
-// 健康检查
 func checkBotStatus(bot *db.Bot) string {
-	// 发送请求
 	resp, err := utils.GetCrtClient(bot).Get(strings.TrimSuffix(bot.Address, "/") + "/pong")
 	if err != nil {
 		logger.Warn("checkpoint request fail", "err", err, "address", bot.Address)
-		return "offline" // 请求失败
+		return "offline"
 	}
 	defer resp.Body.Close()
 

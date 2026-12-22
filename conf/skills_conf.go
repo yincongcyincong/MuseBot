@@ -36,8 +36,6 @@ func InitSkills(ctx context.Context) {
 	})
 
 	skillPath := *ToolsConfInfo.SkillPath
-	// data/skills is the bot's own skill home; make sure it exists so
-	// installs and creates always land there
 	if err := os.MkdirAll(skillPath, 0755); err != nil {
 		logger.ErrorCtx(ctx, "create skill path fail", "path", skillPath, "err", err)
 		return
@@ -111,11 +109,6 @@ func CreateSkill(ctx context.Context, name, description, instructions string) er
 	return nil
 }
 
-// DeleteSkills removes the directory of the named skill, or of every loaded
-// skill when name is empty, then reloads skills. Only directories that contain
-// a SKILL.md inside the configured skill path are ever removed; a bare
-// SKILL.md sitting directly in the skill path root has its file removed
-// instead of the root directory itself.
 func DeleteSkills(ctx context.Context, name string) ([]string, error) {
 	skillPath, err := filepath.Abs(*ToolsConfInfo.SkillPath)
 	if err != nil {
@@ -161,7 +154,6 @@ func DeleteSkills(ctx context.Context, name string) ([]string, error) {
 			return nil, err
 		}
 		if absDir == skillPath {
-			// never RemoveAll the skill root; the file is the whole skill
 			if err := os.Remove(entry.file); err != nil {
 				return nil, err
 			}

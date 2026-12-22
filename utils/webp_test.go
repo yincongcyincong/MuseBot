@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// a 32x32 lossless WebP image, the same format Telegram uses for static stickers
 const testStickerWebP = "UklGRhwAAABXRUJQVlA4TA8AAAAvH8AHAAcQ/Y/+ByKi/wEA"
 
 func TestWebPToPNG(t *testing.T) {

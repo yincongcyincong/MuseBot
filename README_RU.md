@@ -1,11 +1,8 @@
 # MuseBot
 
-Этот репозиторий предоставляет **Чат-бот** (Telegram, Discord, Slack, Lark（飞书）, 钉钉, 企业微信, QQ, 微信), который
-интегрируется
-с **LLM API** для предоставления ответов на основе искусственного интеллекта. Бот поддерживает LLM от **openai** *
-*deepseek** **gemini**, что делает взаимодействие более естественным и динамичным.
-[中文文档 (Китайская документация)](https://github.com/yincongcyincong/MuseBot/blob/main/README_ZH.md)
-[Китайская документация (Русский перевод)](https://github.com/yincongcyincong/MuseBot/blob/main/README_RU.md)
+MuseBot подключает Telegram, Discord, Slack, WeChat и другие платформы к языковым моделям OpenAI, DeepSeek и Gemini.
+
+[English](README.md) · [中文](README_ZH.md) · [Документация](static/doc/README.md) · [Безопасное развёртывание](#безопасное-развёртывание) · [Веб-поиск](#веб-поиск-в-задачах)
 
 ## Видео по использованию
 
@@ -21,41 +18,41 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
 - ⏳ **Потоковая передача вывода (Streaming Output)**: Отправляет ответы в реальном времени для улучшения
   пользовательского опыта.
 - 🧠 **Долговременная память**: запоминает факты о пользователе между разговорами и внедряет их в контекст;
-  разросшаяся история автоматически сжимается, см. [расширенную настройку](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/advanced_RU.md).
+  разросшаяся история автоматически сжимается, см. [расширенную настройку](static/doc/advanced_RU.md).
 - 💬 **Комфорт чата**: индикатор «печатает» во время генерации и реакции на сообщения по завершении (на поддерживаемых платформах).
 - 🏗 **Простое развертывание**: Запуск локально или развертывание на облачном сервере.
 - 👀 **Распознавание изображений**: Используйте изображения для общения с LLM,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/imageconf.md).
+  см. [документацию](static/doc/imageconf.md).
 - 🎺 **Поддержка голоса**: Используйте голос для общения с LLM,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/audioconf.md).
+  см. [документацию](static/doc/audioconf.md).
 - 🐂 **Вызов функций (Function Call)**: Преобразование протокола mcp в вызов функций,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/functioncall.md).
+  см. [документацию](static/doc/functioncall.md).
 - 🌊 **RAG**: Поддержка RAG для заполнения контекста,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/rag.md).
+  см. [документацию](static/doc/rag.md).
 - 🌞 **Админ-платформа (AdminPlatform)**: Используйте платформу для управления MuseBot,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md).
+  см. [документацию](static/doc/admin.md).
 - 🌛 **Регистрация**: С помощью модуля регистрации служб экземпляры роботов могут быть автоматически зарегистрированы в
-  центре регистрации [документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/register.md)
+  центре регистрации [документация](static/doc/register.md)
 - 🧩 **Плагины**: Подключайте новые LLM-провайдеры и каналы чата через реестры провайдеров и каналов — по одному файлу на
-  расширение, см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/plugin.md)
+  расширение, см. [документацию](static/doc/plugin.md)
 - 🛟 **Отказоустойчивость моделей**: автоматический переход на другие настроенные провайдеры при сбоях основной модели,
-  плюс дешёвая вспомогательная модель для внутренних вызовов, см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/failover.md)
+  плюс дешёвая вспомогательная модель для внутренних вызовов, см. [документацию](static/doc/failover.md)
 - 🌈 **Метрики**: Поддержка Метрик для мониторинга,
-  см. [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/metrics.md).
+  см. [документацию](static/doc/metrics.md).
 
 ## 📸 Поддерживаемые платформы
 
 | Платформа            | Поддержка | Описание                                                                                                                                    | Документация / Ссылки                                                                         |
 |----------------------|:---------:|---------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | 🟦 **Telegram**      |     ✅     | Поддерживает Telegram-бота (на основе go-telegram-bot-api, обрабатывает команды, встроенные кнопки, ForceReply и т. д.)                     | [Документация](https://github.com/yincongcyincong/MuseBot)                                    |
-| 🌈 **Discord**       |     ✅     | Поддерживает Discord-бота                                                                                                                   | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/discord.md)    |
-| 🌛 **Web API**       |     ✅     | Предоставляет HTTP/Web API для взаимодействия с LLM (отлично подходит для пользовательских фронтендов/бэкендов)                             | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/web_api.md)    |
-| 🔷 **Slack**         |     ✅     | Поддерживает Slack (Socket Mode / Events API / Block Kit взаимодействия)                                                                    | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/slack.md)      |
-| 🟣 **Lark (Feishu)** |     ✅     | Поддерживает длинное соединение Lark и обработку сообщений (на основе SDK larksuite, с загрузкой изображений/аудио и обновлением сообщений) | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/lark.md)       |
-| 🆙 **DingDing**      |     ✅     | Поддерживает длинное соединение Dingding                                                                                                    | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/dingding.md)   |
-| ⚡️ **Work WeChat**   |     ✅     | Поддерживает HTTP-обратный вызов Work WeChat для запуска LLM                                                                                | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/com_wechat.md) |
-| 🌞 **QQ**            |     ✅     | Поддерживает HTTP-обратный вызов QQ для запуска LLM                                                                                         | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/qq.md)         |
-| 🚇 **Wechat**        |     ✅     | Поддерживает HTTP-обратный вызов Wechat для запуска LLM                                                                                     | [Документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/wechat.md)     |
+| 🌈 **Discord**       |     ✅     | Поддерживает Discord-бота                                                                                                                   | [Документация](static/doc/discord.md)    |
+| 🌛 **Web API**       |     ✅     | Предоставляет HTTP/Web API для взаимодействия с LLM (отлично подходит для пользовательских фронтендов/бэкендов)                             | [Документация](static/doc/web_api.md)    |
+| 🔷 **Slack**         |     ✅     | Поддерживает Slack (Socket Mode / Events API / Block Kit взаимодействия)                                                                    | [Документация](static/doc/slack.md)      |
+| 🟣 **Lark (Feishu)** |     ✅     | Поддерживает длинное соединение Lark и обработку сообщений (на основе SDK larksuite, с загрузкой изображений/аудио и обновлением сообщений) | [Документация](static/doc/lark.md)       |
+| 🆙 **DingDing**      |     ✅     | Поддерживает длинное соединение Dingding                                                                                                    | [Документация](static/doc/dingding.md)   |
+| ⚡️ **Work WeChat**   |     ✅     | Поддерживает HTTP-обратный вызов Work WeChat для запуска LLM                                                                                | [Документация](static/doc/com_wechat.md) |
+| 🌞 **QQ**            |     ✅     | Поддерживает HTTP-обратный вызов QQ для запуска LLM                                                                                         | [Документация](static/doc/qq.md)         |
+| 🚇 **Wechat**        |     ✅     | Поддерживает HTTP-обратный вызов Wechat для запуска LLM                                                                                     | [Документация](static/doc/wechat.md)     |
 
 ## Поддерживаемые большие языковые модели
 
@@ -72,10 +69,6 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
 > Рекомендуемые и полностью поддерживаемые провайдеры — **Aliyun (Qwen)** и **Vol (Doubao)**. Сторонние
 > ретрансляторы (OpenRouter / OrcaRouter / 302.AI) удалены.
 
-## 🤖 Пример текста
-
-## 🎺 Пример мультимодальности
-
 ## 📥 Установка
 
 1. **Клонировать репозиторий**
@@ -88,7 +81,7 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
 2. **Установить зависимости**
 
    ```sh
-    go mod tidy
+    go mod download
    ```
 
 3. **Настроить переменные среды**
@@ -106,19 +99,26 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
  go run main.go -telegram_bot_token=telegram-bot-token -deepseek_token=deepseek-auth-token
 ```
 
-Использовать docker
+Использовать Docker
+
+> **Безопасность** — Закройте прямой доступ к панели управления из интернета. При первом входе сразу смените пароль. При обновлении сохраните прежнее подключение данных. См. [Безопасное развёртывание](#безопасное-развёртывание).
 
 ```sh
-  docker pull jackyin0822/musebot:latest
-  docker run -d -v /home/user/data:/app/data -e TELEGRAM_BOT_TOKEN="telegram-bot-token" -e DEEPSEEK_TOKEN="deepseek-auth-token" -p 36060:36060 -p 18080:18080 --name my-telegram-bot  jackyin0822/musebot:latest
+docker pull jackyin0822/musebot:latest
+docker run -d -v musebot-data:/app/data \
+  -e TELEGRAM_BOT_TOKEN="telegram-bot-token" \
+  -e DEEPSEEK_TOKEN="deepseek-auth-token" \
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 \
+  --name my-telegram-bot jackyin0822/musebot:latest
 ```
+
+Зеркало Aliyun
 
 ```sh
- ALIYUN:
- docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
+docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
 ```
 
-команда: [документация](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/param_conf.md)
+[Параметры командной строки](static/doc/param_conf_RU.md)
 
 ## ⚙️ Конфигурация
 
@@ -196,11 +196,6 @@ chatgpt: [https://www.youtube.com/watch?v=G\_DZYMvd5Ug](https://www.youtube.com/
 Если вы используете саморазвернутый DeepSeek, вы можете установить CUSTOM\_URL для маршрутизации запросов к вашему
 саморазвернутому DeepSeek.
 
-### DEEPSEEK\_TYPE
-
-deepseek: напрямую использовать сервис deepseek. но он не очень стабилен
-others: см. [документацию](https://www.volcengine.com/docs/82379/1463946)
-
 ### DB\_TYPE
 
 поддержка sqlite3 или mysql
@@ -217,10 +212,7 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
 
 ### Другая конфигурация
 
-[deepseek\_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/deepseekconf.md)
-[photo\_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/photoconf.md)
-[video\_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/videoconf.md)
-[audio\_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/audioconf.md)
+[Модели](static/doc/deepseekconf_RU.md) · [Изображения](static/doc/photoconf_RU.md) · [Видео](static/doc/videoconf_RU.md) · [Аудио](static/doc/audioconf_RU.md) · [Расширенная конфигурация](static/doc/advanced_RU.md)
 
 ## Команды
 
@@ -302,10 +294,10 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
 2. **Запустить контейнер**
 
    ```sh
-     docker run -d -v /home/user/xxx/data:/app/data \
+     docker run -d -v musebot-data:/app/data \
        -e TELEGRAM_BOT_TOKEN="telegram-bot-token" \
        -e DEEPSEEK_TOKEN="deepseek-auth-token" \
-       -p 36060:36060 -p 18080:18080 \
+       -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 \
        --name my-bot musebot
    ```
 
@@ -318,12 +310,16 @@ others: см. [документацию](https://www.volcengine.com/docs/82379/1
    - `18080`: веб-интерфейс админ-платформы.
    - `ffmpeg`/`ffprobe`, `nodejs`/`npm` и `libopus` предустановлены для голоса, видео и skill-ов.
 
-4. **Первый вход в админку**
-   При первом запуске создаётся аккаунт по умолчанию `admin` / `admin`. После
-   входа админ-панель предложит сменить пароль (можно нажать «Позже», но лучше
-   сменить пароль сразу).
-   Войдите на `http://<host>:18080` (см.
-   [документацию](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md)).
+### Безопасное развёртывание
+
+В примерах оба порта [привязаны к локальному адресу хоста](https://docs.docker.com/engine/network/port-publishing/). Панель управления позволяет менять настройки бота и управлять сервисами MCP. Не открывайте порт `18080` в интернет.
+
+- **Первый вход** — Откройте [панель управления](http://127.0.0.1:18080) на хосте Docker. Введите имя пользователя `admin` и пароль `admin`. Сразу задайте уникальный надёжный пароль.
+- **Удалённый доступ** — На своём компьютере выполните `ssh -N -L 127.0.0.1:18080:127.0.0.1:18080 user@server`, заменив `user@server` на имя пользователя SSH и адрес сервера. Оставьте туннель открытым и перейдите по той же ссылке в локальном браузере. Если используете обратный прокси, включите HTTPS и дополнительную аутентификацию.
+- **Внешние вебхуки** — Настройте на хосте обратный прокси с HTTPS. Перенаправляйте на `127.0.0.1:36060` только нужные пути вебхуков. Закройте внешний доступ к остальным маршрутам, включая API конфигурации.
+- **Обновление** — Сначала ограничьте внешний доступ, затем пересоздайте контейнер с новыми привязками портов. Сохраните прежнее подключение тома или каталога к `/app/data` и переменные окружения, чтобы не запустить сервис с пустой базой данных. Если пароль по умолчанию ещё действует, сразу смените его и проверьте список сервисов MCP на наличие неизвестных записей.
+
+См. [руководство администратора](static/doc/admin.md).
 
 ## Веб-поиск в задачах
 

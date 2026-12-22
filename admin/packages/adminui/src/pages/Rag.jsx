@@ -1,4 +1,5 @@
-import React, {useEffect, useState} from "react";
+import React, {useCallback, useState} from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Pagination from "../components/Pagination";
 import BotSelector from "../components/BotSelector";
 import Modal from "../components/Modal";
@@ -26,22 +27,16 @@ function Rag() {
         setToast({show: true, message, type});
     };
 
-    useEffect(() => {
-        if (botId !== null) {
-            fetchRagList();
-        }
-    }, [botId, page]);
-
-    // 获取 RAG 文件列表
-    const fetchRagList = async () => {
+    const fetchRagList = useCallback(async (signal) => {
         try {
             const params = new URLSearchParams({
                 id: botId,
                 page,
                 pageSize,
             });
-            const res = await fetch(`/bot/rag/list?${params.toString()}`);
+            const res = await fetch(`/bot/rag/list?${params.toString()}`, { signal });
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.code === 0) {
                 setRagList(data.data.list || []);
                 setTotal(data.data.total || 0);
@@ -49,11 +44,13 @@ function Rag() {
                 showToast(data.message);
             }
         } catch (err) {
+            if (signal?.aborted) return;
             showToast("Failed to fetch RAG list: " + err.message);
         }
-    };
+    }, [botId, page, pageSize]);
 
-    // 打开编辑器窗口
+    useListRefresh(botId === null ? null : fetchRagList);
+
     const handleAdd = () => {
         setFileName("");
         setEditorValue("");
@@ -78,7 +75,6 @@ function Rag() {
         }
     };
 
-    // 保存新增或修改
     const handleSave = async () => {
         if (!fileName.trim()) {
             showToast("Please input file name");
@@ -108,7 +104,6 @@ function Rag() {
         setConfirmVisible(true);
     };
 
-    // 取消删除弹窗
     const cancelDelete = () => {
         setFileToDelete(null);
         setConfirmVisible(false);

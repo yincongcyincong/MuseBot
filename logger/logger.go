@@ -33,16 +33,12 @@ func init() {
 		*LogLevel = os.Getenv("LOG_LEVEL")
 	}
 
-	// stderr, never stdout: stdout is a protocol channel for stdio MCP server
-	// subprocesses, so diagnostic output must not land on it
 	fmt.Fprintln(os.Stderr, "log level:", *LogLevel)
 }
 
-// Logger instance
 var Logger = new(LoggerInfo)
 var QQLogger = new(QQLoggerInfo)
 
-// InitLogger init logger
 func InitLogger() {
 	fileWriter := &lumberjack.Logger{
 		Filename:   "./log/muse_bot.log",
@@ -66,7 +62,6 @@ func InitLogger() {
 	log.SetOutput(Logger.logger)
 	log.SetFlags(0)
 	captureGrpcLog()
-	// set log level
 	switch strings.ToLower(*LogLevel) {
 	case "debug":
 		zerolog.SetGlobalLevel(zerolog.DebugLevel)
@@ -88,10 +83,6 @@ func getCallerFile() string {
 	return fmt.Sprintf("%s:%d", filename, line)
 }
 
-// Debug debug info
-// These ctx variants serve SDK loggers (lark etc.) whose args are plain
-// message slices, not key-value pairs, so they are rendered as text instead
-// of zerolog Fields (Fields silently drops a trailing unpaired arg).
 func (l *LoggerInfo) Debug(ctx context.Context, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -99,7 +90,6 @@ func (l *LoggerInfo) Debug(ctx context.Context, fields ...interface{}) {
 		Msg(callerFile + " " + fmt.Sprintf("%v", fields))
 }
 
-// Info info log
 func (l *LoggerInfo) Info(ctx context.Context, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -113,7 +103,6 @@ func (l *LoggerInfo) Output(level int, logStr string) error {
 	return nil
 }
 
-// Warn log
 func (l *LoggerInfo) Warn(ctx context.Context, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -121,7 +110,6 @@ func (l *LoggerInfo) Warn(ctx context.Context, fields ...interface{}) {
 		Msg(callerFile + " " + fmt.Sprintf("%v", fields))
 }
 
-// Error error log
 func (l *LoggerInfo) Error(ctx context.Context, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -129,7 +117,6 @@ func (l *LoggerInfo) Error(ctx context.Context, fields ...interface{}) {
 		Msg(callerFile + " " + fmt.Sprintf("%v", fields))
 }
 
-// Fatal fatal log
 func (l *LoggerInfo) Fatal(ctx context.Context, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -137,31 +124,26 @@ func (l *LoggerInfo) Fatal(ctx context.Context, fields ...interface{}) {
 		Msg(callerFile + " " + fmt.Sprintf("%v", fields))
 }
 
-// Debugf debug log
 func (l *LoggerInfo) Debugf(format string, args ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Debug().Msg(callerFile + " " + fmt.Sprintf(format, args...))
 }
 
-// Infof info log
 func (l *LoggerInfo) Infof(format string, args ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Info().Msg(callerFile + " " + fmt.Sprintf(format, args...))
 }
 
-// Warningf log
 func (l *LoggerInfo) Warningf(format string, args ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Warn().Msg(callerFile + " " + fmt.Sprintf(format, args...))
 }
 
-// Errorf error log
 func (l *LoggerInfo) Errorf(format string, args ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Error().Msg(callerFile + " " + fmt.Sprintf(format, args...))
 }
 
-// Fatalf fatal log
 func (l *LoggerInfo) Fatalf(format string, args ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Fatal().Msg(callerFile + " " + fmt.Sprintf(format, args...))
@@ -192,25 +174,21 @@ func Debug(msg string, fields ...interface{}) {
 	Logger.logger.Debug().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// Info info log
 func Info(msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Info().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// Warn log
 func Warn(msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Warn().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// Error error log
 func Error(msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Error().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// Fatal fatal log
 func Fatal(msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	Logger.logger.Fatal().Fields(fields).Msg(callerFile + " " + msg)
@@ -250,7 +228,6 @@ func (l *QQLoggerInfo) Errorf(format string, v ...interface{}) {
 	Logger.logger.Error().Msg(callerFile + " " + fmt.Sprintf(format, v...))
 }
 
-// Sync logger Sync calls to flush buffer
 func (l *QQLoggerInfo) Sync() error {
 	return nil
 }
@@ -262,7 +239,6 @@ func DebugCtx(ctx context.Context, msg string, fields ...interface{}) {
 	Logger.logger.Debug().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// InfoCtx info log
 func InfoCtx(ctx context.Context, msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -270,7 +246,6 @@ func InfoCtx(ctx context.Context, msg string, fields ...interface{}) {
 	Logger.logger.Info().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// WarnCtx log
 func WarnCtx(ctx context.Context, msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -278,7 +253,6 @@ func WarnCtx(ctx context.Context, msg string, fields ...interface{}) {
 	Logger.logger.Warn().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// ErrorCtx error log
 func ErrorCtx(ctx context.Context, msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)
@@ -286,7 +260,6 @@ func ErrorCtx(ctx context.Context, msg string, fields ...interface{}) {
 	Logger.logger.Error().Fields(fields).Msg(callerFile + " " + msg)
 }
 
-// FatalCtx fatal log
 func FatalCtx(ctx context.Context, msg string, fields ...interface{}) {
 	callerFile := getCallerFile()
 	botName, logId := GetBotNameAndLogId(ctx)

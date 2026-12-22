@@ -10,7 +10,6 @@ import (
 
 const webRouterSnippetMaxRunes = 1000
 
-// The CLI gets only keyless backends and a zero cost budget.
 func webRouterSearch(ctx context.Context, req Request) ([]Result, error) {
 	data, err := runWebRouter(ctx, "search", req.Query, maxBytes,
 		"-n", strconv.Itoa(maxResults), "--max-cost", "0", "--no-data-apis")

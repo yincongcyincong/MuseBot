@@ -14,9 +14,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
-// The task planner must see recent chat history so follow-up tasks like
-// "delete the cron task I created earlier" can resolve against previous
-// conversations; execute agents stay focused on their step.
 func TestNewTaskLLM_PlannerSeesHistory(t *testing.T) {
 	userId := "task-history-user"
 	db.MsgRecord.Store(userId, &db.MsgRecordInfo{
@@ -64,17 +61,13 @@ func TestNewTaskLLM_NoHistoryWithoutRecords(t *testing.T) {
 	assert.Equal(t, "plan prompt", plannerMsgs[0].Content)
 }
 
-// a step counts as failed only when the agent made tool calls and every one
-// of them failed; an agent that recovered from one bad call is a success
 func TestStepToolFailure(t *testing.T) {
 	assert.NoError(t, stepToolFailure(nil))
-	assert.NoError(t, stepToolFailure(&LLM{}))                           // no tool calls at all
-	assert.NoError(t, stepToolFailure(&LLM{toolCalls: 3, toolFails: 1})) // agent worked around it
+	assert.NoError(t, stepToolFailure(&LLM{}))
+	assert.NoError(t, stepToolFailure(&LLM{toolCalls: 3, toolFails: 1}))
 	assert.Error(t, stepToolFailure(&LLM{toolCalls: 3, toolFails: 3}))
 }
 
-// when a step fails, the remaining steps must not run and the loop must
-// surface errStepFailed so reflection can repair the remaining plan
 func TestExecutePlanStopsAfterFailedStep(t *testing.T) {
 	patchConf(t, false, "", 1)
 	primary := newFakeProvider(t, http.StatusInternalServerError)
@@ -98,7 +91,6 @@ func TestExecutePlanStopsAfterFailedStep(t *testing.T) {
 
 	err := d.executePlan(machine, plan)
 	assert.ErrorIs(t, err, errStepFailed)
-	// only the first step was sent to the LLM; the second never started
 	assert.Equal(t, 1, primary.hits)
 	assert.Len(t, machine.completedResults, 1)
 	assert.Contains(t, machine.completedResults[0].TaskResult, "(step failed)")

@@ -31,9 +31,6 @@ var specstream = httpProvider{
 	statusError: specstreamSearchError,
 }
 
-// specstreamSearchError names the common failures (401 invalid key, 402 no
-// balance left, 403 over the key's spending limit, 503 busy or rate limited)
-// and keeps the API's own message for the rest.
 func specstreamSearchError(_ *http.Request, status int, content []byte) error {
 	var body struct {
 		Error struct {

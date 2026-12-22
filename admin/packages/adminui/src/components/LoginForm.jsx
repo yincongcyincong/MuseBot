@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../api/auth";
-import { useUser } from "../context/UserContext.jsx";
+import { useUser } from "../context/useUser.js";
 import {useTranslation} from "react-i18next";
 
 export default function LoginForm() {

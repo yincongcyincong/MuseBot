@@ -379,7 +379,6 @@ func newBotProxy(w http.ResponseWriter, r *http.Request) *botProxy {
 	return &botProxy{w: w, r: r, bot: bot}
 }
 
-// The caller owns the response body. A nil body means the error was already sent.
 func (p *botProxy) request(method, path string) io.ReadCloser {
 	ctx := p.r.Context()
 	var body io.Reader = bytes.NewBuffer(nil)
@@ -396,7 +395,6 @@ func (p *botProxy) request(method, path string) io.ReadCloser {
 	return resp.Body
 }
 
-// The admin API passes through only the body, including for non-2xx replies.
 func (p *botProxy) forward(method, path string) {
 	body := p.request(method, path)
 	if body == nil {
@@ -678,7 +676,6 @@ func Communicate(w http.ResponseWriter, r *http.Request) {
 		utils.Failure(ctx, w, r, param.CodeDBQueryFail, param.MsgDBQueryFail, err)
 		return
 	}
-	// 设置 SSE 响应头
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -788,7 +785,6 @@ func Log(w http.ResponseWriter, r *http.Request) {
 	for {
 		line, err := reader.ReadString('\n')
 		if len(line) > 0 {
-			// 每条日志前加 data:，后面要两个换行
 			if _, writeErr := fmt.Fprintf(w, "data: %s\n\n", strings.TrimRight(line, "\n")); writeErr != nil {
 				return
 			}

@@ -121,7 +121,6 @@ func TestChatCronDeletion(t *testing.T) {
 	check(other, true)
 	require.Len(t, Cron.Entries(), 1)
 
-	// A scheduled row can be older than the first page of unscheduled rows.
 	oldest := add("7")
 	for i := 0; i < 1000; i++ {
 		_, err := db.InsertCron("pending", "0 0 8 * * *", "", "", "", "daily", param.Slack, "7")

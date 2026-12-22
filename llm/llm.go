@@ -57,38 +57,23 @@ type LLM struct {
 
 	clients.ToolSet
 
-	WholeContent string // whole answer from llm
+	WholeContent string
 	LoopNum      int
 
 	ToolApprovals bool
 	searchSession *websearch.Session
 
-	// providerOverride/modelOverride pin a specific provider+model for this
-	// request: utility routing (cheap internal calls) and failover rungs.
-	// Empty = resolve from the user config as usual.
 	providerOverride string
 	modelOverride    string
 
-	// ConfigExecutor runs MuseBot configuration actions (config/mcp/skill/
-	// cron/command/file) from inside the /task workflow. It is injected by the
-	// robot layer to avoid an llm -> robot import cycle; approve lets the
-	// executor ask the user before expanding the runtime boundary.
 	ConfigExecutor func(action *param.ConversationConfigAction, approve TaskApprovalFunc) (string, error)
 
-	// taskTracker reports /task progress to the taskflow registry for the
-	// admin flow view; nil (all non-task requests) makes every call a no-op.
 	taskTracker *taskflow.Tracker
 
-	// toolCalls/toolFails tally the tool-call outcomes of this request. The
-	// task executor reads them to detect a step whose every tool call failed
-	// (permission denials, missing tools): such a step produced nothing
-	// usable and the remaining steps should not run.
 	toolCalls int
 	toolFails int
 }
 
-// TaskApprovalFunc asks the triggering user to confirm an operation; it
-// returns true when the user approved within the timeout window.
 type TaskApprovalFunc func(operation, target, detail string) (bool, error)
 
 type LLMClient interface {
@@ -189,12 +174,9 @@ func NewLLM(opts ...Option) *LLM {
 func (l *LLM) DirectSendMsg(content string, ignoreLen bool) {
 	perMsgLen := l.PerMsgLen
 	if perMsgLen == 0 {
-		// mirror SendMsg: an unset length still means a sane cap — and must
-		// never truncate a non-empty message to nothing
 		perMsgLen = OneMsgLen
 	}
 	if !ignoreLen && len(content) > perMsgLen {
-		// cut on a rune boundary so multi-byte characters stay intact
 		content = utils.TruncateUTF8(content, perMsgLen)
 	}
 
@@ -216,7 +198,6 @@ func (l *LLM) SendMsg(msgInfoContent *param.MsgInfo, content string) *param.MsgI
 			l.PerMsgLen = OneMsgLen
 		}
 
-		// exceed max one message length
 		if len([]byte(msgInfoContent.Content)) > l.PerMsgLen {
 			msgInfoContent.Finished = true
 			l.MessageChan <- msgInfoContent
@@ -235,8 +216,6 @@ func (l *LLM) SendMsg(msgInfoContent *param.MsgInfo, content string) *param.MsgI
 		return msgInfoContent
 	} else {
 		l.WholeContent += content
-		// HTTPMsgChan may be nil when no consumer is attached (e.g. the task
-		// planner); sending on a nil channel would block forever
 		if l.HTTPMsgChan != nil {
 			l.HTTPMsgChan <- content
 		}
@@ -298,9 +277,6 @@ func (l *LLM) appendUserPrompt(prompt string, images [][]byte) {
 	}
 }
 
-// appendHistory appends the user's recent chat history (and any compression
-// summary) to the conversation without appending a new user message, so
-// follow-up flows can resolve references to earlier conversations.
 func (l *LLM) appendHistory(userId string) {
 	msgRecords := db.GetMsgRecord(userId)
 	if msgRecords == nil || !l.Cs.UseRecord {
@@ -341,10 +317,6 @@ func (l *LLM) appendHistory(userId string) {
 	}
 }
 
-// appendLatestImage keeps the most recent picture of the conversation (usually
-// a photo the bot just generated, else the user's last upload) visible to the
-// current chat turn, so follow-up prompts like "make it brighter" resolve
-// against it. Skipped when the current turn already carries its own images.
 func (l *LLM) appendLatestImage(userId string) {
 	if len(l.Images) > 0 || !l.Cs.UseRecord {
 		return
@@ -388,8 +360,6 @@ func formatHistory(summary string, records []*db.AQ) string {
 	return sb.String()
 }
 
-// Internal history and memory prompts contain their own context. Loading
-// conversation records here could trigger another compression request.
 func requestUtilityText(ctx context.Context, userId, prompt string) (string, int, error) {
 	l := NewLLM(WithUserId(userId), WithContent(prompt), WithContext(ctx), WithUtilityModel())
 	l.Cs.UseRecord = false
@@ -401,10 +371,6 @@ func requestUtilityText(ctx context.Context, userId, prompt string) (string, int
 	return content, l.Cs.Token, err
 }
 
-// CompressHistory summarizes oldSummary + oldAQs into a single condensed summary.
-// It is injected into db.MaybeCompress to avoid a db -> llm import cycle. The call
-// runs synchronously and must not itself load history (UseRecord = false) to avoid
-// recursion.
 func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*db.AQ) (string, error) {
 	prompt := i18n.GetMessage("compress_history_prompt", map[string]interface{}{
 		"history": formatHistory(oldSummary, oldAQs),
@@ -438,9 +404,6 @@ func WithContent(content string) Option {
 	}
 }
 
-// WithUtilityModel routes this request through the configured utility
-// provider/model (cheap internal calls: history compression, memory,
-// smart mode). No-op when utility routing is not configured.
 func WithUtilityModel() Option {
 	return func(p *LLM) {
 		if conf.BaseConfInfo.UtilityType != "" && conf.BaseConfInfo.UtilityModel != "" {
@@ -587,7 +550,6 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 
 	logger.InfoCtx(ctx, "get mcp", "function", funcName, "argument", property, "res", toolsData)
 
-	// 无论 SendMcpRes 是否开启，都检测图片类型并单独发送
 	jsonRegex := regexp.MustCompile(`(\{\s*"type"\s*:[\s\S]*?\})`)
 	imageSent := false
 	for _, match := range jsonRegex.FindAllString(toolsData, -1) {
@@ -599,7 +561,6 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 			markdown := "![image](data:" + mcpResp.MimeType + ";base64," + mcpResp.Data + ")"
 			l.DirectSendMsg(markdown, true)
 			imageSent = true
-			// 图片 base64 不传给 LLM，替换为占位符
 			if !conf.BaseConfInfo.SendMcpMediaToLLM {
 				toolsData = strings.Replace(toolsData, match, "[MCP 返回的 Base64 图像已直接发送给用户]", -1)
 			}
@@ -610,14 +571,12 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 	if conf.BaseConfInfo.SendMcpRes {
 		sendContent := toolsData
 		if !imageSent {
-			// 非图片类型，直接发送原始内容
 			l.DirectSendMsg(i18n.GetMessage("send_mcp_info", map[string]interface{}{
 				"function_name": funcName,
 				"request_args":  property,
 				"response":      sendContent,
 			}), false)
 		} else {
-			// 图片已单独发送，sendContent 已是替换后的内容，发送文字部分
 			l.DirectSendMsg(i18n.GetMessage("send_mcp_info", map[string]interface{}{
 				"function_name": funcName,
 				"request_args":  property,

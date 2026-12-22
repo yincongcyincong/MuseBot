@@ -80,7 +80,6 @@ func TestEnsureSessionKeyAt(t *testing.T) {
 	}
 	firstKey := BaseConfInfo.SessionKey
 
-	// restart: the persisted key is reloaded unchanged
 	BaseConfInfo.SessionKey = ""
 	source = ensureSessionKeyAt(keyPath)
 	if BaseConfInfo.SessionKey != firstKey {
@@ -90,7 +89,6 @@ func TestEnsureSessionKeyAt(t *testing.T) {
 		t.Errorf("expected loaded source, got %q", source)
 	}
 
-	// the legacy hard-coded default must be replaced
 	BaseConfInfo.SessionKey = legacySessionKeyDefault
 	legacyPath := filepath.Join(t.TempDir(), "admin_session_key")
 	ensureSessionKeyAt(legacyPath)
@@ -100,19 +98,16 @@ func TestEnsureSessionKeyAt(t *testing.T) {
 }
 
 func TestValidateSessionKey(t *testing.T) {
-	// the legacy public default is rejected outright
 	if err := validateSessionKey(legacySessionKeyDefault); err == nil {
 		t.Error("expected the legacy default session key to be rejected")
 	}
 
-	// short keys are forgeable material and must be rejected
 	for _, key := range []string{"", "abc", "0123456789abcdef0123456789abcde"} {
 		if err := validateSessionKey(key); err == nil {
 			t.Errorf("expected short session key %q to be rejected", key)
 		}
 	}
 
-	// 32 or more characters pass
 	if err := validateSessionKey("0123456789abcdef0123456789abcdef"); err != nil {
 		t.Errorf("expected a 32-char session key to pass, got %v", err)
 	}

@@ -10,9 +10,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/metrics"
 )
 
-// A round returns the synchronous answer (empty for streams) and whether the
-// model needs another request with the tool results. Each round owns its stream
-// and closes it before the next request starts.
 type chatRound func(context.Context, *LLM) (answer string, replay bool, err error)
 
 func (s *LLMToolState) runRounds(ctx context.Context, l *LLM, next chatRound, appendResult func(LLMToolResult)) (string, error) {
@@ -24,7 +21,6 @@ func (s *LLMToolState) runRounds(ctx context.Context, l *LLM, next chatRound, ap
 		for _, result := range s.Results {
 			appendResult(result)
 		}
-		// Keep the repeated-failure guard across rounds.
 		s.Calls, s.Results = nil, nil
 	}
 	return "", errTooManyLoops
@@ -35,8 +31,6 @@ func (s *LLMToolState) completeCalls(ctx context.Context, l *LLM, calls []LLMToo
 	return "", true, s.execute(ctx, l)
 }
 
-// Only a nonempty synchronous response contributes to the token total.
-// Streaming usage is handled as chunks arrive.
 func (l *LLM) recordCompletion(start time.Time, choices, tokens int) error {
 	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
 	if choices == 0 {
@@ -46,8 +40,6 @@ func (l *LLM) recordCompletion(start time.Time, choices, tokens int) error {
 	return nil
 }
 
-// streamRound publishes the current response and reports whether the provider
-// needs to replay tool results in a follow-up request.
 func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time, next func() (LLMStreamChunk, error)) (bool, error) {
 	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
 	msg, hasTools, err := receiveLLMStream(ctx, l, start, next, s)
@@ -58,9 +50,6 @@ func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time,
 	return hasTools && len(s.Results) != 0, nil
 }
 
-// retryRequest reruns an API call up to LLMRetryTimes, sleeping
-// LLMRetryInterval between attempts (never after the final one) and giving up
-// early once ctx is cancelled. LLMRetryTimes <= 0 means a single attempt.
 func retryRequest[T any](ctx context.Context, operation func() (T, error)) (T, error) {
 	if ctx == nil {
 		ctx = context.Background()

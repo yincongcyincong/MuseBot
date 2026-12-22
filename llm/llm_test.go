@@ -32,8 +32,6 @@ func TestSendMsg_WithHTTPMsgChan(t *testing.T) {
 	}
 }
 
-// A task planner without any channel attached must not block forever on a nil
-// channel; the content is kept in WholeContent instead.
 func TestSendMsg_WithoutChanDoesNotBlock(t *testing.T) {
 	l := &LLM{}
 

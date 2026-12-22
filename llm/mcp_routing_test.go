@@ -79,8 +79,6 @@ func TestMCPRoutesSameToolToSelectedServer(t *testing.T) {
 	call(selected.ToolSet(), "mcp__grafana-two__lookup", "")
 }
 
-// Exercise the path shared by /task and /mcp through planning, execution,
-// summary and recording. The next planner must see the original question.
 func TestTaskFollowUpUsesUserQuestion(t *testing.T) {
 	patchConf(t, false, "", 1)
 	prev, oldDB := conf.BaseConfInfo, db.DB

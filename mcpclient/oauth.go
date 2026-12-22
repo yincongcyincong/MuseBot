@@ -13,8 +13,6 @@ import (
 	"golang.org/x/oauth2/clientcredentials"
 )
 
-// newOAuthHandler returns an SDK OAuthHandler for streamable HTTP servers
-// using the client-credentials grant, or nil when no oauth is configured.
 func newOAuthHandler(conf *param.OAuthConfig) auth.OAuthHandler {
 	if conf == nil || conf.AuthServerMetadataURL == "" {
 		return nil
@@ -22,9 +20,6 @@ func newOAuthHandler(conf *param.OAuthConfig) auth.OAuthHandler {
 	return &clientCredentialsHandler{conf: conf}
 }
 
-// clientCredentialsHandler discovers the token endpoint from the RFC 8414
-// metadata document once and keeps a single long-lived token source; a 401/403
-// drops it so the retried request fetches a fresh token.
 type clientCredentialsHandler struct {
 	conf *param.OAuthConfig
 
@@ -33,10 +28,8 @@ type clientCredentialsHandler struct {
 	source   oauth2.TokenSource
 }
 
-// compile-time interface check
 var _ auth.OAuthHandler = (*clientCredentialsHandler)(nil)
 
-// TokenSource implements auth.OAuthHandler.
 func (h *clientCredentialsHandler) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -49,8 +42,6 @@ func (h *clientCredentialsHandler) TokenSource(ctx context.Context) (oauth2.Toke
 	return h.source, nil
 }
 
-// Authorize implements auth.OAuthHandler: invalidate the cached token so the
-// retried request obtains a fresh one.
 func (h *clientCredentialsHandler) Authorize(_ context.Context, _ *http.Request, resp *http.Response) error {
 	defer resp.Body.Close()
 	h.mu.Lock()
@@ -59,8 +50,6 @@ func (h *clientCredentialsHandler) Authorize(_ context.Context, _ *http.Request,
 	return nil
 }
 
-// resolveEndpointLocked fetches the authorization server metadata once; mu
-// must be held.
 func (h *clientCredentialsHandler) resolveEndpointLocked(ctx context.Context) error {
 	if h.endpoint != "" {
 		return nil
@@ -92,9 +81,6 @@ func (h *clientCredentialsHandler) resolveEndpointLocked(ctx context.Context) er
 	return nil
 }
 
-// newSourceLocked builds the client-credentials token source; mu must be held.
-// The token lifecycle is detached from any request context so tokens outlive
-// the calls that fetched them.
 func (h *clientCredentialsHandler) newSourceLocked() oauth2.TokenSource {
 	conf := clientcredentials.Config{
 		ClientID:     h.conf.ClientID,

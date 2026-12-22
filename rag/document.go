@@ -14,7 +14,6 @@ import (
 	"github.com/yincongcyincong/langchaingo/documentloaders"
 )
 
-// MaxDocTextLen caps the extracted text injected into the LLM prompt.
 const MaxDocTextLen = 50 * 1024
 
 const docTruncateNotice = "\n\n...(document truncated)...\n\n"
@@ -23,7 +22,6 @@ func docExt(fileName string) string {
 	return strings.ToLower(filepath.Ext(fileName))
 }
 
-// Both chat attachments and knowledge files support random access for PDFs.
 type documentSource interface {
 	io.Reader
 	io.ReaderAt
@@ -36,11 +34,6 @@ var documentLoaders = map[string]func(documentSource, int64) documentloaders.Loa
 	".html": func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewHTML(r) },
 }
 
-// ParseDocument extracts the plain text of a chat document for LLM context.
-// It mirrors the loader choice of the rag knowledge base but skips chunking:
-// the whole text is returned, truncated to MaxDocTextLen. Unknown extensions
-// (e.g. .bat/.diff/.log) are treated as plain text when the content decodes
-// as text; binary content is rejected.
 func ParseDocument(fileName string, r io.Reader) (string, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -77,8 +70,6 @@ func ParseDocument(fileName string, r io.Reader) (string, error) {
 	return TruncateDocText(strings.Join(parts, "\n\n")), nil
 }
 
-// TruncateDocText keeps the head and tail of an over-long document so both
-// the opening and the conclusion stay visible to the LLM.
 func TruncateDocText(s string) string {
 	if len(s) <= MaxDocTextLen {
 		return s
@@ -86,7 +77,6 @@ func TruncateDocText(s string) string {
 
 	headLen := MaxDocTextLen * 4 / 5
 	tailLen := MaxDocTextLen - headLen - len(docTruncateNotice)
-	// move both cut points to rune boundaries so truncated UTF-8 never reaches the prompt
 	for headLen > 0 && !utf8.RuneStart(s[headLen]) {
 		headLen--
 	}

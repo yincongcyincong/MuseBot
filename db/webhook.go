@@ -7,12 +7,10 @@ import (
 	"github.com/yincongcyincong/MuseBot/conf"
 )
 
-// Webhook 对应数据库中的 webhooks 表，事件触发的自动化任务；
-// TokenHash 是触发 URL 中 token 的 SHA-256，明文 token 不落库
 type Webhook struct {
 	ID             int64  `json:"id"`
 	WebhookName    string `json:"webhook_name"`
-	TokenHash      string `json:"-"` // 凭据哈希，永远不序列化返回
+	TokenHash      string `json:"-"`
 	Source         string `json:"source"`
 	Type           string `json:"type"`
 	TargetID       string `json:"target_id"`
@@ -23,11 +21,10 @@ type Webhook struct {
 	UpdateTime     int64  `json:"update_time"`
 	IsDeleted      int    `json:"is_deleted"`
 	FromBot        string `json:"from_bot"`
-	Status         int    `json:"status"` // 0:disable 1:enable
+	Status         int    `json:"status"`
 	CreateBy       string `json:"create_by"`
 }
 
-// InsertWebhook 插入一条 webhook 记录，默认状态为 1 (启用)
 func InsertWebhook(webhookName, tokenHash, source, t, targetID, groupID, command, promptTemplate, createBy string) (int64, error) {
 	insertSQL := `INSERT INTO webhooks (webhook_name, token_hash, source, type, target_id, group_id, command,
 	                  prompt_template, create_time, update_time, is_deleted, from_bot, status, create_by)
@@ -47,7 +44,7 @@ func InsertWebhook(webhookName, tokenHash, source, t, targetID, groupID, command
 		now,
 		0,
 		conf.BaseConfInfo.BotName,
-		1, // 默认 status 为 1 (启用)
+		1,
 		createBy,
 	)
 	if err != nil {
@@ -75,7 +72,6 @@ func scanWebhook(scanner interface{ Scan(dest ...any) error }) (*Webhook, error)
 	return &w, nil
 }
 
-// GetWebhookByID 按 ID 查询 webhook
 func GetWebhookByID(id int64) (*Webhook, error) {
 	querySQL := fmt.Sprintf("SELECT %s FROM webhooks WHERE id = ? AND is_deleted = 0 AND from_bot = ?", webhookSelectFields)
 
@@ -86,7 +82,6 @@ func GetWebhookByID(id int64) (*Webhook, error) {
 	return w, nil
 }
 
-// GetWebhookByTokenHash 按触发 URL token 的 SHA-256 查询，只匹配本 bot 的启用记录
 func GetWebhookByTokenHash(tokenHash string) (*Webhook, error) {
 	querySQL := fmt.Sprintf("SELECT %s FROM webhooks WHERE token_hash = ? AND is_deleted = 0 AND from_bot = ? AND status = 1", webhookSelectFields)
 
@@ -110,7 +105,6 @@ func GetWebhooksByPage(page, pageSize int, name string) ([]Webhook, error) {
 	args := []interface{}{conf.BaseConfInfo.BotName}
 
 	if name != "" {
-		// 模糊匹配 webhook_name
 		whereSQL += " AND webhook_name LIKE ?"
 		args = append(args, "%"+name+"%")
 	}
@@ -165,7 +159,6 @@ func GetWebhooksCount(name string) (int, error) {
 	return count, nil
 }
 
-// UpdateWebhook 更新 webhook 配置；token 不可更新，泄露后删除重建即可换新 token
 func UpdateWebhook(id int64, webhookName, source, t, targetID, groupID, command, promptTemplate string) error {
 	updateSQL := `
         UPDATE webhooks
@@ -187,7 +180,6 @@ func UpdateWebhook(id int64, webhookName, source, t, targetID, groupID, command,
 	return err
 }
 
-// UpdateWebhookStatus 更新 webhook 状态 (0:禁用, 1:启用)
 func UpdateWebhookStatus(id int64, status int) error {
 	updateSQL := `
         UPDATE webhooks
@@ -203,7 +195,6 @@ func UpdateWebhookStatus(id int64, status int) error {
 	return err
 }
 
-// DeleteWebhookByID 软删除 webhook
 func DeleteWebhookByID(id int64) error {
 	deleteSQL := `UPDATE webhooks SET is_deleted = 1, update_time = ? WHERE id = ? AND from_bot = ?`
 

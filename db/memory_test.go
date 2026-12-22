@@ -18,7 +18,6 @@ func TestReplaceAndGetMemories(t *testing.T) {
 	assert.Equal(t, "likes go", memories[0].Content)
 	assert.Equal(t, "works on musebot", memories[1].Content)
 
-	// replace drops old rows and keeps order of the new set
 	err = ReplaceMemories(context.Background(), userId, []string{"prefers zh", "", "runs on linux"})
 	assert.NoError(t, err)
 

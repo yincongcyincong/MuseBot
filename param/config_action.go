@@ -63,9 +63,6 @@ type ConversationConfigAction struct {
 	Timeout      int                  `json:"timeout,omitempty"`
 }
 
-// UnmarshalJSON accepts the shorthand key "op" as an alias for "operation":
-// models occasionally emit it even though the schema asks for "operation",
-// and the default decoder would silently leave Operation empty.
 func (a *ConversationConfigAction) UnmarshalJSON(data []byte) error {
 	type conversationConfigActionAlias ConversationConfigAction
 	aux := struct {
@@ -87,9 +84,6 @@ type ConversationConfigPlan struct {
 	Actions []*ConversationConfigAction `json:"actions"`
 }
 
-// ErrEmptyConfigPlan means the model returned valid JSON but no actions: the
-// request is not a system operation. Callers should treat it the same as a
-// negative intent result ({"config":false}) instead of reporting an error.
 var ErrEmptyConfigPlan = errors.New("configuration plan has no actions")
 
 func ParseConversationConfigPlan(content string) (*ConversationConfigPlan, error) {

@@ -17,7 +17,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// 未注入跟踪（非 /task 场景）时，所有方法都应是零开销空操作
 func TestNilTrackerIsNoop(t *testing.T) {
 	var tracker *Tracker
 
@@ -40,7 +39,6 @@ func TestTrackerLifecycle(t *testing.T) {
 
 	runId := tracker.run.RunId
 
-	// 初始状态：PLAN、出现在运行中列表
 	run := GetRun(runId)
 	assert.NotNil(t, run)
 	assert.Equal(t, StatePlan, run.State)
@@ -50,7 +48,6 @@ func TestTrackerLifecycle(t *testing.T) {
 	assert.Positive(t, run.StartedAt)
 	assert.True(t, containsRun(RunningRuns(), runId))
 
-	// 执行循环 + 计划
 	tracker.RunStarted()
 	tracker.Stage(StateExecute)
 	tracker.LoopStarted(1, 3)
@@ -64,7 +61,6 @@ func TestTrackerLifecycle(t *testing.T) {
 	assert.Equal(t, 3, run.MaxLoops)
 	assert.Len(t, run.Plan, 2)
 
-	// 步骤执行
 	tracker.StepStarted(0, "search")
 	run = GetRun(runId)
 	assert.Equal(t, StepRunning, run.Plan[0].Status)
@@ -76,11 +72,9 @@ func TestTrackerLifecycle(t *testing.T) {
 	assert.Equal(t, "找到了三篇资料", run.Plan[0].Result)
 	assert.Equal(t, StepFailed, run.Plan[1].Status)
 
-	// 工具调用与授权事件
 	tracker.ToolCalled("web_search", `{"query":"go"}`, nil, 250*time.Millisecond)
 	tracker.ApprovalRequested("write", "/tmp/report.md")
 
-	// 终态：DONE + 落库
 	tracker.Finish(StateDone, "最终回答内容", "")
 
 	run = GetRun(runId)
@@ -91,7 +85,6 @@ func TestTrackerLifecycle(t *testing.T) {
 	assert.Equal(t, "run_finished", run.Events[len(run.Events)-1].Type)
 	assert.False(t, containsRun(RunningRuns(), runId))
 
-	// 落库记录可通过 run_id 取回，steps/events 可解码
 	record, err := db.GetTaskRunByRunID(runId)
 	assert.NoError(t, err)
 	assert.Equal(t, StateDone, record.State)
@@ -107,12 +100,9 @@ func TestEventsCapped(t *testing.T) {
 	}
 	run := GetRun(tracker.run.RunId)
 	assert.Len(t, run.Events, maxEvents)
-	// 最旧的被丢弃，保留的是最新的事件
 	assert.Equal(t, "tool_called", run.Events[0].Type)
 }
 
-// RunningRuns/GetRun 会在 HTTP 轮询时与任务 goroutine 的写入并发执行，
-// 此测试配 -race 验证快照读取全部走锁
 func TestSnapshotReadsRaceWithWrites(t *testing.T) {
 	tracker := StartRun("并发读写", "user-3", "chat-3")
 

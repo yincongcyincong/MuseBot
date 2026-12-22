@@ -5,15 +5,14 @@ export async function login(username, password) {
             headers: {
                 "Content-Type": "application/json"
             },
-            credentials: "include", // 关键！带上 cookie
+            credentials: "include",
             body: JSON.stringify({ username, password })
         });
 
         const result = await response.json();
 
         if (response.ok && result.code === 0) {
-            // 登录成功，可根据需要保存其他信息
-            return result.data; // 比如返回用户信息或登录成功标识
+            return result.data;
         } else {
             throw new Error(result.message || "登录失败");
         }

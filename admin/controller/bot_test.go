@@ -11,8 +11,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// fakeBotBackend stands in for a running MuseBot instance so handlers that
-// proxy to the bot (command/get probing) can be tested offline.
 func fakeBotBackend(t *testing.T, command string) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -29,7 +27,6 @@ func fakeBotBackend(t *testing.T, command string) *httptest.Server {
 func cleanupBot(t *testing.T, name string) {
 	t.Helper()
 	t.Cleanup(func() {
-		// db.ListBots filters by address, so match bots by name here
 		bots, _, err := db.ListBots(0, 1000, "")
 		if err != nil {
 			return
@@ -42,8 +39,6 @@ func cleanupBot(t *testing.T, name string) {
 	})
 }
 
-// findBotByName scans unfiltered listings; db.ListBots can only filter by
-// address substring, which is rarely what tests want.
 func findBotByName(t *testing.T, name string) *db.Bot {
 	t.Helper()
 	bots, _, err := db.ListBots(0, 1000, "")
@@ -59,7 +54,6 @@ func findBotByName(t *testing.T, name string) *db.Bot {
 }
 
 func TestCreateBotValidation(t *testing.T) {
-	// missing bot_name / http_host in the command is rejected before any probe
 	w := httptest.NewRecorder()
 	CreateBot(w, postJSON("/bot/create", `{"command":"./MuseBot -http_host=:36060"}`))
 	if res := decodeResponse(w); res == nil || res.Code == param.CodeSuccess {
@@ -72,7 +66,6 @@ func TestCreateBotValidation(t *testing.T) {
 		t.Errorf("expected command without http_host to fail, got %+v", res)
 	}
 
-	// malformed json body
 	w = httptest.NewRecorder()
 	CreateBot(w, postJSON("/bot/create", `{not json`))
 	if res := decodeResponse(w); res == nil || res.Code == param.CodeSuccess {
@@ -85,9 +78,7 @@ func TestCreateBotWithBackendProbe(t *testing.T) {
 	srv := fakeBotBackend(t, backendCommand)
 	cleanupBot(t, "probebot")
 
-	// http_host points at the fake backend so the create-time probe succeeds
-	// and the command is refreshed from the running bot
-	host := srv.URL[len("http://"):] // 127.0.0.1:port
+	host := srv.URL[len("http://"):]
 	w := httptest.NewRecorder()
 	CreateBot(w, postJSON("/bot/create",
 		`{"command":"./MuseBot -bot_name=probebot -http_host=`+host+`"}`))
@@ -106,7 +97,6 @@ func TestCreateBotWithBackendProbe(t *testing.T) {
 		t.Errorf("expected probed command %q, got %q", backendCommand, bot.Command)
 	}
 
-	// GetBot handler returns the stored bot
 	w = httptest.NewRecorder()
 	GetBot(w, getQuery("/bot/get?id="+itoa(bot.ID)))
 	res := decodeResponse(w)
@@ -118,7 +108,6 @@ func TestCreateBotWithBackendProbe(t *testing.T) {
 func TestCreateBotOfflineBackend(t *testing.T) {
 	cleanupBot(t, "offlinebot")
 
-	// port 1 refuses connections: probe fails but creation still succeeds
 	w := httptest.NewRecorder()
 	CreateBot(w, postJSON("/bot/create",
 		`{"command":"./MuseBot -bot_name=offlinebot -http_host=127.0.0.1:1"}`))
@@ -137,7 +126,6 @@ func TestCreateBotOfflineBackend(t *testing.T) {
 func TestUpdateBotAddressAndSoftDelete(t *testing.T) {
 	cleanupBot(t, "movebot")
 
-	// seed directly to keep the update test independent of create
 	if err := db.CreateBot("http://127.0.0.1:1", "movebot", "", "", "",
 		"./MuseBot -bot_name=movebot -http_host=127.0.0.1:1"); err != nil {
 		t.Fatalf("seed bot fail: %v", err)
@@ -148,7 +136,6 @@ func TestUpdateBotAddressAndSoftDelete(t *testing.T) {
 	}
 	id := seeded.ID
 
-	// command is non-empty so the new-address probe is skipped
 	w := httptest.NewRecorder()
 	UpdateBotAddress(w, postJSON("/bot/update", `{"id":`+itoa(id)+
 		`,"command":"./MuseBot -bot_name=movebot -http_host=127.0.0.1:2"}`))
@@ -163,7 +150,6 @@ func TestUpdateBotAddressAndSoftDelete(t *testing.T) {
 		t.Errorf("expected updated address, got %q", fresh.Address)
 	}
 
-	// updating a missing bot fails
 	w = httptest.NewRecorder()
 	UpdateBotAddress(w, postJSON("/bot/update",
 		`{"id":999999,"command":"./MuseBot -bot_name=x -http_host=127.0.0.1:3"}`))
@@ -171,7 +157,6 @@ func TestUpdateBotAddressAndSoftDelete(t *testing.T) {
 		t.Errorf("expected update of missing bot to fail, got %+v", res)
 	}
 
-	// soft delete hides the bot from listings
 	w = httptest.NewRecorder()
 	SoftDeleteBot(w, getQuery("/bot/delete?id="+itoa(id)))
 	if res := decodeResponse(w); res == nil || res.Code != param.CodeSuccess {
@@ -222,7 +207,6 @@ func TestGetBotCommandViaBackend(t *testing.T) {
 func TestListBotsPagination(t *testing.T) {
 	cleanupBot(t, "pagebota")
 	cleanupBot(t, "pagebotb")
-	// addresses share a distinctive substring the filter can match on
 	_ = db.CreateBot("http://127.0.0.1:23001", "pagebota", "", "", "", "./MuseBot -bot_name=pagebota -http_host=127.0.0.1:23001")
 	_ = db.CreateBot("http://127.0.0.1:23002", "pagebotb", "", "", "", "./MuseBot -bot_name=pagebotb -http_host=127.0.0.1:23002")
 

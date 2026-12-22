@@ -26,8 +26,6 @@ func setup() {
 }
 
 func TestGetLastSuccessLLMConf(t *testing.T) {
-	// unique ids + future timestamps so assertions hold even when the suite
-	// runs against a database that already has real records
 	userA := "last-success-a"
 	userB := "last-success-b"
 	t.Cleanup(func() {
@@ -41,7 +39,6 @@ func TestGetLastSuccessLLMConf(t *testing.T) {
 	_, err = InsertUser(userB, `{"txt_type":"openai","txt_model":"gpt-5.2"}`)
 	assert.NoError(t, err)
 
-	// newest completed conversation wins
 	future := time.Now().Unix() + 100000
 	_, err = DB.Exec(`INSERT INTO records (user_id, question, answer, content, create_time, record_type, is_deleted)
 		VALUES (?, 'q', 'ok', '', ?, 0, 0)`, userA, future)
@@ -50,7 +47,6 @@ func TestGetLastSuccessLLMConf(t *testing.T) {
 	assert.Equal(t, "openai", txtType)
 	assert.Equal(t, "glm-5.3-flash", txtModel)
 
-	// an even newer failed conversation (empty answer) must NOT become the default
 	_, err = DB.Exec(`INSERT INTO records (user_id, question, answer, content, create_time, record_type, is_deleted)
 		VALUES (?, 'q', '', '', ?, 0, 0)`, userB, future+100)
 	assert.NoError(t, err)
@@ -61,7 +57,7 @@ func TestGetLastSuccessLLMConf(t *testing.T) {
 
 func TestInsertMsgRecord(t *testing.T) {
 	userId := "1"
-	MsgRecord = sync.Map{} // 清理数据
+	MsgRecord = sync.Map{}
 
 	aq := &AQ{Question: "What is Go?", Answer: "A programming language."}
 	InsertMsgRecord(context.Background(), userId, aq, false)
@@ -88,7 +84,7 @@ func TestInsertMsgRecord_ExceedLimit(t *testing.T) {
 
 func TestDeleteMsgRecord(t *testing.T) {
 	userId := "1"
-	MsgRecord = sync.Map{} // 清理数据
+	MsgRecord = sync.Map{}
 
 	aq := &AQ{Question: "Test Q", Answer: "Test A"}
 	InsertMsgRecord(context.Background(), userId, aq, false)
@@ -132,7 +128,6 @@ func TestDeleteRecord(t *testing.T) {
 	userId := "456"
 	InsertUser(userId, "default")
 
-	// 插入未删除记录
 	record := &Record{
 		UserId:    userId,
 		Question:  "Delete me?",
@@ -143,13 +138,11 @@ func TestDeleteRecord(t *testing.T) {
 	}
 	InsertRecordInfo(context.Background(), record)
 
-	// 删除
 	err := DeleteRecord(userId)
 	if err != nil {
 		t.Fatalf("DeleteRecord failed: %v", err)
 	}
 
-	// 确认记录被标记为删除
 	rows, _ := DB.Query("SELECT is_deleted FROM records WHERE user_id = ?", userId)
 	defer rows.Close()
 

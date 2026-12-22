@@ -21,7 +21,6 @@ import (
 )
 
 type LLMTaskReq struct {
-	// One identity per standalone research run, shared by all of its agents.
 	searchSession websearch.Session
 
 	MessageChan chan *param.MsgInfo
@@ -30,8 +29,6 @@ type LLMTaskReq struct {
 	Model       string
 	PerMsgLen   int
 
-	// Images carries the picture under discussion: the one attached to the
-	// task message, else the latest image in the user's chat history.
 	Images [][]byte
 
 	UserId string
@@ -41,13 +38,8 @@ type LLMTaskReq struct {
 	Cs  *param.ContextState
 	Ctx context.Context
 
-	// ConfigExecutor runs MuseBot configuration actions requested inside the
-	// task workflow; injected by the robot layer.
 	ConfigExecutor func(action *param.ConversationConfigAction, approve TaskApprovalFunc) (string, error)
 
-	// Tracker reports the workflow progress to the taskflow registry for the
-	// admin flow view. Nil (tests, internal callers) disables tracking; every
-	// Tracker method is nil-receiver safe.
 	Tracker *taskflow.Tracker
 }
 
@@ -65,14 +57,8 @@ type TaskResult struct {
 	TaskResult string
 }
 
-// errStepFailed marks a plan step that cannot complete (LLM request error or
-// every tool call in it failed). Reflection can replace the failed step and
-// the steps that depend on it.
 var errStepFailed = errors.New("task step failed")
 
-// stepToolFailure reports whether the step agent finished but every tool call
-// it made failed (permission denials, missing tools): the step produced
-// nothing usable even though the agent itself answered.
 func stepToolFailure(llm *LLM) error {
 	if llm != nil && llm.toolCalls > 0 && llm.toolFails == llm.toolCalls {
 		return fmt.Errorf("all %d tool calls failed", llm.toolCalls)
@@ -80,11 +66,6 @@ func stepToolFailure(llm *LLM) error {
 	return nil
 }
 
-// ExecuteTask runs the workflow and reports the outcome to the taskflow
-// registry: terminal state (DONE / FAILED / CANCELED) plus the final answer.
-// The terminal report is deferred so even a panic inside the workflow leaves
-// the run in a terminal state instead of "running" forever; the panic is
-// converted to an error carrying the stack for the robot layer to log.
 func (d *LLMTaskReq) ExecuteTask() (err error) {
 	start := time.Now()
 	d.Tracker.RunStarted()
@@ -105,9 +86,6 @@ func (d *LLMTaskReq) ExecuteTask() (err error) {
 		} else if stepErr != nil {
 			state, errMsg = taskflow.StateFailed, stepErr.Error()
 		}
-		// a cancelled context means the request was torn down, not that the
-		// plan itself failed — report it as canceled so the flow view stays
-		// honest
 		if d.Ctx != nil && d.Ctx.Err() != nil {
 			state = taskflow.StateCanceled
 			errMsg = ""
@@ -134,8 +112,6 @@ func (d *LLMTaskReq) ExecuteTask() (err error) {
 func (d *LLMTaskReq) executeTask(plannerOut **LLM, stepErr *error, recovery *string) error {
 	logger.InfoCtx(d.Ctx, "task content", "content", d.Content)
 
-	// research is not a separate phase: the planner decides whether a web
-	// search step is needed and assigns the web_search agent like any other
 	machine := newTaskStateMachine()
 	if err := machine.beginPlan(); err != nil {
 		return err
@@ -219,12 +195,10 @@ func (d *LLMTaskReq) executeTask(plannerOut **LLM, stepErr *error, recovery *str
 	if err := machine.finish(); err != nil {
 		return err
 	}
-	// Save the actual question for follow-ups, not the internal summary prompt.
 	planner.Content = d.Content
 	return planner.InsertOrUpdate()
 }
 
-// taskflowSteps converts a parsed plan into tracking steps (all pending)
 func taskflowSteps(plan *TaskInfo) []taskflow.TaskStep {
 	if plan == nil {
 		return nil
@@ -284,9 +258,6 @@ func (d *LLMTaskReq) newTaskLLM(prompt string, tool *conf.AgentInfo, streaming b
 	llm := NewLLM(options...)
 	llm.searchSession = &d.searchSession
 	if tool == nil {
-		// the planner (and fallback agents without a tool) sees recent chat
-		// history so references like "the cron task I created earlier"
-		// resolve against previous conversations
 		llm.appendHistory(d.UserId)
 	}
 	llm.appendUserPrompt(prompt, d.Images)
@@ -294,8 +265,6 @@ func (d *LLMTaskReq) newTaskLLM(prompt string, tool *conf.AgentInfo, streaming b
 	return llm
 }
 
-// Only reflection validates the plan inside the request retry budget.
-// Initial planning has its own budget for regenerating a malformed plan.
 func (d *LLMTaskReq) syncTaskLLM(stage string, llm *LLM, validate func(string) error) (string, error) {
 	var content string
 	err := d.retryTaskRequest(stage, func() error {
@@ -316,8 +285,6 @@ func (d *LLMTaskReq) syncTaskLLM(stage string, llm *LLM, validate func(string) e
 	return content, err
 }
 
-// retryTaskRequest reruns a task-stage LLM request when it fails, so a
-// transient API error does not abort the whole task run.
 func (d *LLMTaskReq) retryTaskRequest(stage string, fn func() error) error {
 	retryTimes := max(1, conf.BaseConfInfo.LLMRetryTimes)
 	var err error
@@ -329,8 +296,6 @@ func (d *LLMTaskReq) retryTaskRequest(stage string, fn func() error) error {
 		if err == nil {
 			return nil
 		}
-		// a cancelled or expired context fails every attempt instantly, so
-		// retrying cannot succeed; surface the error right away
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
@@ -339,8 +304,6 @@ func (d *LLMTaskReq) retryTaskRequest(stage string, fn func() error) error {
 	return err
 }
 
-// sendProgress pushes a short status message to the user's chat while the
-// task workflow advances between stages, so long-running tasks stay responsive.
 func (d *LLMTaskReq) sendProgress(message string) {
 	if message == "" {
 		return
@@ -350,7 +313,6 @@ func (d *LLMTaskReq) sendProgress(message string) {
 		perMsgLen = OneMsgLen
 	}
 	if len(message) > perMsgLen {
-		// cut on a rune boundary so multi-byte characters stay intact
 		message = utils.TruncateUTF8(message, perMsgLen)
 	}
 
@@ -377,8 +339,6 @@ func (d *LLMTaskReq) planTask(machine *taskStateMachine) (*LLM, *TaskInfo, error
 			"assign_param": d.taskAgentParams(),
 		}
 		prompt := i18n.GetMessage("task_state_plan_prompt", taskParam)
-		// the planner is reused by summarizeTask, which streams its answer to the
-		// user, so it must be created with the parent's channels attached
 		llm := d.newTaskLLM(prompt, nil, d.MessageChan != nil || d.HTTPMsgChan != nil)
 		content, err := d.syncTaskLLM("plan", llm, nil)
 		if err != nil {
@@ -433,8 +393,6 @@ func (d *LLMTaskReq) executePlan(machine *taskStateMachine, plan *TaskInfo) erro
 		llm := d.newTaskLLM(prompt, tool, true)
 		d.Tracker.StepStarted(i, task.Name)
 		result, err := d.syncTaskLLM("execute", llm, nil)
-		// the agent answered, but every tool call it made failed: the step
-		// produced nothing usable — treat it as a failed step
 		if err == nil {
 			err = stepToolFailure(llm)
 		}
@@ -454,9 +412,6 @@ func (d *LLMTaskReq) executePlan(machine *taskStateMachine, plan *TaskInfo) erro
 			return fmt.Errorf("%w: %s: %w", errStepFailed, task.Name, err)
 		}
 		d.Tracker.StepFinished(i, task.Name, result, nil)
-		// give the user visibility into what the agent actually did: one
-		// message per finished step, capped by sendProgress at the IM's
-		// per-message length (d.PerMsgLen)
 		d.sendProgress(i18n.GetMessage("task_progress_thinking", map[string]interface{}{
 			"index":    i + 1,
 			"total":    len(plan.Plan),

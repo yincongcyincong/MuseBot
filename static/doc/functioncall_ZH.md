@@ -58,52 +58,18 @@
 
 将此文件保存到您选择的目录，例如，您可以将其命名为 **mcp\_config.json** 并放置在项目根目录下。
 
-### 2. 设置 `MCP_CONF_PATH` 环境变量
+### 2. 本地运行
 
-对于 Go 二进制文件，设置 `MCP_CONF_PATH` 环境变量的方法与 Python 脚本类似，主要是在运行二进制文件之前，确保环境变量已被正确设置。
+启动时用 `MCP_CONF_PATH` 指定配置文件。
 
-#### 方法一：直接在命令行中设置 (临时)
-
-如果您只是想临时运行二进制文件并测试配置，可以在运行之前在命令行中设置环境变量：
-
-**Linux/macOS:**
-
-```bash
-export MCP_CONF_PATH=/path/to/your/mcp_config.json
-./MuseBot # 假设这是您的 Go 二进制文件
+```sh
+MCP_CONF_PATH=/path/to/mcp_config.json ./MuseBot
 ```
 
-#### 方法二：在 Docker Compose 或 Dockerfile 中设置 (如果您使用 Docker)
+### 3. Docker 部署
 
-如果您通过 Docker 部署 `MuseBot`，您可以在文件 `Dockerfile` 中设置环境变量。
+将配置保存到宿主机的专用目录中，文件名为 `mcp.json`。在 [Docker 启动命令](../../README_ZH.md#-docker-部署) 中加入 `-v /path/to/mcp:/app/conf/mcp`。确保容器用户 `appuser` 可以读取配置，仅在需要通过 MuseBot 修改配置时授予写权限。请勿将密钥打包进镜像。
 
-
-**在 `Dockerfile` 中设置：**
-
-```dockerfile
-# ... 其他 Dockerfile 指令 ...
-
-COPY mcp_config.json /app/mcp_config.json
-
-ENV MCP_CONF_PATH /app/mcp_config.json
-
-# ... 其他 Dockerfile 指令 ...
-```
-
-### 3. 运行 `MuseBot` Go 二进制文件
-
-在设置好 `MCP_CONF_PATH` 环境变量后，您可以正常运行 `MuseBot` 的 Go 二进制文件。项目将加载您指定的 MCP 配置文件，并能够使用其中定义的 MCP 服务器。
-
-例如：
-
-```bash
-./MuseBot \
--telegram_bot_token=xxxx \
--deepseek_token=sk-xxx \
--use_tools=true
-```
-
-现在，您的 `MuseBot` 应该能够与您配置的 MCP 服务器进行交互。
 ---
 
 ### 4. 示例：无需密钥的远程 MCP 服务器（deed.page）

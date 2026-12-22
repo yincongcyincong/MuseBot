@@ -27,7 +27,6 @@ func (f fixedEmbedding) EmbedDocuments(context.Context, []string) ([][]float32, 
 }
 func (f fixedEmbedding) EmbedQuery(context.Context, string) ([]float32, error) { return f.query, nil }
 
-// Capture requests at the Qdrant client boundary without running a server.
 type recordingQdrant struct {
 	qdrantClient
 	upserts []*qdrant.UpsertPoints

@@ -41,10 +41,10 @@ end tell`, cmdStr)
 		cmd := exec.Command("osascript", "-e", script)
 		return cmd.Start()
 
-	default: // Linux 或其他
+	default:
 		cmd := exec.Command(exePath, args...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{
-			Setpgid: true, // 独立进程组
+			Setpgid: true,
 		}
 		cmd.Stdin = nil
 		cmd.Stdout = nil

@@ -14,7 +14,6 @@ const (
 	webRouterReadMaxBytes = 4 * 1024 * 1024
 )
 
-// WebReadResponse is what the web_read tool returns to the task model.
 type WebReadResponse struct {
 	URL       string `json:"url"`
 	Title     string `json:"title"`
@@ -22,13 +21,6 @@ type WebReadResponse struct {
 	Truncated bool   `json:"truncated,omitempty"`
 }
 
-// WebRouterReadPage runs `webrouter extract` to read one public page as
-// markdown, so a task can read the full text behind a search result instead of
-// its snippet. Like webRouterSearch it uses WEBROUTER_COMMAND when set and a
-// minimal environment without MuseBot's API keys, so only WebRouter's keyless
-// extract backends are used; WebRouter moves to the next keyless backend when
-// one fails. If every backend fails, the error is returned to the task, which
-// still has the search snippets.
 func WebRouterReadPage(ctx context.Context, pageURL string) (string, error) {
 	pageURL = strings.TrimSpace(pageURL)
 	if err := checkWebReadURL(pageURL); err != nil {
@@ -43,9 +35,6 @@ func WebRouterReadPage(ctx context.Context, pageURL string) (string, error) {
 	return parseWebRouterExtract(pageURL, data)
 }
 
-// checkWebReadURL accepts only public http(s) URLs. Local and private hosts are
-// refused before the command runs; a public name that resolves to a private
-// address is not detected here.
 func checkWebReadURL(pageURL string) error {
 	if pageURL == "" {
 		return fmt.Errorf("url is required")

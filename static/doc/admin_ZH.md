@@ -1,43 +1,36 @@
-# Telegram DeepSeek Bot 管理平台
+# MuseBot 管理平台
 
-此平台旨在管理您的 **Telegram DeepSeek Bot**。它集成了多种**大型语言模型 (LLMs)**，提供**上下文感知**的回复，并支持**多模型
-**以实现多样化交互。
+[文档目录](README.md) · [安全部署](../../README_ZH.md#安全部署) · [前端开发](../../admin/packages/adminui/README.md)
 
------
+管理平台用于管理机器人实例、用户、模型配置和任务。Docker 镜像已包含管理后台。单独运行时，先通过防火墙限制管理端口的访问范围。后台默认在所有网络接口监听 `18080`，`ADMIN_PORT` 只改变端口号。
 
-## 运行平台及参数
+## 独立运行
 
-要启动管理平台，请执行以下命令：
+在仓库根目录构建并启动。使用发行包时可直接运行其中的 `MuseBotAdmin`。
 
-```bash
-./admin -db_type=sqlite3 -db_conf=./data/muse_bot_admin.db
+```sh
+go build -o MuseBotAdmin ./admin
+./MuseBotAdmin
 ```
 
-### 命令参数
+### 配置
 
-| 变量名称            | 描述                                                                                                                      | 默认值                                       |
-|:----------------|:------------------------------------------------------------------------------------------------------------------------|:------------------------------------------|
-| **DB_TYPE**     | 数据库类型：`sqlite3` / `mysql`                                                                                               | `sqlite3` / `mysql`                       |
-| **DB_CONF**     | 数据库配置：`./data/muse_bot_admin.db` 或 `root:admin@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local` | `./data/muse_bot_admin.db`            |
-| **SESSION_KEY** | 用于签发会话 cookie 的密钥。请自行设置随机值；未设置时会自动生成随机密钥并保存到 `data/admin_session_key`（权限 0600） | 自动生成            |
-| **ADMIN_PORT**  | 管理平台端口                                                                                                                  | `18080`                                   |
+| 环境变量 | 用途 | 默认值 |
+|---|---|---|
+| `DB_TYPE` | 选择 SQLite 或 MySQL | `sqlite3` |
+| `DB_CONF` | 管理数据库路径或 MySQL 连接字符串 | 可执行文件旁的 `data/muse_bot_admin.db` |
+| `SESSION_KEY` | 会话签名密钥，需在重启后保持不变 | 自动生成并保存到 `data/admin_session_key` |
+| `SESSION_SECURE` | 通过 HTTPS 访问后台时设置为 `true`，浏览器只通过 HTTPS 发送会话 Cookie | `false` |
+| `ADMIN_PORT` | 管理平台 HTTP 端口 | `18080` |
+| `CHECK_BOT_SEC` | 实例健康检查间隔，单位为秒 | `10` |
 
------
+## 首次登录
 
-## 快速入门
+在宿主机打开 [管理平台](http://127.0.0.1:18080)。新数据库的初始用户名和密码均为 `admin`，登录后请立即设置独立的强密码。远程访问请按[安全部署](../../README_ZH.md#安全部署)建立 SSH 隧道。
 
-### 登录
+![管理平台登录页](https://github.com/user-attachments/assets/f6bf8ae6-4c0e-44d9-9115-7e744fc20dc3)
 
-![image](https://github.com/user-attachments/assets/f6bf8ae6-4c0e-44d9-9115-7e744fc20dc3)
-访问管理平台的登录页面。
-
-### 初始账户
-
-首次启动时会创建默认账户 `admin` / `admin`。登录后管理页面会自动弹出修改密码的提示，可以立即修改，也可以点击「稍后再说」跳过（跳过后本次浏览器会话内不会再次弹出）。
-
-> 默认密码是公开已知的，建议尽早修改；修改成功后提示不会再出现。
-
-从旧版本升级的说明：
+### 旧版升级
 
 * 密码现在使用 bcrypt 存储。旧的无盐 MD5 密码仍然可以登录，并在下次登录成功时自动升级为 bcrypt。
 * 如果从未设置过 `SESSION_KEY`，将自动生成随机密钥并保存到 `data/admin_session_key`，已登录的会话会因此失效一次。
@@ -64,33 +57,33 @@
 ### 机器人管理
 
 ![image](https://github.com/user-attachments/assets/518f9341-9e30-41b5-a71f-fff3e398ace0)
-管理您已配置的 Telegram 机器人。
+管理您已配置的 MuseBot 实例。
 
 #### 添加机器人
 
-在此页面配置和添加新的 Telegram 机器人。为增强安全性，**强烈建议使用 HTTP 双向认证**。
+添加 MuseBot 实例时，建议启用双向 TLS 认证。
 
-通过以下方式启动 MuseBot：
+使用自己签发的证书和私钥启动主服务。请将示例中的路径替换为实际路径。
 
-```
+```sh
 ./MuseBot \
--telegram_bot_token=xxx \
--deepseek_token=sk-xxx \
--crt_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/server.crt
--ca_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/ca.crt
--key_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/server.key
+  -telegram_bot_token=xxx \
+  -deepseek_token=sk-xxx \
+  -crt_file=/path/to/certs/server.crt \
+  -ca_file=/path/to/certs/ca.crt \
+  -key_file=/path/to/certs/server.key
 ```
 
-在管理页面添加配置：
+在管理页面填写连接配置。
+
 ![image](https://github.com/user-attachments/assets/2a518841-abf6-4a31-b1b3-b26b258a5fab)
 
-可以使用此[文件](https://github.com/yincongcyincong/MuseBot/blob/main/admin/shell/generate_cert.sh)生成
-ca、key 和 crt 文件。
+本地测试可在独立的临时目录中运行[证书生成脚本](../../admin/shell/generate_cert.sh)。
 
 #### 机器人启动参数
 
 ![image](https://github.com/user-attachments/assets/94c65d03-e097-479e-bf2a-f3d5aad431cc)
-显示启动 Telegram DeepSeek Bot 时所有参数。
+显示启动 MuseBot 时所有参数。
 
 #### 机器人配置
 

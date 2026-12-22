@@ -18,7 +18,6 @@ type McpResult struct {
 	Agent string `json:"agent"`
 }
 
-// ExecuteMcp execute mcp request
 func (d *LLMTaskReq) ExecuteMcp() error {
 	logger.InfoCtx(d.Ctx, "mcp content", "content", d.Content)
 	taskParam := make(map[string]interface{})
@@ -33,7 +32,6 @@ func (d *LLMTaskReq) ExecuteMcp() error {
 		return true
 	})
 
-	// get mcp request
 	llm := NewLLM(WithChatId(d.ChatId), WithMsgId(d.MsgId), WithUserId(d.UserId),
 		WithMessageChan(d.MessageChan), WithContent(d.Content), WithHTTPMsgChan(d.HTTPMsgChan),
 		WithPerMsgLen(d.PerMsgLen), WithContext(d.Ctx), WithCS(d.Cs))
@@ -62,7 +60,6 @@ func (d *LLMTaskReq) ExecuteMcp() error {
 	llm.DirectSendMsg(c, false)
 	logger.InfoCtx(d.Ctx, "mcp plan", "plan", mcpResult)
 
-	// execute mcp request
 	var taskTool *conf.AgentInfo
 	taskToolInter, ok := conf.TaskTools.Load(mcpResult.Agent)
 	if ok {

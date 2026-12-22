@@ -7,7 +7,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/admin/db"
 )
 
-// 测试 NormalizeAddress 函数
 func TestNormalizeAddress(t *testing.T) {
 	tests := []struct {
 		input, expected string
@@ -25,7 +24,6 @@ func TestNormalizeAddress(t *testing.T) {
 	}
 }
 
-// 测试 ParseCommand 函数
 func TestParseCommand(t *testing.T) {
 	input := "-a=1 -b=2 -c=hello"
 	want := map[string]string{"a": "1", "b": "2", "c": "hello"}
@@ -41,7 +39,6 @@ func TestParseCommand(t *testing.T) {
 	}
 }
 
-// 测试 GetCrtClient 函数 (包括各种分支)
 func TestGetCrtClient(t *testing.T) {
 	t.Run("empty cert files", func(t *testing.T) {
 		bot := &db.Bot{}
@@ -64,7 +61,6 @@ func TestGetCrtClient(t *testing.T) {
 		if client == nil {
 			t.Fatal("expected non-nil client even if cert is invalid")
 		}
-		// 即使证书无效，也应该返回 client
 		if _, ok := client.Transport.(*http.Transport); !ok {
 			t.Errorf("expected http.Transport type")
 		}

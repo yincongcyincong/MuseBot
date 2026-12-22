@@ -28,14 +28,12 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/", View())
 
-	// User API
 	mux.HandleFunc("/user/create", controller.RequireWriteMethod(controller.RequireLogin(controller.CreateUser)))
 	mux.HandleFunc("/user/get", controller.RequireLogin(controller.GetUser))
 	mux.HandleFunc("/user/update", controller.RequireWriteMethod(controller.RequireLogin(controller.UpdateUserPassword)))
 	mux.HandleFunc("/user/delete", controller.RequireWriteMethod(controller.RequireLogin(controller.DeleteUser)))
 	mux.HandleFunc("/user/list", controller.RequireLogin(controller.ListUsers))
 
-	// Bot API
 	mux.HandleFunc("/bot/dashboard", controller.RequireLogin(controller.Dashboard))
 	mux.HandleFunc("/bot/create", controller.RequireWriteMethod(controller.RequireLogin(controller.CreateBot)))
 	mux.HandleFunc("/bot/get", controller.RequireLogin(controller.GetBot))
@@ -137,7 +135,6 @@ func WithRequestContext(next http.Handler) http.Handler {
 			defer cancel()
 		}
 
-		// 通用的 context 值
 		ctx = context.WithValue(ctx, "log_id", logID)
 		ctx = context.WithValue(ctx, "start_time", time.Now())
 		r = r.WithContext(ctx)

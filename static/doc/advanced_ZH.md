@@ -31,14 +31,16 @@ go run main.go -telegram_bot_token=your-telegram-token \
 Docker 运行：
 
 ```sh
-docker run -d -v /home/user/data:/app/data \
+docker run -d -v musebot-data:/app/data \
   -e TELEGRAM_BOT_TOKEN="your-telegram-token" \
   -e TYPE="openai" \
   -e OPENAI_TOKEN="sk-xxx" \
   -e CUSTOM_URL="https://open.bigmodel.cn/api/paas/v4" \
   -e DEFAULT_MODEL="glm-4.6" \
-  -p 36060:36060 -p 18080:18080 --name my-bot jackyin0822/musebot:latest
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 --name my-bot jackyin0822/musebot:latest
 ```
+
+远程访问和已有部署的升级步骤见[安全部署](../../README_ZH.md#安全部署)。
 
 ### 常见第三方服务参考
 
@@ -73,12 +75,11 @@ docker run -d -v /home/user/data:/app/data \
 分类耗时期间机器人会发送"正在分析你的需求..."提示。
 
 ```sh
-# 启动参数 / 环境变量
 go run main.go -smart_mode=true
 SMART_MODE=true ./MuseBot
 ```
 
-关闭后所有消息都按普通聊天处理，复杂任务需手动使用 `/task` 命令。也可以在管理后台（`http://your-host:18080`）里通过配置项 `smart_mode` 运行时开关。
+关闭后所有消息都按普通聊天处理，复杂任务需手动使用 `/task` 命令。也可以在管理后台（`http://127.0.0.1:18080`）里通过配置项 `smart_mode` 运行时开关。
 
 ---
 
@@ -103,11 +104,9 @@ SMART_MODE=true ./MuseBot
 如果部署环境受信任、不想每次手动确认，可以开启自动同意：
 
 ```sh
-# 启动参数
 go run main.go -task_auto_approve=true
 
-# 环境变量
-TASK_AUTO_APPROVE=true
+TASK_AUTO_APPROVE=true ./MuseBot
 ```
 
 开启后所有任务工具操作直接放行，不再发送 `/y` 确认。也可在管理后台通过配置项 `task_auto_approve` 运行时开关。

@@ -6,7 +6,6 @@ import (
 
 func TestDecreaseUserChat(t *testing.T) {
 	userId := "999999999"
-	// 初始化次数为 3
 	userChatMap.Store(userId, 3)
 
 	DecreaseUserChat(userId)

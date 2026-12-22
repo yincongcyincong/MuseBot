@@ -8,8 +8,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/db"
 )
 
-// InitCron builds the scheduler at the very end of the startup sequence, so a
-// cron edit coming from a chat can arrive while Cron is still nil
 func TestAddCronWithoutScheduler(t *testing.T) {
 	previous := Cron
 	Cron = nil

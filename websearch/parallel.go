@@ -14,15 +14,11 @@ import (
 
 const parallelSearchURL = "https://search.parallel.ai/mcp"
 
-// Session belongs to one research run, independently of MCP connections.
-// Sharing it between the run's agents keeps retries and follow-up searches together.
 type Session struct {
 	once sync.Once
 	id   string
 }
 
-// NewSession reuses an existing research identifier. A zero-value Session
-// generates its own ID on first use.
 func NewSession(id string) *Session {
 	s := new(Session)
 	s.once.Do(func() { s.id = id })
@@ -34,8 +30,6 @@ func (s *Session) ID() string {
 	return s.id
 }
 
-// parallelSearchTransport attaches the identifying User-Agent to every request;
-// the search endpoint is a plain anonymous MCP server, no auth headers needed.
 type parallelSearchTransport struct {
 	base http.RoundTripper
 }
@@ -65,8 +59,6 @@ func parallelSearch(ctx context.Context, req Request) ([]Result, error) {
 			Timeout:   timeout,
 			Transport: parallelSearchTransport{},
 		},
-		// one-shot tool call: no server-initiated messages are wanted, and
-		// skipping the standalone SSE stream avoids a dangling GET per search
 		DisableStandaloneSSE: true,
 	}, nil)
 	if err != nil {
@@ -97,8 +89,6 @@ func parallelSearch(ctx context.Context, req Request) ([]Result, error) {
 	return parseParallelSearch(parallelSearchText(result))
 }
 
-// parallelSearchExposes walks the server's tool list (with pagination) looking
-// for the given tool name.
 func parallelSearchExposes(ctx context.Context, session *mcp.ClientSession, name string) (bool, error) {
 	found := false
 	for cursor := ""; ; {

@@ -12,9 +12,6 @@ function BotLogPage() {
     const logRef = useRef(null);
     const shouldAutoScroll = useRef(true);
     const hasFirstScroll = useRef(false);
-    // 标记"这次 scroll 事件是我们自己 set scrollTop 触发的"：
-    // 积压日志突发到达时，程序化滚动后 React 又渲染了新行，距底距离瞬间 > 50，
-    // 若不区分来源会把 shouldAutoScroll 误关，视图从此卡住追不上底部
     const isProgrammaticScroll = useRef(false);
 
     const { t } = useTranslation();
@@ -30,7 +27,6 @@ function BotLogPage() {
             eventSourceRef.current.close();
         }
 
-        // 相对路径走同源 admin 服务，避免硬编码端口在远程访问时失效
         const url = `/bot/log?id=${botId}&type=${typ}`;
         const es = new EventSource(url);
 
@@ -56,7 +52,6 @@ function BotLogPage() {
         return () => es.close();
     }, [botId, typ]);
 
-    // 用户滚动事件：只响应真实用户滚动，忽略程序化滚动
     const handleScroll = () => {
         const el = logRef.current;
         if (!el) return;
@@ -65,7 +60,6 @@ function BotLogPage() {
         shouldAutoScroll.current = isAtBottom;
     };
 
-    // 添加滚动监听
     useEffect(() => {
         const el = logRef.current;
         if (!el) return;
@@ -73,7 +67,6 @@ function BotLogPage() {
         return () => el.removeEventListener("scroll", handleScroll);
     }, []);
 
-    // 自动滚动到底部逻辑
     useEffect(() => {
         const el = logRef.current;
         if (!el) return;
@@ -81,7 +74,6 @@ function BotLogPage() {
         const scrollToBottom = () => {
             isProgrammaticScroll.current = true;
             el.scrollTop = el.scrollHeight;
-            // scroll 事件在下一帧之前派发，届时恢复响应用户滚动
             requestAnimationFrame(() => {
                 isProgrammaticScroll.current = false;
             });
@@ -95,7 +87,6 @@ function BotLogPage() {
         }
     }, [logs]);
 
-    // 日志颜色
     const getLevelColor = (level) => {
         switch (level) {
             case "info":
@@ -129,7 +120,6 @@ function BotLogPage() {
 
     return (
         <div className="p-6 bg-gray-100 min-h-screen">
-            {/* Toast */}
             {toast.show && (
                 <Toast
                     message={toast.message}
@@ -138,7 +128,6 @@ function BotLogPage() {
                 />
             )}
 
-            {/* 标题 */}
             <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-gray-800">{t("log")}</h2>
             </div>

@@ -14,14 +14,10 @@ import (
 	botUtils "github.com/yincongcyincong/MuseBot/utils"
 )
 
-// legacySessionKeyDefault was a hard-coded default; anyone can read it in the
-// source or old docs and forge session cookies, so it must never be used.
 const legacySessionKeyDefault = "muse_bot_session_key"
 
 const sessionKeyFile = "data/admin_session_key"
 
-// minSessionKeyLen matches the 32-char hex key ensureSessionKeyAt persists;
-// anything shorter than 16 bytes of raw entropy signs forgeable cookies.
 const minSessionKeyLen = 32
 
 type BaseConfig struct {
@@ -30,8 +26,6 @@ type BaseConfig struct {
 
 	SessionKey string `json:"session_key"`
 
-	// SessionSecure marks the session cookie Secure so browsers only send it
-	// over HTTPS; off by default because most deployments serve plain HTTP.
 	SessionSecure bool `json:"session_secure"`
 
 	AdminPort string `json:"admin_port"`
@@ -82,7 +76,6 @@ func InitConfig() {
 
 	logger.Info("CONF", "DBType", BaseConfInfo.DBType)
 	logger.Info("CONF", "DBConf", BaseConfInfo.DBConf)
-	// never log the session key itself
 	logger.Info("CONF", "SessionKey", sessionKeySource)
 	logger.Info("CONF", "SessionSecure", BaseConfInfo.SessionSecure)
 	logger.Info("CONF", "AdminPort", BaseConfInfo.AdminPort)
@@ -91,9 +84,6 @@ func InitConfig() {
 	EnvRegisterConf()
 }
 
-// ensureSessionKey falls back to a persisted random key when none is
-// configured or when the legacy hard-coded default is detected. The key is
-// stored under the data directory so sessions survive restarts.
 func ensureSessionKey() string {
 	if BaseConfInfo.SessionKey != "" && BaseConfInfo.SessionKey != legacySessionKeyDefault {
 		if err := validateSessionKey(BaseConfInfo.SessionKey); err != nil {
@@ -106,9 +96,6 @@ func ensureSessionKey() string {
 	return ensureSessionKeyAt(botUtils.GetAbsPath(sessionKeyFile))
 }
 
-// validateSessionKey rejects explicitly configured keys that are too short to
-// be high entropy; the issue-56 forged-cookie attack was exactly a known,
-// guessable key.
 func validateSessionKey(key string) error {
 	if key == legacySessionKeyDefault {
 		return fmt.Errorf("session key is the known legacy default")
@@ -119,7 +106,6 @@ func validateSessionKey(key string) error {
 	return nil
 }
 
-// ensureSessionKeyAt loads or creates the persisted session key at keyPath.
 func ensureSessionKeyAt(keyPath string) string {
 	if data, err := os.ReadFile(keyPath); err == nil {
 		if key := string(bytes.TrimSpace(data)); len(key) >= 32 {

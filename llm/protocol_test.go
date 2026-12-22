@@ -20,8 +20,6 @@ import (
 func TestLLMToolStateAccumulatesStreamedCall(t *testing.T) {
 	tools := &LLMToolState{}
 
-	// sequential provider: fragments carry no index (-1) and merge in wire
-	// order into the most recent call
 	assert.ErrorIs(t, tools.observe(LLMToolCall{
 		Index:     -1,
 		ID:        "call-1",
@@ -42,8 +40,6 @@ func TestLLMToolStateAccumulatesStreamedCall(t *testing.T) {
 func TestLLMToolStateRoutesInterleavedToolCallFragments(t *testing.T) {
 	tools := &LLMToolState{}
 
-	// parallel calls arrive as interleaved fragments tagged with the call
-	// index (OpenAI streaming spec); they must stay separate
 	assert.ErrorIs(t, tools.observe(LLMToolCall{
 		Index: 0, ID: "call-1", Name: "web_search", Type: "function",
 		Arguments: `{"quer`,
@@ -160,8 +156,6 @@ func TestLLMSamplingOptionsApplyToProviderRequests(t *testing.T) {
 }
 
 func TestSanitizeOpenAISamplingParams(t *testing.T) {
-	// reasoning-era models only accept default sampling values and moved
-	// max_tokens to max_completion_tokens
 	request := openai.ChatCompletionRequest{
 		Model:            param.ModelGPT52,
 		Temperature:      0.7,
@@ -183,18 +177,14 @@ func TestSanitizeOpenAISamplingParams(t *testing.T) {
 	assert.Zero(t, request.TopLogProbs)
 	assert.Zero(t, request.MaxTokens)
 	assert.Equal(t, 512, request.MaxCompletionTokens)
-	// stop survives: still supported on gpt-5
 	assert.Equal(t, []string{"stop"}, request.Stop)
 
-	// every gpt-5 / gpt-6 / o-series family is treated as reasoning
 	for _, model := range []string{
 		param.ModelGPT52Pro, param.ModelGPT5Mini, param.ModelGPT6Luna, "o1", "o1-mini", "o3", "o4-mini",
 	} {
 		assert.True(t, isOpenAIReasoningModel(model), model)
 	}
 
-	// classic models and other providers routed through the OpenAI client
-	// keep the configured sampling options untouched
 	request = openai.ChatCompletionRequest{
 		Model:       openai.GPT4oMini,
 		Temperature: 0.7,
@@ -248,7 +238,6 @@ func TestLLMToolStateBlocksRepeatedFailures(t *testing.T) {
 }
 
 func TestParseXMLToolCalls(t *testing.T) {
-	// canonical GLM JSON form
 	content := "我来查询当前时间\n<tool_call>\n{\"name\": \"mcp__time__get_current_time\", \"arguments\": {\"timezone\": \"Asia/Shanghai\"}}\n</tool_call>\n"
 	calls, remaining := parseXMLToolCalls(content)
 	require.Len(t, calls, 1)
@@ -259,8 +248,6 @@ func TestParseXMLToolCalls(t *testing.T) {
 	assert.NotContains(t, remaining, "tool_call")
 	assert.Contains(t, remaining, "我来查询当前时间")
 
-	// loose form: bare name on its own line, JSON below (what glm-5.3-flash
-	// actually emitted in the wild)
 	content = "<tool_call>\nmcp__time__get_current_time\n{\"timezone\": \"Asia/Shanghai\"}\n</tool_call>"
 	calls, remaining = parseXMLToolCalls(content)
 	require.Len(t, calls, 1)
@@ -268,7 +255,6 @@ func TestParseXMLToolCalls(t *testing.T) {
 	assert.JSONEq(t, `{"timezone": "Asia/Shanghai"}`, calls[0].Arguments)
 	assert.Empty(t, strings.TrimSpace(remaining))
 
-	// several blocks, ids stay unique
 	content = `<tool_call>{"name": "a"}</tool_call>text<tool_call>{"name": "b"}</tool_call>`
 	calls, remaining = parseXMLToolCalls(content)
 	require.Len(t, calls, 2)
@@ -278,11 +264,9 @@ func TestParseXMLToolCalls(t *testing.T) {
 	assert.NotEqual(t, calls[0].ID, calls[1].ID)
 	assert.Equal(t, "text", remaining)
 
-	// no arguments at all, and a no-name block is skipped
 	_, remaining = parseXMLToolCalls("<tool_call>\n{\"arguments\": {}}\n</tool_call>")
 	assert.Contains(t, remaining, "tool_call", "unparseable blocks stay in the content")
 
-	// plain content without blocks is untouched
 	content = "现在几点了？没有工具调用。"
 	calls, remaining = parseXMLToolCalls(content)
 	assert.Nil(t, calls)
@@ -300,14 +284,10 @@ func TestAdoptInlineToolBlocks(t *testing.T) {
 	assert.Equal(t, "web_search", tools.Calls[0].Name)
 	assert.JSONEq(t, `{"query": "q"}`, tools.Calls[0].Arguments)
 
-	// nothing new to adopt is a no-op
 	assert.False(t, adoptInlineToolBlocks(l, tools, nil))
 	assert.Len(t, tools.Calls, 1)
 }
 
-// TestXMLToolCallGateWithholdsBlocks drives the streaming gate with the chunk
-// fragmentation a real stream produces (tag split across chunks) and asserts
-// no raw block text is ever forwarded.
 func TestXMLToolCallGateWithholdsBlocks(t *testing.T) {
 	var g xmlToolCallGate
 	var forwarded strings.Builder
@@ -336,13 +316,10 @@ func TestXMLToolCallGateFalseAlarmFlushes(t *testing.T) {
 	rest, blocks := g.finish()
 	forwarded.WriteString(rest)
 
-	// partial "<tool" turned out not to be the tag: everything flushes
 	assert.Equal(t, "对比 a<b 和 <toolbar> 的用法，还有 <toolate 的例子", forwarded.String())
 	assert.Empty(t, blocks)
 }
 
-// TestXMLToolCallGateDropsUnterminatedBlock: a block the stream never closed
-// is dropped at finish instead of leaking its raw XML.
 func TestXMLToolCallGateDropsUnterminatedBlock(t *testing.T) {
 	var g xmlToolCallGate
 	forwarded := g.push("开头说明 <tool_call>{\"name\": \"x\"")
@@ -353,12 +330,9 @@ func TestXMLToolCallGateDropsUnterminatedBlock(t *testing.T) {
 	assert.Empty(t, blocks)
 }
 
-// TestReceiveLLMStreamInlineToolCall runs the full streaming path: content
-// with an embedded tool-call block streams to the user without the raw XML
-// and the block executes as a real tool call.
 func TestReceiveLLMStreamInlineToolCall(t *testing.T) {
 	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "disabled" // offline: the call fails and is fed back
+	conf.ToolsConfInfo.WebSearchProvider = "disabled"
 	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
 
 	l := &LLM{Ctx: context.Background(), Model: "test"}
@@ -381,12 +355,10 @@ func TestReceiveLLMStreamInlineToolCall(t *testing.T) {
 	assert.True(t, hasTools)
 	require.Len(t, tools.Calls, 1)
 	assert.Equal(t, "web_search", tools.Calls[0].Name)
-	// neither the replayed content nor the streamed message carries the XML
-	assert.Equal(t, "先查一下。\n\n", l.WholeContent) // preamble + the newline after the block
+	assert.Equal(t, "先查一下。\n\n", l.WholeContent)
 	if msgInfo != nil {
 		assert.NotContains(t, msgInfo.Content, "tool_call")
 	}
-	// the call ran (disabled provider surfaces as the fed-back failure)
 	require.Len(t, tools.Results, 1)
 	assert.Contains(t, tools.Results[0].Content, "web_search")
 }

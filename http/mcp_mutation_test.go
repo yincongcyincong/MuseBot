@@ -74,7 +74,6 @@ func TestMCPServerMutation(t *testing.T) {
 			require.Equal(t, tc.code != param.CodeSuccess, hasTarget)
 			_, hasOther := conf.TaskTools.Load("other")
 			require.True(t, hasOther)
-			// In-flight model requests retain the original tools while new requests see the change.
 			names := func(set clients.ToolSet) []string {
 				var result []string
 				for _, tool := range set.OpenAITools {

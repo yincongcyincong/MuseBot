@@ -33,7 +33,6 @@ func TestRecognizeAudioDispatchesByMediaType(t *testing.T) {
 	conf.BaseConfInfo.MediaType = "test-rec"
 	t.Cleanup(func() { conf.BaseConfInfo.MediaType = previous })
 
-	// "test-rec" is not in GetAvailRecType, so GetRecType falls back to MediaType
 	text, token, err := RecognizeAudio(ctxWithUser(&param.LLMConfig{RecType: "test-rec"}), []byte("audio"))
 	assert.NoError(t, err)
 	assert.Equal(t, "ok", text)
@@ -52,7 +51,6 @@ func TestRecognizeAudioUnknownType(t *testing.T) {
 }
 
 func TestNewChatClientFallsBackToOpenAI(t *testing.T) {
-	// zero out token fields so GetAvailTxtType derives nothing from them
 	tokens := map[string]*string{
 		"deepseek":     &conf.BaseConfInfo.DeepseekToken,
 		"gemini":       &conf.BaseConfInfo.GeminiToken,

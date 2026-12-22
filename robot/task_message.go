@@ -28,8 +28,6 @@ func taskIDs(list string) iter.Seq[string] {
 	}
 }
 
-// Cron and webhooks use the same platform messages. Every recipient needs its
-// own conversation state, while the trace context belongs to the whole run.
 func dispatchTask(ctx context.Context, c *db.Cron, run func(*RobotInfo)) {
 	text := c.Command + " " + c.Prompt
 	newMessage := func() *RobotInfo {
@@ -81,7 +79,6 @@ func dispatchTask(ctx context.Context, c *db.Cron, run func(*RobotInfo)) {
 			logger.ErrorCtx(ctx, "dingbot client is nil")
 			return
 		}
-		// Ding targets are raw session webhook strings, not account IDs.
 		for id := range strings.SplitSeq(c.TargetID, ",") {
 			info := newMessage()
 			info.Robot = &DingRobot{Robot: info, Client: DingBotClient, Message: &chatbot.BotCallbackDataModel{

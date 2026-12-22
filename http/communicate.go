@@ -20,7 +20,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/robot"
 )
 
-// Communicate handles the Server-Sent Events
 func Communicate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	prompt := r.URL.Query().Get("prompt")
@@ -193,8 +192,6 @@ func OneBot(w http.ResponseWriter, r *http.Request) {
 	}
 
 	qqRobot := robot.NewPersonalQQRobot(ctx, body)
-	// NewPersonalQQRobot returns nil on an unparseable payload (the parse
-	// error is logged there); Exec on nil would only add a generic panic log
 	if qqRobot == nil {
 		return
 	}

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Modal from "../components/Modal";
 import Pagination from "../components/Pagination";
 import Toast from "../components/Toast";
@@ -8,6 +9,7 @@ import {useTranslation} from "react-i18next";
 function Users() {
     const [users, setUsers] = useState([]);
     const [search, setSearch] = useState("");
+    const [appliedSearch, setAppliedSearch] = useState("");
     const [modalVisible, setModalVisible] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [form, setForm] = useState({ id: 0, username: "", password: "" });
@@ -27,17 +29,13 @@ function Users() {
         setToast({ show: true, message, type });
     };
 
-    useEffect(() => {
-        fetchUsers();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page]);
-
-    const fetchUsers = async () => {
+    const fetchUsers = useCallback(async (signal) => {
         try {
             const res = await fetch(
-                `/user/list?page=${page}&page_size=${pageSize}&username=${encodeURIComponent(search)}`
+                `/user/list?page=${page}&page_size=${pageSize}&username=${encodeURIComponent(appliedSearch)}`, { signal }
             );
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.code !== 0) {
                 showToast(data.message || "Failed to fetch users");
                 return;
@@ -45,9 +43,12 @@ function Users() {
             setUsers(data.data.list);
             setTotal(data.data.total);
         } catch (error) {
+            if (signal?.aborted) return;
             showToast("Request failed: " + error.message);
         }
-    };
+    }, [page, appliedSearch]);
+
+    useListRefresh(fetchUsers);
 
     const handleAddClick = () => {
         setForm({ id: 0, username: "", password: "" });
@@ -61,19 +62,16 @@ function Users() {
         setModalVisible(true);
     };
 
-    // 触发删除弹窗
     const handleDeleteClick = (userId) => {
         setUserToDelete(userId);
         setConfirmVisible(true);
     };
 
-    // 取消删除弹窗
     const cancelDelete = () => {
         setUserToDelete(null);
         setConfirmVisible(false);
     };
 
-    // 确认删除
     const confirmDelete = async () => {
         if (!userToDelete) return;
         try {
@@ -88,7 +86,6 @@ function Users() {
             showToast("User deleted", "success");
             setConfirmVisible(false);
             setUserToDelete(null);
-            // 删除成功刷新数据，注意不要直接调用 fetchUsers() 导致死循环
             fetchUsers();
         } catch (error) {
             showToast("Delete failed: " + error.message);
@@ -123,8 +120,9 @@ function Users() {
     };
 
     const handleSearch = () => {
+        if (page === 1 && search === appliedSearch) return fetchUsers();
+        setAppliedSearch(search);
         setPage(1);
-        fetchUsers();
     };
 
     return (

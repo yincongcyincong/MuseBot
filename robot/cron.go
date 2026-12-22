@@ -16,9 +16,6 @@ import (
 var Cron *cron.Cron
 
 func InitCron() {
-	// create and start the scheduler before anything else: chat-side cron
-	// commands must never see a nil Cron during the startup window, and a
-	// failed db load must leave an empty-but-working scheduler, not a nil one
 	Cron = cron.New(cron.WithSeconds())
 	Cron.Start()
 
@@ -44,8 +41,6 @@ func InitCron() {
 	}
 }
 
-// CronReady checks the scheduler and message fields. Callers decide whether
-// the row should be active, since enabling starts with a disabled row.
 func CronReady(c *db.Cron) bool {
 	return Cron != nil && c.CronSpec != "" && c.Type != "" && c.Prompt != ""
 }
@@ -56,13 +51,10 @@ func RemoveCronSchedule(c *db.Cron) {
 	}
 }
 
-// Retain the database identity with the job. Scheduler entry IDs are local to
-// one process and can be reused on restart.
 type cronJob struct{ task *db.Cron }
 
 func (j cronJob) Run() { ExecCron(j.task) }
 
-// An explicit clear passes zero. Only unschedule jobs after the write succeeds.
 func deleteUserCrons(owner string, id int64) error {
 	var filter string
 	if id != 0 {
@@ -88,8 +80,6 @@ func deleteUserCrons(owner string, id int64) error {
 }
 
 func AddCron(cronInfo *db.Cron) error {
-	// InitCron creates the scheduler, chat side cron edits can get here before
-	// that happened; without a scheduler the row is stored but not scheduled
 	if Cron == nil {
 		return errors.New("cron scheduler is not ready yet")
 	}
@@ -103,8 +93,6 @@ func AddCron(cronInfo *db.Cron) error {
 }
 
 func ExecCron(c *db.Cron) {
-	// one log id per cron fire, reused by every synthetic robot below so the
-	// whole fire is traceable as one unit
 	ctx := context.WithValue(context.WithValue(context.Background(),
 		"bot_name", conf.BaseConfInfo.BotName), "log_id", uuid.New().String())
 	logger.InfoCtx(ctx, "exec cron", "cron", c.CronName, "cronSpec",
@@ -112,9 +100,6 @@ func ExecCron(c *db.Cron) {
 	dispatchTask(ctx, c, (*RobotInfo).Exec)
 }
 
-// ExecWebhook runs a rendered webhook prompt through the same synthetic robot
-// path as cron. Only the log id is carried over from the HTTP request context:
-// the request itself is cancelled as soon as the trigger is acknowledged.
 func ExecWebhook(ctx context.Context, wh *db.Webhook, prompt string) {
 	_, logId := logger.GetBotNameAndLogId(ctx)
 	execCtx := context.WithValue(context.WithValue(context.Background(),

@@ -1,4 +1,3 @@
-// Package websearch implements the built-in web_search task tool.
 package websearch
 
 import (
@@ -50,10 +49,8 @@ var providers = map[string]provider{
 	"webrouter":  webRouterSearch,
 }
 
-// Providers returns the available search backends for configuration help.
 func Providers() []string { return slices.Sorted(maps.Keys(providers)) }
 
-// Search returns the JSON payload consumed by the task agent.
 func Search(ctx context.Context, name string, req Request) (string, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	switch name {
@@ -90,7 +87,6 @@ func withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, timeout)
 }
 
-// normalize filters each backend's results before deciding whether to fall back.
 func normalize(items []Result) []Result {
 	results := make([]Result, 0, maxResults)
 	seen := make(map[string]bool)

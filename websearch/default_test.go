@@ -109,7 +109,6 @@ func TestWebSearchFallsBackWhenDuckDuckGoBlocks(t *testing.T) {
 			if !strings.Contains(response, `"url":"https://example.com/two"`) {
 				t.Fatalf("expected the Bing fallback to be used, got %s", response)
 			}
-			// the fallback must not advertise itself as a bot
 			if !strings.Contains(bingUA, "Mozilla/5.0") || !strings.Contains(bingUA, "Chrome/") {
 				t.Fatalf("bing user agent = %q, want a browser user agent", bingUA)
 			}

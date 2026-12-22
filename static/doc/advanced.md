@@ -31,14 +31,16 @@ go run main.go -telegram_bot_token=your-telegram-token \
 Run with Docker:
 
 ```sh
-docker run -d -v /home/user/data:/app/data \
+docker run -d -v musebot-data:/app/data \
   -e TELEGRAM_BOT_TOKEN="your-telegram-token" \
   -e TYPE="openai" \
   -e OPENAI_TOKEN="sk-xxx" \
   -e CUSTOM_URL="https://open.bigmodel.cn/api/paas/v4" \
   -e DEFAULT_MODEL="glm-4.6" \
-  -p 36060:36060 -p 18080:18080 --name my-bot jackyin0822/musebot:latest
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 --name my-bot jackyin0822/musebot:latest
 ```
+
+See [secure deployment](../../README.md#secure-deployment) for remote access and existing installations.
 
 ### Common Third-Party Services
 
@@ -73,12 +75,11 @@ With `SMART_MODE` (default `true`) enabled, ordinary chat messages first go thro
 While classifying, the bot sends an "Analyzing your request..." notice.
 
 ```sh
-# flag / environment variable
 go run main.go -smart_mode=true
 SMART_MODE=true ./MuseBot
 ```
 
-When disabled, every message is treated as plain chat and complex tasks require the explicit `/task` command. You can also toggle the `smart_mode` config key at runtime from the admin panel (`http://your-host:18080`).
+When disabled, every message is treated as plain chat and complex tasks require the explicit `/task` command. You can also toggle the `smart_mode` config key at runtime from the admin panel (`http://127.0.0.1:18080`).
 
 ---
 
@@ -103,11 +104,9 @@ Reply `/y` within 5 minutes to approve, or `/n` to deny.
 In trusted environments you can skip manual confirmation entirely:
 
 ```sh
-# flag
 go run main.go -task_auto_approve=true
 
-# environment variable
-TASK_AUTO_APPROVE=true
+TASK_AUTO_APPROVE=true ./MuseBot
 ```
 
 With auto-approval on, every task tool operation is executed immediately without an `/y` prompt. The `task_auto_approve` config key can also be toggled at runtime from the admin panel.

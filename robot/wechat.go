@@ -74,7 +74,7 @@ func StartWechatRobot() {
 }
 
 func deleteMsgMapData() {
-	ticker := time.NewTicker(time.Minute) // 每分钟执行一次
+	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 
 	for {
@@ -141,8 +141,6 @@ func NewWechatRobot(ctx context.Context, event contract.EventInterface) (*Wechat
 		return w, true
 	}
 
-	// a retried/duplicate callback: the robot must exist before it is used,
-	// GetLLMContent below reads it and WeChat retries make this branch routine
 	w.Robot = NewRobot(WithRobot(w))
 	logger.InfoCtx(w.Robot.Ctx, "msg still handling", "msgId", msgId)
 	return w, false
@@ -326,9 +324,6 @@ func (w *WechatRobot) sendReply(ctx context.Context, out outgoingMessage) string
 		}
 	} else {
 		_, msgId, _ := w.Robot.GetChatIdAndMsgIdAndUserID()
-		// NewWechatRobot pre-stores a msgHandling entry for this msgId, so
-		// the finished answer must overwrite it; requiring the key to be
-		// absent made the reply unreachable and every passive answer 500.
 		if msgId != "" {
 			out.text = strings.ReplaceAll(strings.ReplaceAll(out.text, "https://", ""), "http://", "")
 			TencentMsgMap.Store(msgId, &TencentWechatMessage{

@@ -56,7 +56,6 @@ func UserLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// transparently upgrade legacy unsalted MD5 hashes to bcrypt
 	if isLegacyHash {
 		if err := db.UpdateUserPassword(user.ID, u.Password); err != nil {
 			logger.ErrorCtx(ctx, "upgrade password hash error", "err", err)
@@ -75,7 +74,6 @@ func UserLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 登录成功，返回用户信息（不含密码）
 	resp := map[string]interface{}{
 		"id":       user.ID,
 		"username": user.Username,
@@ -99,9 +97,6 @@ func RequireLogin(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// the cookie is only cryptographically bound to the session key;
-		// re-check the user against the database so a leaked key cannot mint
-		// cookies for arbitrary or deleted users
 		id, ok := userID.(int)
 		if !ok || id <= 0 {
 			utils.Failure(ctx, w, r, param.CodeNotLogin, param.MsgNotLogin, nil)
@@ -144,9 +139,6 @@ func GetCurrentUserHandler(w http.ResponseWriter, r *http.Request) {
 		"username": userName,
 	}
 
-	// the UI prompts for a password change when the account still carries the
-	// default admin/admin password. GetUserByID deliberately omits the hash,
-	// so look the account up by username, which includes it.
 	isDefault := false
 	if name, _ := userName.(string); name != "" {
 		if u, err := db.GetUserByUsername(name); err == nil {
@@ -177,8 +169,6 @@ func UserLogout(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, "success")
 }
 
-// RequireWriteMethod prevents safe browser navigations from changing state.
-// Origin protection is applied to the complete Admin router.
 func RequireWriteMethod(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost && r.Method != http.MethodDelete {

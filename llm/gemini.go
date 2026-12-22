@@ -102,9 +102,6 @@ func GenerateGeminiVideo(ctx context.Context, prompt string, image []byte) ([]by
 	model := utils.GetUsingVideoModel(param.Gemini, db.GetCtxUserInfo(ctx).LLMConfigRaw.VideoModel)
 	metrics.APIRequestCount.WithLabelValues(model).Inc()
 
-	// gemini-omni video models serve through the synchronous Interactions API
-	// instead of the retired Models.GenerateVideos path; image-to-video sends
-	// the image first, then the text prompt
 	input := interactions.NewInteractionsInput(prompt)
 	if len(image) > 0 {
 		input = interactions.NewInteractionsInput([]interactions.Content{
@@ -161,7 +158,6 @@ func GenerateGeminiVideo(ctx context.Context, prompt string, image []byte) ([]by
 		totalToken = *res.Interaction.Usage.TotalTokens
 	}
 
-	// the video comes back inline as base64; oversized ones fall back to a file URI
 	if video.Data != nil && *video.Data != "" {
 		videoBytes, err := base64.StdEncoding.DecodeString(*video.Data)
 		if err != nil {
@@ -184,9 +180,6 @@ func GenerateGeminiVideo(ctx context.Context, prompt string, image []byte) ([]by
 	return nil, 0, errors.New("video is empty")
 }
 
-// interactionStepError surfaces a failed model-output step so rejected or
-// quota-limited generations report the server's reason instead of an
-// unexplained "video is empty".
 func interactionStepError(res *operations.CreateInteractionResponse) error {
 	if res == nil || res.Interaction == nil {
 		return nil
@@ -203,7 +196,6 @@ func interactionStepError(res *operations.CreateInteractionResponse) error {
 	return nil
 }
 
-// interactionID returns the interaction's ID for logs, tolerating nils.
 func interactionID(res *operations.CreateInteractionResponse) string {
 	if res == nil || res.Interaction == nil || res.Interaction.ID == nil {
 		return ""
@@ -211,8 +203,6 @@ func interactionID(res *operations.CreateInteractionResponse) string {
 	return *res.Interaction.ID
 }
 
-// downloadInteractionFile fetches a video delivered as a Files API URI: poll
-// the file until it is ACTIVE, then download its bytes.
 func downloadInteractionFile(ctx context.Context, client *genai.Client, uri string) ([]byte, error) {
 	fileName := uri
 	if idx := strings.LastIndex(fileName, "/"); idx >= 0 {
@@ -359,15 +349,12 @@ func GeminiTTS(ctx context.Context, content, encoding string) ([]byte, int, int,
 	}
 
 	metrics.APIRequestDuration.WithLabelValues(model).Observe(time.Since(start).Seconds())
-	// a blocked or failed generation returns candidates without content —
-	// Content must be checked before dereferencing Parts (cf. GenerateGeminiImg)
 	if len(response.Candidates) > 0 && response.Candidates[0].Content != nil {
 		for _, part := range response.Candidates[0].Content.Parts {
 			if part.InlineData != nil {
 				data, err := utils.GetAudioData(encoding, part.InlineData.Data)
 				if err != nil {
 					logger.ErrorCtx(ctx, "convert audio fail", "err", err)
-					// swallowing this would send an empty voice message
 					return nil, 0, 0, err
 				}
 				return data, int(response.UsageMetadata.TotalTokenCount), utils.PCMDuration(len(part.InlineData.Data), 24000, 1, 16), nil
@@ -382,7 +369,6 @@ func GetGeminiClient(ctx context.Context) (*genai.Client, error) {
 	httpClient := utils.GetLLMProxyClient()
 	httpOption := genai.HTTPOptions{}
 	if conf.BaseConfInfo.CustomUrl != "" {
-		// Trim with a cutset would strip every trailing '/', 'v' and '1' char
 		httpOption.BaseURL = strings.TrimSuffix(conf.BaseConfInfo.CustomUrl, "/v1")
 		httpOption.Headers = http.Header{
 			"Authorization": []string{"Bearer " + conf.BaseConfInfo.GeminiToken},

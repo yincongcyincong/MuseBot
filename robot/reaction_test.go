@@ -8,8 +8,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/conf"
 )
 
-// reactionTestRobot embeds Web for the Robot interface and records every
-// turn status it receives.
 type reactionTestRobot struct {
 	Web
 	statuses chan string
@@ -57,7 +55,6 @@ func TestTurnSignalsReportErrorStatus(t *testing.T) {
 	assert.Equal(t, ReactionError, <-test.statuses)
 }
 
-// platforms without the capabilities must not break the turn flow
 func TestTurnSignalsWithoutCapabilities(t *testing.T) {
 	defer setTurnSignals(true, false)()
 
@@ -92,13 +89,12 @@ func TestTurnSignalsDisabled(t *testing.T) {
 	}
 }
 
-// the typing loop must exit when the stop function fires
 func TestTurnSignalsTypingStops(t *testing.T) {
 	defer setTurnSignals(false, true)()
 
 	typingDone := make(chan struct{})
 	test := &reactionTestRobot{statuses: make(chan string, 4)}
-	test.Web.Robot = nil // unused; only the Typer path runs
+	test.Web.Robot = nil
 	info := NewRobot(WithRobot(&typingStub{reactionTestRobot: test, done: typingDone}))
 
 	stop := info.startTurnSignals()
@@ -111,7 +107,6 @@ func TestTurnSignalsTypingStops(t *testing.T) {
 	}
 }
 
-// typingStub reports the first typing call so the test can observe the loop.
 type typingStub struct {
 	*reactionTestRobot
 	done chan struct{}

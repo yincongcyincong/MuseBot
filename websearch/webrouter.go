@@ -15,9 +15,6 @@ import (
 
 const webRouterStderrMaxBytes = 64 * 1024
 
-// webRouterEnvironment lists the variables the webrouter command keeps from
-// MuseBot's environment. Everything else, including LLM and search API keys,
-// is left out, so WebRouter runs on its keyless backends only.
 var webRouterEnvironment = []string{
 	"PATH", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP",
 	"LANG", "LC_ALL", "SYSTEMROOT", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME",
@@ -25,8 +22,6 @@ var webRouterEnvironment = []string{
 	"SSL_CERT_FILE", "SSL_CERT_DIR", "UV_CACHE_DIR",
 }
 
-// runWebRouter relies on the caller's deadline. Give the CLI five seconds
-// less so it can report a backend error before the process is cancelled.
 func runWebRouter(ctx context.Context, method, input string, limit int, options ...string) ([]byte, error) {
 	command := strings.Fields(os.Getenv("WEBROUTER_COMMAND"))
 	if len(command) == 0 {
@@ -34,7 +29,6 @@ func runWebRouter(ctx context.Context, method, input string, limit int, options 
 	}
 	args := append(command[1:], method)
 	args = append(args, options...)
-	// Keep inputs starting with a dash out of the option parser.
 	args = append(args, "--timeout", strconv.Itoa(int((timeout-5*time.Second)/time.Second)), "--", input)
 	cmd := exec.CommandContext(ctx, command[0], args...)
 	cmd.Env = webRouterCommandEnvironment()
@@ -65,8 +59,6 @@ func webRouterCommandEnvironment() []string {
 	return environment
 }
 
-// webRouterError reads the JSON error the command prints on stderr and names
-// its exit status: 2 refused before sending, 3 not set up on this machine.
 func webRouterError(method string, runErr error, stderr []byte) error {
 	if errors.Is(runErr, exec.ErrNotFound) {
 		return fmt.Errorf("WebRouter %s: command not found; install it with `pip install webrouter` or set WEBROUTER_COMMAND", method)
@@ -77,7 +69,6 @@ func webRouterError(method string, runErr error, stderr []byte) error {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	// The error object is the last line; warnings may come before it.
 	lines := bytes.Split(bytes.TrimSpace(stderr), []byte("\n"))
 	for i := len(lines) - 1; i >= 0 && body.Error.Message == ""; i-- {
 		_ = json.Unmarshal(bytes.TrimSpace(lines[i]), &body)
@@ -100,9 +91,6 @@ func webRouterError(method string, runErr error, stderr []byte) error {
 	return fmt.Errorf("WebRouter %s failed: %s", method, message)
 }
 
-// cappedBuffer keeps the first limit bytes and drops the rest, so a large
-// output cannot grow memory and the command is never blocked on a full pipe.
-// The buffer is a field, not embedded, so io.Copy cannot bypass Write.
 type cappedBuffer struct {
 	buffer   bytes.Buffer
 	limit    int

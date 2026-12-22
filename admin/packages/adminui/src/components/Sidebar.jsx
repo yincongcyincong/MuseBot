@@ -52,7 +52,8 @@ export default function Sidebar() {
             </div>
 
             <nav className="space-y-3">
-                {links.map(({ path, label, icon: Icon }) => {
+                {links.map(({ path, label, icon }) => {
+                    const Icon = icon;
                     const isActive = location.pathname === path;
                     return (
                         <Link

@@ -67,7 +67,6 @@ func UpdateConf(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, "")
 }
 
-// Only these sections are exposed by the management HTTP API.
 func managementConfigSections() map[string]any {
 	return map[string]any{
 		"base":  conf.BaseConfInfo,
@@ -189,7 +188,6 @@ func SyncMCPConf(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, "")
 }
 
-// loadMCPConfig returns nil after reporting an error to the caller.
 func loadMCPConfig(w http.ResponseWriter, r *http.Request) *mcpParam.McpClientGoConfig {
 	config, err := clients.ReadConfigFile(*conf.ToolsConfInfo.McpConfPath)
 	if err != nil {
@@ -201,7 +199,6 @@ func loadMCPConfig(w http.ResponseWriter, r *http.Request) *mcpParam.McpClientGo
 }
 
 func saveMCPConfig(w http.ResponseWriter, r *http.Request, config *mcpParam.McpClientGoConfig) bool {
-	// HTTP edits require an existing file and preserve the encoder's final newline.
 	file, err := os.OpenFile(*conf.ToolsConfInfo.McpConfPath, os.O_RDWR|os.O_TRUNC, 0644)
 	if err == nil {
 		defer file.Close()
@@ -243,8 +240,6 @@ func handleSpecialData(updateConfParam *UpdateConfParam) error {
 			return fmt.Errorf("%s must be a comma-separated string", updateConfParam.Key)
 		}
 		ids := strings.Split(text, ",")
-		// the whitelist fields are map[string]bool, so the value must match that
-		// type or SetStructFieldByJSONTag rejects the update
 		idMap := make(map[string]bool)
 		for _, idStr := range ids {
 			idStr = strings.TrimSpace(idStr)

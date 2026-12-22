@@ -43,8 +43,6 @@ func TestStartupConfigPrecedence(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(executable, "-test.run=^TestStartupConfigHelper$")
-			// Isolate startup from credentials and unrelated configuration in
-			// the developer's shell. InitConf runs before any service starts.
 			cmd.Env = []string{"MUSEBOT_STARTUP_HELPER=" + scenario, "MUSEBOT_FIXTURE_NAME=" + name}
 			if scenario == "environment" {
 				cmd.Env = append(cmd.Env,
@@ -67,7 +65,6 @@ func TestStartupConfigPrecedence(t *testing.T) {
 			}
 			output, err := cmd.CombinedOutput()
 			if err != nil {
-				// The child environment contains only synthetic credentials.
 				t.Fatalf("startup regression failed: %v\n%s", err, output)
 			}
 			saved, err := os.ReadFile(persistedPath)

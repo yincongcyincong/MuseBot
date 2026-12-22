@@ -84,8 +84,6 @@ func GenerateAliyunImg(ctx context.Context, prompt string, imageContent []byte) 
 
 	userImgModel := db.GetCtxUserInfo(ctx).LLMConfigRaw.ImgModel
 	model := utils.GetUsingImgModel(param.Aliyun, userImgModel)
-	// image editing needs an edit-capable model; honor an explicit user
-	// choice, else fall back to the edit model
 	if len(imageContent) > 0 && userImgModel == "" {
 		model = param.QwenImageEdit
 	}
@@ -124,8 +122,6 @@ func GenerateAliyunImg(ctx context.Context, prompt string, imageContent []byte) 
 	start := time.Now()
 	metrics.APIRequestCount.WithLabelValues(model).Inc()
 
-	// rebuild the request per attempt: a consumed body would make the
-	// retries send an empty payload
 	resp, err := retryRequest(ctx, func() (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonData))
 		if err != nil {
@@ -222,8 +218,6 @@ func GenerateAliyunVideo(ctx context.Context, prompt string, image []byte) (stri
 		metrics.APIRequestDuration.WithLabelValues(model).Observe(time.Since(start).Seconds())
 	}()
 
-	// rebuild the request per attempt: a consumed body would make the
-	// retries send an empty payload
 	resp, err := retryRequest(ctx, func() (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, "POST",
 			"https://dashscope.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis",
@@ -249,8 +243,6 @@ func GenerateAliyunVideo(ctx context.Context, prompt string, image []byte) (stri
 	if err = json.Unmarshal(body, &vr); err != nil {
 		return "", 0, err
 	}
-	// an error response carries no task id; polling /tasks/ without one a
-	// hundred times cannot produce anything
 	if vr.Output.TaskID == "" {
 		return "", 0, fmt.Errorf("create video task fail, request_id: %s, body: %.200s", vr.RequestID, string(body))
 	}
@@ -288,7 +280,6 @@ func GenerateAliyunVideo(ctx context.Context, prompt string, image []byte) (stri
 		case "RUNNING", "PENDING":
 			logger.InfoCtx(ctx, "video is creating...", "taskId", taskRes.Output.TaskID, "status", taskRes.Output.TaskStatus)
 		default:
-			// FAILED / CANCELED / ... are terminal: polling longer cannot help
 			return "", 0, fmt.Errorf("video generation %s", taskRes.Output.TaskStatus)
 		}
 	}
@@ -347,8 +338,6 @@ func GenerateAliyunText(ctx context.Context, audioContent []byte) (string, int, 
 	start := time.Now()
 	metrics.APIRequestCount.WithLabelValues(recModel).Inc()
 
-	// rebuild the request per attempt: a consumed body would make the
-	// retries send an empty payload
 	resp, err := retryRequest(ctx, func() (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, "POST",
 			"https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
@@ -427,8 +416,6 @@ func AliyunTTS(ctx context.Context, text, encoding string) ([]byte, int, int, er
 	start := time.Now()
 	metrics.APIRequestCount.WithLabelValues(model).Inc()
 
-	// rebuild the request per attempt: a consumed body would make the
-	// retries send an empty payload
 	resp, err := retryRequest(ctx, func() (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 		if err != nil {

@@ -28,7 +28,6 @@ func TestToolRoundsStopAtLimit(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				hits++
 				message := map[string]any{"role": "assistant", "content": "done"}
-				// A finite fixture also makes a missing limit fail promptly.
 				if hits <= MostLoop+1 {
 					message = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{
 						"id": fmt.Sprintf("call_%d", hits), "type": "function",

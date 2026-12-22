@@ -1,48 +1,27 @@
 # MuseBot 架构与重构记录
 
-[重构记录与验证](#refactoring) · [平台适配](#channels) · [模型与工具](#tools) · [配置加载](#configuration)
+[文档目录](static/doc/README.md) · [开发约定](AGENTS.md) · [重构记录与验证](#refactoring) · [平台适配](#channels) · [模型与工具](#tools) · [配置加载](#configuration)
 
 本文件集中维护系统架构、重构决策和回归测试入口。使用者需要的环境变量与启动示例见 [中文 README](README_ZH.md)。
 
 ## 1. 程序入口与启动顺序
 
-### 主服务 `main.go`
-```go
-func main() {
-    logger.InitLogger()      // 日志
-    conf.InitConf()          // 加载配置（文件 + 环境变量）
-    i18n.InitI18n()          // 国际化
-    db.InitTable()           // 建表（SQLite / MySQL）
-    conf.InitTools()         // 加载 MCP 工具 → Function Call 定义
-    rag.InitRag()            // RAG 向量库初始化
-    http.InitHTTP()          // 内部/回调 HTTP 服务
-    metrics.RegisterMetrics()// Prometheus 指标
-    robot.StartRobot()       // 按配置拉起各 IM 平台
-    register.InitRegister()  // etcd 服务注册
-    robot.InitCron()         // 定时任务调度
-    // 阻塞等待信号退出
-}
-```
-初始化顺序即模块依赖顺序：配置→存储→工具/RAG→HTTP→机器人→注册/定时。
+### [主服务](main.go)
 
-### 管理后台 `admin/main.go`
-```go
-func main() {
-    logger.InitLogger()
-    conf.InitConfig()
-    controller.InitSessionStore()   // 登录会话
-    db.InitTable()                  // admin 自己的库（bots/users）
-    checkpoint.InitStatusCheck()    // 实例健康检查/etcd 发现
-    // net/http mux 注册 /user/* /bot/* 等路由
-}
-```
+1. 初始化日志、配置和国际化，创建数据表并同步用户的文本模型配置。
+2. 启动媒体清理，加载工具与知识库，再启动 HTTP 服务并注册指标。
+3. 启动聊天渠道、服务注册和定时任务，等待进程退出信号。
+
+### [管理后台](admin/main.go)
+
+后台独立加载[配置](admin/conf/conf.go)，初始化会话、管理数据库和实例健康检查。它通过同一 HTTP 服务提供嵌入的[管理界面](admin/packages/adminui/README.md)、用户接口和机器人代理接口。主服务与后台的端口和访问方式见[安全部署](README_ZH.md#安全部署)。
 
 ## 2. 模块划分（顶层包）
 
 | 包 | 职责 |
 |----|------|
 | `conf` | 配置结构体 + 加载/热更新；含 MCP、Cron、Grafana、systemd 子资源 |
-| `db` | 数据访问层：`users`、`records`、`rag_files`、`cron` 四张表 |
+| `db` | [主服务数据表](db/db.go)、查询与持久化 |
 | `robot` | 各 IM 平台适配 + 统一消息处理主流程 |
 | `llm` | 大模型抽象层 + 具体厂商实现 + Function Call/任务编排 |
 | `http` | 主服务对外 HTTP：配置管理、webhook 回调、指标、SSE |
@@ -70,25 +49,11 @@ func main() {
 
 适配器包括 Telegram、Discord、Slack、飞书、钉钉、企业微信、QQ、微信、个人 QQ 和 Web。需要随主服务启动的渠道在各自的文件中调用 `RegisterChannel`。[启动注册表](robot/registry.go) 检查配置，跳过缺少必要参数的渠道。
 
-### 消息处理主流程
-
-```
-Exec()
- ├─ checkUserAllow / checkGroupAllow      // 用户/群白名单
- ├─ AddUserInfo()                          // 用户不存在则建档（默认 LLM 配置）
- ├─ Robot.checkValid()                     // 平台侧校验
- ├─ smartMode()                            // 可选：先让 LLM 判断意图/是否设 cron
- └─ Robot.requestLLM(getMsgContent())      // 进入 LLM 请求
-```
-
-`requestLLM` → `executeLLM()`（各平台实现）通常起两条 goroutine：
-```go
-go Robot.ExecLLM(prompt, msgChan)         // 生产：调用大模型，结果写入 channel
-go Robot.HandleUpdate(msgChan, encoding)  // 消费：从 channel 读取并回发用户
-```
-
 ### 从消息到模型请求
-组装上下文（用户图片、人设变量、每条消息长度、MCP 工具集），构造 `llm.NewLLM(...)` 并调用 `CallLLM()`，把流式结果推入 `MessageChan`。
+
+1. [RobotInfo.Exec](robot/robot.go) 获取会话、消息和用户 ID。需要校验时，用户或群组任一通过白名单即可继续。
+2. `AddUserInfo` 查找或创建用户，并写入请求上下文。平台校验通过后，`ackDocument` 确认收到附件，`smartMode` 判断是否继续调用 `requestLLM`。
+3. 平台适配器组织收发。通常由 `ExecLLM` 解析附件、构造模型请求并写入消息通道，由 `HandleUpdate` 读取结果并回复用户。
 
 ### 其它分支
 - **命令/回调**：`ExecCmd`、`handleModelUpdate`、`changeType`/`changeModel`、`cronList`、`deleteChatCrons` 等处理 `/model`、`/mode`、`/cron` 等。
@@ -114,18 +79,11 @@ go Robot.HandleUpdate(msgChan, encoding)  // 消费：从 channel 读取并回�
 - **`LLM` 结构体**：承载一次请求的全部状态——内容、图片、模型名、各厂商工具集（Deepseek/Vol/OpenAI/Gemini Tools）、`MessageChan`、上下文 `Cs`。
 - **实现选择**由 [NewChatClient](llm/registry.go) 按服务商查询已注册的构造函数，未命中时使用 OpenAI 兼容客户端。
 
-### 调用主路径（`CallLLM`）
-```
-CallLLM()
- ├─ getPrompt                 // 合并用户问题和检索上下文
- ├─ InsertCharacter           // 注入人设
- ├─ GetMessages               // 历史、图片和当前提问
- ├─ GetModel                  // 解析模型并记录请求次数
- ├─ sendWithFailover          // 主模型重试、备用服务商切换
- │   └─ attempt → Send / SyncSend
- │       └─ runRounds         // 每一轮请求都受 MostLoop 限制
- └─ InsertOrUpdate            // 保存对话记录和 Token 用量
-```
+### [CallLLM 请求流程](llm/llm.go)
+
+1. `getPrompt` 合并问题与检索结果，`InsertCharacter` 注入人设，`GetMessages` 组装历史与本轮消息。
+2. 客户端通过 `GetModel` 选择模型。记录请求计数后，`sendWithFailover` 负责重试和切换服务商。
+3. 调用成功后，`InsertOrUpdate` 保存对话和用量。请求或保存失败时向调用方返回错误。
 
 [请求执行](llm/request.go)区分单次接口调用与工具回合。`retryLLMRequest` 记录每次接口尝试的耗时和结果。`runRounds` 控制最多 30 轮请求，每轮结束后关闭响应流。需要继续时，先按顺序追加工具结果，再清空本轮调用和结果，保留连续失败计数。
 
@@ -136,6 +94,8 @@ CallLLM()
 2. 普通聊天通过 `conf.ChatTools()` 读取最近一次发布的工具集。关闭 `UseTools` 时集合为空。重建时跳过 Skill 和内置工具，已发出的请求继续使用原来的集合。
 3. 任务通过 `AgentInfo.ToolSet()` 获取分配给当前步骤的工具。未分配智能体时不携带工具。两种入口都用 `llm.WithTools` 把工具集交给模型。
 4. [OpenAI](llm/openai.go) 和 [Ollama](llm/ollama.go) 负责各自的请求格式和工具消息转换。同步和流式调用共用 `runRounds`，流式分片由 [receiveLLMStream](llm/protocol.go) 处理。内置搜索由 `websearch.Search` 选择服务商。
+
+[搜索入口](websearch/search.go) 统一处理服务商名称、查询长度、超时和响应格式。新增服务商时，在 `providers` 注册并补齐[搜索测试](websearch/search_test.go)。各服务商的配置和密钥见[任务联网搜索](README_ZH.md#任务联网搜索)。
 
 选择 `WEB_SEARCH_PROVIDER=webrouter` 时，搜索智能体额外获得 `web_read`。搜索和网页读取共用 [runWebRouter](websearch/webrouter.go)，统一处理命令参数、子进程环境、取消和错误。外层超时为 45 秒，CLI 超时为 40 秒。搜索和读取的标准输出上限分别为 512 KiB 和 4 MiB，返回给模型的网页正文最多 20,000 个字符。
 
@@ -170,6 +130,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 [音频转换](utils/audio.go) 中的 `runAudioFFmpeg` 处理标准输入、输出和诊断信息。每种转换保留自己的采样率、编码参数和错误文本。
 
+[实时语音协议](utils/dialog.go) 由 `BinaryProtocol.Marshal` 编码、`Unmarshal` 解码。头部依次携带版本与头长度、消息类型与标志、序列化与压缩方式、保留字节。读取消息时按标志处理序列号、事件和会话信息，再读取负载。
+
 ## 6. 存储（db 包）
 
 | 表 | 关键内容 | 主要方法 |
@@ -178,6 +140,9 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | `records` | 对话记录、图片记录、token | `InsertMsgRecord`/`GetMsgRecord`/`GetLastImageRecord`/`GetTokenByUserIdAndTime` |
 | `rag_files` | RAG 文件与向量 ID 映射 | `InsertRagFile`/`UpdateVectorIdByFileMd5` |
 | `cron` | 定时任务配置 | `InsertCron`/`GetActiveCrons`/`UpdateCronStatus` |
+| [`memories`](db/memory.go) | 用户长期记忆 | `GetMemories` / `ReplaceMemories` |
+| [`webhooks`](db/webhook.go) | 触发凭据摘要、目标和提示词模板 | `InsertWebhook` / `GetWebhookByTokenHash` |
+| [`task_runs`](db/task_runs.go) | 任务状态、执行步骤与事件 | `InsertTaskRun` / `GetTaskRunByRunID` |
 
 用户和记录的列表与计数分别复用 `userFilter` 和 `recordFilter`。`db/query.go` 统一处理分页与按时间分组的统计。用户统计按用户 ID 去重，记录统计按行计数。
 
@@ -250,6 +215,12 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 第七轮另附两项修复，未计入重构行数。首个备用模型请求失败后，按配置继续尝试后续服务商。任务规划收到错误 JSON、空计划或缺少必填字段的步骤时重新生成一次，两次均无效则返回错误。
 
 **兼容范围。** 第一轮调整了 Go 内部工具集接口，仓库调用方已迁移到 `CompileTools` 和 `WithTools`。第三轮为 `Robot` 增加三个平台方法。第六轮将七个按平台导出的 `ExecXxx` 函数收进内部消息分发，外部调用方应使用 `ExecCron` 或 `ExecWebhook`。后台代理、MCP 读取和知识库解析的部分错误日志已合并。配置键、命令形式和数据库表结构保持原样。
+
+### 构建与发布
+
+- [持续集成](.github/workflows/ci.yml) 检查 Go 模块、格式、静态分析和翻译键，运行竞态测试并构建主服务与管理后台。
+- [发布脚本](release.sh) 使用本机 Go 构建 macOS 版本，通过 Docker 和 xgo 交叉编译 Linux 与 Windows 版本。用 `LOCAL_TARGETS` 和 `XGO_TARGETS` 指定目标，空字符串跳过对应类别。归档写入 `release/`。
+- [镜像脚本](docker.sh) 会构建并推送多架构镜像。通过 `BUILD_CONTEXT_ARGS` 指定构建上下文，`BUILD_PROXY_ARGS` 传递构建代理。仅验证本地镜像时使用 [Docker 构建命令](README_ZH.md#-docker-部署)。
 
 ### 回归测试入口
 

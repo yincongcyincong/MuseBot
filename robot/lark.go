@@ -58,7 +58,6 @@ func StartLarkRobot(ctx context.Context) {
 		lark.WithHttpClient(utils.GetRobotProxyClient()),
 		lark.WithLogger(logger.Logger))
 
-	// get bot name
 	resp, err := LarkBotClient.Application.Application.Get(ctx, larkapplication.NewGetApplicationReqBuilder().
 		AppId(conf.BaseConfInfo.LarkAPPID).Lang("zh_cn").Build())
 	if err != nil || !resp.Success() {
@@ -110,7 +109,6 @@ func LarkMessageHandler(ctx context.Context, message *larkim.P2MessageReceiveV1)
 func (l *LarkRobot) checkValid() bool {
 	chatId, msgId, _ := l.Robot.GetChatIdAndMsgIdAndUserID()
 
-	// group need to at bot
 	atBot, err := l.GetMessageContent()
 	if err != nil {
 		logger.ErrorCtx(l.Robot.Ctx, "get message content error", "err", err)
@@ -293,8 +291,6 @@ func (l *LarkRobot) GetMessageContent() (bool, error) {
 			}
 		}
 
-		// the mention key already carries the @ prefix (e.g. @_user_1), which
-		// is exactly how the placeholder appears in the text
 		if botShowName != "" {
 			l.Prompt = strings.ReplaceAll(l.Prompt, botShowName, "")
 		}
@@ -422,8 +418,6 @@ func (l *LarkRobot) GetMessageContent() (bool, error) {
 			return false, err
 		}
 
-		// lark file payload carries no file name, so it is synthesized from
-		// the file key plus the sniffed extension
 		ext := utils.DetectDocumentType("", bs)
 		if ext == "" {
 			logger.WarnCtx(l.Robot.Ctx, "unsupported document type from lark", "fileKey", msgFile.FileKey)

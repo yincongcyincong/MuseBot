@@ -10,7 +10,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// Telegram always offers buttons. Other channels can set the provider directly.
 func (r *RobotInfo) handleProviderCommand(cmd, prompt string, show func([]string)) {
 	var update RobotModel
 	var available func() []string

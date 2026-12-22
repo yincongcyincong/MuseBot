@@ -21,7 +21,6 @@ func GetDailyNewRecords(days int) ([]DailyStat, error) {
 	return dailyStats(days, "COUNT(*) AS new_count FROM records")
 }
 
-// aggregate is a fixed SQL fragment supplied by the two queries above.
 func dailyStats(days int, aggregate string) ([]DailyStat, error) {
 	interval := 86400
 	switch {

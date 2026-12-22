@@ -22,8 +22,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// testRequest builds a request with the context values the real
-// WithRequestContext middleware injects (utils.Failure reads start_time).
 func testRequest(url string) *http.Request {
 	r := httptest.NewRequest("GET", url, nil)
 	ctx := context.WithValue(r.Context(), "log_id", "test")
@@ -31,9 +29,6 @@ func testRequest(url string) *http.Request {
 	return r.WithContext(ctx)
 }
 
-// signedRequest returns a request carrying a validly-signed session cookie
-// with the given user_id, as a leaked-key attacker would forge. An optional
-// username mirrors what real login sessions store.
 func signedRequest(t *testing.T, userID int, username ...string) *http.Request {
 	t.Helper()
 	r := testRequest("/user/get")
@@ -65,14 +60,12 @@ func TestRequireLogin(t *testing.T) {
 		called = true
 	})
 
-	// no cookie at all is rejected
 	called = false
 	handler(httptest.NewRecorder(), testRequest("/user/get"))
 	if called {
 		t.Error("request without session cookie must be rejected")
 	}
 
-	// a validly-signed cookie for an existing user passes
 	if err := db.CreateUser("require_login_user", "password123"); err != nil {
 		t.Fatalf("create user fail: %v", err)
 	}
@@ -88,8 +81,6 @@ func TestRequireLogin(t *testing.T) {
 		t.Error("valid session for existing user must pass")
 	}
 
-	// a validly-signed cookie for a deleted user is rejected: the session key
-	// alone must not grant access to arbitrary user ids
 	if err := db.DeleteUser(u.ID); err != nil {
 		t.Fatalf("delete user fail: %v", err)
 	}
@@ -99,7 +90,6 @@ func TestRequireLogin(t *testing.T) {
 		t.Error("signed session for deleted user must be rejected")
 	}
 
-	// so must a signed session pointing at a user id that never existed
 	called = false
 	handler(httptest.NewRecorder(), signedRequest(t, 999999))
 	if called {
@@ -139,8 +129,6 @@ func TestSessionCookieFlags(t *testing.T) {
 	}
 }
 
-// GetCurrentUserHandler flags accounts still on the default admin/admin
-// password so the UI can prompt for a change.
 func TestCurrentUserFlagsDefaultPassword(t *testing.T) {
 	if err := db.CreateUser("default_pwd_user", "admin"); err != nil {
 		t.Fatalf("create user fail: %v", err)
@@ -165,7 +153,6 @@ func TestCurrentUserFlagsDefaultPassword(t *testing.T) {
 		t.Errorf("expected is_default_password true for the default password, got %v", data["is_default_password"])
 	}
 
-	// changing the password clears the flag
 	if err := db.UpdateUserPassword(u.ID, "new-password"); err != nil {
 		t.Fatalf("update password fail: %v", err)
 	}

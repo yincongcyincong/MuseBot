@@ -38,38 +38,27 @@ const (
 	MESSAGE_COMPRESSION_BITS         = 4
 	RESERVED_BITS                    = 8
 
-	// Message Type:
 	CLIENT_FULL_REQUEST       = MessageType(0b0001)
 	CLIENT_AUDIO_ONLY_REQUEST = MessageType(0b0010)
 	SERVER_FULL_RESPONSE      = MessageType(0b1001)
 	SERVER_ACK                = MessageType(0b1011)
 	SERVER_ERROR_RESPONSE     = MessageType(0b1111)
 
-	// Message Type Specific Flags
-	NO_SEQUENCE    = MessageTypeSpecificFlags(0b0000) // no check sequence
+	NO_SEQUENCE    = MessageTypeSpecificFlags(0b0000)
 	POS_SEQUENCE   = MessageTypeSpecificFlags(0b0001)
 	NEG_SEQUENCE   = MessageTypeSpecificFlags(0b0010)
 	NEG_SEQUENCE_1 = MessageTypeSpecificFlags(0b0011)
 
-	// Message Serialization
 	NO_SERIALIZATION = SerializationType(0b0000)
 	JSON             = SerializationType(0b0001)
 	THRIFT           = SerializationType(0b0011)
 	CUSTOM_TYPE      = SerializationType(0b1111)
 
-	// Message Compression
 	NO_COMPRESSION     = CompressionType(0b0000)
 	GZIP               = CompressionType(0b0001)
 	CUSTOM_COMPRESSION = CompressionType(0b1111)
 )
 
-// version: b0001 (4 bits)
-// header size: b0001 (4 bits)
-// message type: b0001 (Full client request) (4bits)
-// message type specific flags: b0000 (none) (4bits)
-// message serialization method: b0001 (JSON) (4 bits)
-// message compression: b0001 (gzip) (4bits)
-// reserved data: 0x00 (1 byte)
 var DefaultFullClientWsHeader = []byte{0x11, 0x10, 0x11, 0x00}
 var DefaultAudioOnlyWsHeader = []byte{0x11, 0x20, 0x11, 0x00}
 var DefaultLastAudioWsHeader = []byte{0x11, 0x22, 0x11, 0x00}
@@ -99,12 +88,9 @@ type AsrResponse struct {
 }
 
 type Result struct {
-	// required
-	Text       string `json:"text"`
-	Confidence int    `json:"confidence"`
-	// if show_language == true
-	Language string `json:"language,omitempty"`
-	// if show_utterances == true
+	Text       string      `json:"text"`
+	Confidence int         `json:"confidence"`
+	Language   string      `json:"language,omitempty"`
 	Utterances []Utterance `json:"utterances,omitempty"`
 }
 
@@ -114,17 +100,15 @@ type Utterance struct {
 	EndTime   int    `json:"end_time"`
 	Definite  bool   `json:"definite"`
 	Words     []Word `json:"words"`
-	// if show_language = true
-	Language string `json:"language"`
+	Language  string `json:"language"`
 }
 
 type Word struct {
-	Text      string `json:"text"`
-	StartTime int    `json:"start_time"`
-	EndTime   int    `json:"end_time"`
-	Pronounce string `json:"pronounce"`
-	// in docs example - blank_time
-	BlankDuration int `json:"blank_duration"`
+	Text          string `json:"text"`
+	StartTime     int    `json:"start_time"`
+	EndTime       int    `json:"end_time"`
+	Pronounce     string `json:"pronounce"`
+	BlankDuration int    `json:"blank_duration"`
 }
 
 type WsHeader struct {
@@ -154,14 +138,13 @@ type AsrClient struct {
 func BuildAsrClient() AsrClient {
 	client := AsrClient{}
 	client.Workflow = "audio_in,resample,partition,vad,fe,decode"
-	client.SegSize = 160000 // 5s in 16000 sample rate
-	client.Format = "ogg"   // default wav audio
-	client.Codec = "opus"   // default raw codec
+	client.SegSize = 160000
+	client.Format = "ogg"
+	client.Codec = "opus"
 	return client
 }
 
 func (client *AsrClient) RequestAsr(audioData []byte) (AsrResponse, error) {
-	// set token header
 	var tokenHeader = http.Header{"Authorization": []string{fmt.Sprintf("Bearer;%s", client.Token)}}
 	c, _, err := websocket.DefaultDialer.Dial("wss://openspeech.bytedance.com/api/v2/asr", tokenHeader)
 	if err != nil {
@@ -171,7 +154,6 @@ func (client *AsrClient) RequestAsr(audioData []byte) (AsrResponse, error) {
 	defer c.Close()
 	client.Format = DetectAudioFormat(audioData)
 
-	// 1. send full client request
 	req := client.ConstructRequest()
 	payload := gzipCompress(req)
 	payloadSize := len(payload)
@@ -194,7 +176,6 @@ func (client *AsrClient) RequestAsr(audioData []byte) (AsrResponse, error) {
 		return AsrResponse{}, err
 	}
 
-	// 3. send segment audio request
 	for sentSize := 0; sentSize < len(audioData); sentSize += client.SegSize {
 		lastAudio := false
 		if sentSize+client.SegSize >= len(audioData) {
@@ -253,18 +234,13 @@ func (client *AsrClient) ConstructRequest() []byte {
 }
 
 func (client *AsrClient) parseResponse(msg []byte) (AsrResponse, error) {
-	//protocol_version := msg[0] >> 4
 	headerSize := msg[0] & 0x0f
 	messageType := msg[1] >> 4
-	//message_type_specific_flags := msg[1] & 0x0f
 	serializationMethod := msg[2] >> 4
 	messageCompression := msg[2] & 0x0f
-	//reserved := msg[3]
-	//header_extensions := msg[4:header_size * 4]
 	payload := msg[headerSize*4:]
 	payloadMsg := make([]byte, 0)
 	payloadSize := 0
-	//print('message type: {}'.format(message_type))
 
 	if messageType == byte(SERVER_FULL_RESPONSE) {
 		payloadSize = int(int32(binary.BigEndian.Uint32(payload[0:4])))
@@ -302,8 +278,6 @@ func (client *AsrClient) parseResponse(msg []byte) (AsrResponse, error) {
 }
 
 func decodeSilkPCM(data []byte) ([]byte, error) {
-	// A SILK header alone is not audio. Require a complete first packet
-	// before initializing the decoder, allowing Tencent's leading byte.
 	payload, ok := bytes.CutPrefix(bytes.TrimPrefix(data, []byte{2}), []byte("#!SILK_V3"))
 	if !ok || len(payload) < 2 {
 		return nil, silk.ErrInvalid
@@ -326,9 +300,9 @@ func SilkToWav(silkBytes []byte) ([]byte, error) {
 	binary.Write(&buf, binary.LittleEndian, []byte("RIFF"))
 	binary.Write(&buf, binary.LittleEndian, chunkSize)
 	binary.Write(&buf, binary.LittleEndian, []byte("WAVEfmt "))
-	binary.Write(&buf, binary.LittleEndian, uint32(16)) // fmt chunk size
-	binary.Write(&buf, binary.LittleEndian, uint16(1))  // PCM
-	binary.Write(&buf, binary.LittleEndian, uint16(1))  // channels
+	binary.Write(&buf, binary.LittleEndian, uint32(16))
+	binary.Write(&buf, binary.LittleEndian, uint16(1))
+	binary.Write(&buf, binary.LittleEndian, uint16(1))
 	binary.Write(&buf, binary.LittleEndian, uint32(16000))
 	binary.Write(&buf, binary.LittleEndian, uint32(16000*2))
 	binary.Write(&buf, binary.LittleEndian, uint16(2))

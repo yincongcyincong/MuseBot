@@ -38,24 +38,15 @@ var (
 )
 
 type (
-	// MsgType defines message type which determines how the message will be
-	// serialized with the
-	MsgType int32
-	// MsgTypeFlagBits defines the 4-bit message-type specific flags. The specific
-	// values should be defined in each specific usage scenario.
+	MsgType         int32
 	MsgTypeFlagBits uint8
 
-	// VersionBits defines the 4-bit version type.
-	VersionBits uint8
-	// HeaderSizeBits defines the 4-bit header-size type.
-	HeaderSizeBits uint8
-	// SerializationBits defines the 4-bit serialization method type.
+	VersionBits       uint8
+	HeaderSizeBits    uint8
 	SerializationBits uint8
-	// CompressionBits defines the 4-bit compression method type.
-	CompressionBits uint8
+	CompressionBits   uint8
 )
 
-// Values that a MsgType variable can take.
 const (
 	MsgTypeInvalid MsgType = iota
 	MsgTypeFullClient
@@ -87,17 +78,14 @@ func (t MsgType) String() string {
 	}
 }
 
-// Values that a MsgTypeFlagBits variable can take.
 const (
-	// For common
-	MsgTypeFlagNoSeq       MsgTypeFlagBits = 0     // Non-terminal packet with no sequence
-	MsgTypeFlagPositiveSeq MsgTypeFlagBits = 0b1   // Non-terminal packet with sequence > 0
-	MsgTypeFlagLastNoSeq   MsgTypeFlagBits = 0b10  // last packet with no sequence
-	MsgTypeFlagNegativeSeq MsgTypeFlagBits = 0b11  // last packet with sequence < 0
-	MsgTypeFlagWithEvent   MsgTypeFlagBits = 0b100 // Payload contains event number (int32)
+	MsgTypeFlagNoSeq       MsgTypeFlagBits = 0
+	MsgTypeFlagPositiveSeq MsgTypeFlagBits = 0b1
+	MsgTypeFlagLastNoSeq   MsgTypeFlagBits = 0b10
+	MsgTypeFlagNegativeSeq MsgTypeFlagBits = 0b11
+	MsgTypeFlagWithEvent   MsgTypeFlagBits = 0b100
 )
 
-// Values that a VersionBits variable can take.
 const (
 	Version1 VersionBits = (iota + 1) << 4
 	Version2
@@ -105,7 +93,6 @@ const (
 	Version4
 )
 
-// Values that a HeaderSizeBits variable can take.
 const (
 	HeaderSize4 HeaderSizeBits = iota + 1
 	HeaderSize8
@@ -113,7 +100,6 @@ const (
 	HeaderSize16
 )
 
-// Values that a SerializationBits variable can take.
 const (
 	SerializationRaw    SerializationBits = 0
 	SerializationJSON   SerializationBits = 0b1 << 4
@@ -121,7 +107,6 @@ const (
 	SerializationCustom SerializationBits = 0b1111 << 4
 )
 
-// Values that a CompressionBits variable can take.
 const (
 	CompressionNone   CompressionBits = 0
 	CompressionGzip   CompressionBits = 0b1
@@ -154,29 +139,18 @@ var (
 )
 
 func init() {
-	// Construct inverse mapping of msgTypeToBits.
 	for msgType, bits := range msgTypeToBits {
 		bitsToMsgType[bits] = msgType
 	}
 }
 
-// ContainsSequenceFunc defines the functional type that checks whether the
-// MsgTypeFlagBits indicates the existence of a sequence number in serialized
-// data. The background is that not all responses contain a sequence number,
-// and whether a response contains one depends on the the message type specific
-// flag bits. What makes it more complicated is that this dependency varies in
-// each use case (eg, TTS protocol has its own dependency specification, more
-// details at: https://bytedance.feishu.cn/docs/doccn8MD4cZHQuvobbtouWfUVsV).
 type ContainsSequenceFunc func(MsgTypeFlagBits) bool
 
-// CompressFunc defines the functional type that does the compression operation.
 type CompressFunc func([]byte) ([]byte, error)
 
 type readFunc func(*bytes.Buffer) error
 type writeFunc func(*bytes.Buffer) error
 
-// Unmarshal deserializes the binary `data` into a Message and also returns
-// the Binary
 func Unmarshal(data []byte, containsSequence ContainsSequenceFunc) (*Message, *BinaryProtocol, error) {
 	var (
 		buf      = bytes.NewBuffer(data)
@@ -218,7 +192,6 @@ func Unmarshal(data []byte, containsSequence ContainsSequenceFunc) (*Message, *B
 		return nil, nil, fmt.Errorf("%w: %b", errInvalidCompression, prot.Compression())
 	}
 
-	// Read all the remaining zero-padding bytes in the header.
 	if paddingSize := prot.HeaderSize() - readSize; paddingSize > 0 {
 		if n, err := buf.Read(make([]byte, paddingSize)); err != nil || n < paddingSize {
 			return nil, nil, fmt.Errorf("%w: %d", errNoEnoughHeaderBytes, n)
@@ -241,7 +214,6 @@ func Unmarshal(data []byte, containsSequence ContainsSequenceFunc) (*Message, *B
 	return msg, prot, nil
 }
 
-// Message defines the general message content type.
 type Message struct {
 	Type            MsgType
 	typeAndFlagBits uint8
@@ -251,13 +223,9 @@ type Message struct {
 	ConnectID string
 	Sequence  int32
 	ErrorCode uint32
-	// Raw payload (not Gzip compressed). BinaryMarshal will do the
-	// compression for you.
-	Payload []byte
+	Payload   []byte
 }
 
-// NewMessage returns a new Message instance of the given message type with the
-// specific flag.
 func NewMessage(msgType MsgType, typeFlag MsgTypeFlagBits) (*Message, error) {
 	bits, ok := msgTypeToBits[msgType]
 	if !ok {
@@ -269,8 +237,6 @@ func NewMessage(msgType MsgType, typeFlag MsgTypeFlagBits) (*Message, error) {
 	}, nil
 }
 
-// NewMessageFromByte reads the byte as the message type and specific flag bits
-// and composes a new Message instance from them.
 func NewMessageFromByte(typeAndFlag byte) (*Message, error) {
 	bits := typeAndFlag &^ 0b00001111
 	msgType, ok := bitsToMsgType[bits]
@@ -283,7 +249,6 @@ func NewMessageFromByte(typeAndFlag byte) (*Message, error) {
 	}, nil
 }
 
-// TypeFlag returns the message type specific flag.
 func (m *Message) TypeFlag() MsgTypeFlagBits {
 	return MsgTypeFlagBits(m.typeAndFlagBits &^ 0b11110000)
 }
@@ -318,7 +283,7 @@ func (m *Message) writeEvent(buf *bytes.Buffer) error {
 
 func (m *Message) writeSessionID(buf *bytes.Buffer) error {
 	switch m.Event {
-	case 1, 2, 50, 51, 52: // StartConnection, FinishConnection, ConnectionStarted, ConnectionFailed, ConnectionFinished
+	case 1, 2, 50, 51, 52:
 		return nil
 	}
 
@@ -398,7 +363,7 @@ func (m *Message) readEvent(buf *bytes.Buffer) error {
 
 func (m *Message) readSessionID(buf *bytes.Buffer) error {
 	switch m.Event {
-	case 1, 2, 50, 51, 52: //StartConnection, FinishConnection, ConnectionStarted, ConnectionFailed, ConnectionFinished
+	case 1, 2, 50, 51, 52:
 		return nil
 	}
 
@@ -415,7 +380,7 @@ func (m *Message) readSessionID(buf *bytes.Buffer) error {
 
 func (m *Message) readConnectID(buf *bytes.Buffer) error {
 	switch m.Event {
-	case 50, 51, 52: // ConnectionStarted, event.Type_ConnectionFailed, ConnectionFinished
+	case 50, 51, 52:
 	default:
 		return nil
 	}
@@ -459,9 +424,6 @@ func (m *Message) readPayload(buf *bytes.Buffer) error {
 	return nil
 }
 
-// ContainsSequence reports whether a message type specific flag indicates
-// messages with this kind of flag contain a sequence number in its serialized
-// value. This determiner function should be used for common binary
 func ContainsSequence(bits MsgTypeFlagBits) bool {
 	return bits&MsgTypeFlagPositiveSeq == MsgTypeFlagPositiveSeq || bits&MsgTypeFlagNegativeSeq == MsgTypeFlagNegativeSeq
 }
@@ -474,9 +436,6 @@ func containsSequence(bits MsgTypeFlagBits) bool {
 	return bits&MsgTypeFlagPositiveSeq == MsgTypeFlagPositiveSeq || bits&MsgTypeFlagNegativeSeq == MsgTypeFlagNegativeSeq
 }
 
-// BinaryProtocol implements the binary protocol serialization and deserialization
-// used in Lab-Speech MDD, TTS, ASR, etc. services. For more details, read:
-// https://bytedance.feishu.cn/docs/doccnT0t71J4LCQCS0cnB4Eca8D
 type BinaryProtocol struct {
 	versionAndHeaderSize        uint8
 	serializationAndCompression uint8
@@ -485,7 +444,6 @@ type BinaryProtocol struct {
 	compress         CompressFunc
 }
 
-// NewBinaryProtocol returns a new BinaryProtocol instance.
 func NewBinaryProtocol() *BinaryProtocol {
 	b := new(BinaryProtocol)
 	b.SetVersion(Version1)
@@ -496,7 +454,6 @@ func NewBinaryProtocol() *BinaryProtocol {
 	return b
 }
 
-// Clone returns a clone of current BinaryProtocol
 func (p *BinaryProtocol) Clone() *BinaryProtocol {
 	clonedBinaryProtocal := new(BinaryProtocol)
 	clonedBinaryProtocal.versionAndHeaderSize = p.versionAndHeaderSize
@@ -506,52 +463,39 @@ func (p *BinaryProtocol) Clone() *BinaryProtocol {
 	return clonedBinaryProtocal
 }
 
-// SetVersion sets the protocol version.
 func (p *BinaryProtocol) SetVersion(v VersionBits) {
-	// Clear the higher 4 bits in `p.versionAndHeaderSize` and reset them to `v`.
 	p.versionAndHeaderSize = (p.versionAndHeaderSize &^ 0b11110000) + uint8(v)
 }
 
-// Version returns the integral version value.
 func (p *BinaryProtocol) Version() int {
 	return int(p.versionAndHeaderSize >> 4)
 }
 
-// SetHeaderSize sets the protocol header size.
 func (p *BinaryProtocol) SetHeaderSize(s HeaderSizeBits) {
-	// Clear the lower 4 bits in `p.versionAndHeaderSize` and reset them to `s`.
 	p.versionAndHeaderSize = (p.versionAndHeaderSize &^ 0b00001111) + uint8(s)
 }
 
-// HeaderSize returns the protocol header size.
 func (p *BinaryProtocol) HeaderSize() int {
 	return 4 * int(p.versionAndHeaderSize&^0b11110000)
 }
 
-// SetSerialization sets the serialization method.
 func (p *BinaryProtocol) SetSerialization(s SerializationBits) {
-	// Clear the higher 4 bits in `p.serializationAndCompression` and reset them to `s`.
 	p.serializationAndCompression = (p.serializationAndCompression &^ 0b11110000) + uint8(s)
 }
 
-// Serialization returns the bits value of protocol serialization method.
 func (p *BinaryProtocol) Serialization() SerializationBits {
 	return SerializationBits(p.serializationAndCompression &^ 0b00001111)
 }
 
-// SetCompression sets the compression method.
 func (p *BinaryProtocol) SetCompression(c CompressionBits, f CompressFunc) {
-	// Clear the lower 4 bits in `p.serializationAndCompression` and reset them to `c`.
 	p.serializationAndCompression = (p.serializationAndCompression &^ 0b00001111) + uint8(c)
 	p.compress = f
 }
 
-// Compression returns the bits value of protocol compression method.
 func (p *BinaryProtocol) Compression() CompressionBits {
 	return CompressionBits(p.serializationAndCompression &^ 0b11110000)
 }
 
-// Marshal serializes the message to a sequence of binary data.
 func (p *BinaryProtocol) Marshal(msg *Message) ([]byte, error) {
 	buf := new(bytes.Buffer)
 	if err := p.writeHeader(buf, msg); err != nil {
@@ -672,7 +616,6 @@ func StartConnection(conn *websocket.Conn) error {
 		return fmt.Errorf("send StartConnection request: %w", err)
 	}
 
-	// Read ConnectionStarted message.
 	mt, frame, err := conn.ReadMessage()
 	if err != nil {
 		return fmt.Errorf("read ConnectionStarted response: %w", err)
@@ -718,7 +661,6 @@ func StartSession(conn *websocket.Conn, sessionID string, req *StartSessionPaylo
 		return fmt.Errorf("send StartSession request: %w", err)
 	}
 
-	// Read SessionStarted message.
 	mt, frame, err := conn.ReadMessage()
 	if err != nil {
 		return fmt.Errorf("read SessionStarted response: %w", err)
@@ -727,7 +669,6 @@ func StartSession(conn *websocket.Conn, sessionID string, req *StartSessionPaylo
 		return fmt.Errorf("unexpected Websocket message type: %d", mt)
 	}
 
-	// Validate SessionStarted message.
 	msg, _, err = Unmarshal(frame, containsSequence)
 	if err != nil {
 		return fmt.Errorf("unmarshal SessionStarted response message: %w", err)
@@ -771,7 +712,6 @@ func SendAudioFromWav(ctx context.Context, c *websocket.Conn, sessionID string, 
 
 	protocol.SetSerialization(SerializationRaw)
 
-	// 16000Hz, 16bit, 1 channel
 	sleepDuration := 20 * time.Millisecond
 	bufferSize := 640
 	curPos := 0
@@ -796,9 +736,7 @@ func SendAudioFromWav(ctx context.Context, c *websocket.Conn, sessionID string, 
 		}
 
 		curPos += bufferSize
-		// 非最后一片时，休眠对应时长（模拟实时输入）
 		if curPos < len(content) {
-			// 休眠期间也监听上下文取消（避免长时间阻塞）
 			select {
 			case <-ctx.Done():
 				return fmt.Errorf("context canceled during sleep: %w", ctx.Err())
@@ -811,7 +749,7 @@ func SendAudioFromWav(ctx context.Context, c *websocket.Conn, sessionID string, 
 
 const (
 	sampleRate    = 24000
-	bufferSeconds = 100 // 最多缓冲100秒数据
+	bufferSeconds = 100
 )
 
 var (
@@ -820,25 +758,6 @@ var (
 	s16Buffer  = make([]int16, 0, sampleRate*bufferSeconds)
 )
 
-/**
- * 结合api接入文档对二进制协议进行理解，上下行统一理解
- * - header(4bytes)
- *     - (4bits)version(v1) + (4bits)header_size
- *     - (4bits)messageType + (4bits)messageTypeFlags
- *         -- 0001	CompleteClient  | -- 0001 optional has sequence
- *         -- 0010	AudioOnlyClient | -- 0100 optional has event
- *         -- 1001 CompleteServer   | -- 1111 optional has error code
- *         -- 1011 AudioOnlyServer  | --
- *     - (4bits)payloadFormat + (4bits)compression
- *     - (8bits) reserve
- * - payload
- *     - [optional 4 bytes] event
- *     - [optional] session ID
- *       -- (4 bytes)session ID len
- *       -- session ID data
- *     - (4 bytes)data len
- *     - data
- */
 func ReceiveMessage(conn *websocket.Conn) (*Message, error) {
 	mt, frame, err := conn.ReadMessage()
 	if err != nil {
@@ -865,7 +784,6 @@ func HandleIncomingAudio(data []byte) {
 		bits := binary.LittleEndian.Uint16(data[i*2 : (i+1)*2])
 		samples[i] = int16(bits)
 	}
-	// 将音频加载到缓冲区
 	bufferLock.Lock()
 	defer bufferLock.Unlock()
 	s16Buffer = append(s16Buffer, samples...)
@@ -875,8 +793,7 @@ func HandleIncomingAudio(data []byte) {
 }
 
 func SendSilenceAudio(c *websocket.Conn, sessionID string) error {
-	// 16000Hz, 16bit, 1 channel, 10ms silence
-	silence := make([]byte, 320) // 160 samples * 2 bytes/sample = 320 bytes
+	silence := make([]byte, 320)
 	protocol.SetSerialization(SerializationRaw)
 	msg, err := NewMessage(MsgTypeAudioOnlyClient, MsgTypeFlagWithEvent)
 	if err != nil {

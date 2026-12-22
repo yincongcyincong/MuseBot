@@ -15,23 +15,14 @@ import (
 	"github.com/yincongcyincong/MuseBot/logger"
 )
 
-// errNoMemoryJSON covers both "model replied without a JSON array" and an
-// empty result: either way the stored memories stay as they were.
 var errNoMemoryJSON = errors.New("memory merge returned no JSON array")
 
-// memoryExtractBudget caps how many recent QA pairs feed the consolidation
-// prompt: enough context to catch durable facts, small enough to stay cheap.
 const memoryExtractBudget = 8
 
-// lastMemoryExtract throttles consolidation per user (userId -> time.Time).
 var lastMemoryExtract sync.Map
 
 var jsonArrayRe = regexp.MustCompile(`\[[\s\S]*\]`)
 
-// claimMemoryExtract atomically reports whether this call should run the
-// consolidation for userId, and stamps the claim time. A plain Load-then-Store
-// would let two concurrent turns both pass the interval check and consolidate
-// twice.
 func claimMemoryExtract(userId string, interval time.Duration) bool {
 	now := time.Now()
 	last, ok := lastMemoryExtract.Load(userId)
@@ -47,13 +38,9 @@ func claimMemoryExtract(userId string, interval time.Duration) bool {
 	if time.Since(t) < interval {
 		return false
 	}
-	// interval elapsed: refresh only if nobody else did in the meantime
 	return lastMemoryExtract.CompareAndSwap(userId, t, now)
 }
 
-// MaybeConsolidateMemories merges the user's long-term memories with their
-// recent conversation into a new memory set, at most once per
-// MemoryInterval per user. Any failure leaves the stored memories untouched.
 func MaybeConsolidateMemories(ctx context.Context, userId string) {
 	if !conf.BaseConfInfo.EnableMemory || userId == "" {
 		return
@@ -77,14 +64,10 @@ func MaybeConsolidateMemories(ctx context.Context, userId string) {
 		start = 0
 	}
 	if err := consolidateMemories(ctx, userId, msgRecords.AQs[start:]); err != nil {
-		// a trivial conversation ("hi") or a chatty model often answers in
-		// prose instead of JSON; stored memories stay untouched, so this is
-		// a normal outcome rather than a fault
 		logger.InfoCtx(ctx, "consolidate memories skip, keep old memories", "err", err)
 	}
 }
 
-// consolidateMemories runs the merge prompt and replaces the stored set.
 func consolidateMemories(ctx context.Context, userId string, recentAQs []*db.AQ) error {
 	var memBuilder strings.Builder
 	for _, m := range db.GetMemories(userId) {

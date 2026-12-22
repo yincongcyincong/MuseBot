@@ -9,13 +9,11 @@ import (
 func TestUserCRUD_SQLite(t *testing.T) {
 	DeleteAllUserData()
 
-	// 1️⃣ CreateUser
 	err := CreateUser("alice", "123456")
 	if err != nil {
 		t.Fatalf("CreateUser failed: %v", err)
 	}
 
-	// 2️⃣ GetUserByUsername
 	u, err := GetUserByUsername("alice")
 	if err != nil {
 		t.Fatalf("GetUserByUsername failed: %v", err)
@@ -30,7 +28,6 @@ func TestUserCRUD_SQLite(t *testing.T) {
 		t.Error("expected wrong password to fail")
 	}
 
-	// 3️⃣ GetUserByID
 	u2, err := GetUserByID(u.ID)
 	if err != nil {
 		t.Fatalf("GetUserByID failed: %v", err)
@@ -39,13 +36,11 @@ func TestUserCRUD_SQLite(t *testing.T) {
 		t.Errorf("expected username 'alice', got %s", u2.Username)
 	}
 
-	// 4️⃣ UpdateUserPassword
 	err = UpdateUserPassword(u.ID, "newpass")
 	if err != nil {
 		t.Fatalf("UpdateUserPassword failed: %v", err)
 	}
 
-	// 验证密码是否真的变了
 	u3, err := GetUserByUsername("alice")
 	if err != nil {
 		t.Fatalf("GetUserByUsername failed after update: %v", err)
@@ -54,7 +49,6 @@ func TestUserCRUD_SQLite(t *testing.T) {
 		t.Errorf("expected updated bcrypt password to verify, ok=%v isLegacy=%v", ok, isLegacy)
 	}
 
-	// 5️⃣ ListUsers
 	users, total, err := ListUsers(0, 10, "")
 	if err != nil {
 		t.Fatalf("ListUsers failed: %v", err)
@@ -69,7 +63,6 @@ func TestUserCRUD_SQLite(t *testing.T) {
 		t.Error("expected ListUsers to not expose the password hash")
 	}
 
-	// 6️⃣ DeleteUser
 	err = DeleteUser(u.ID)
 	if err != nil {
 		t.Fatalf("DeleteUser failed: %v", err)
@@ -83,7 +76,6 @@ func TestUserCRUD_SQLite(t *testing.T) {
 	DeleteAllUserData()
 }
 
-// legacy unsalted MD5 hashes must keep verifying (transparent bcrypt upgrade)
 func TestVerifyPasswordLegacyMD5(t *testing.T) {
 	ok, isLegacy := VerifyPassword("admin", utils.MD5("admin"))
 	if !ok || !isLegacy {
@@ -124,8 +116,6 @@ func TestListUsers_Filter_SQLite(t *testing.T) {
 	DeleteAllUserData()
 }
 
-// an empty table gets the initial admin account with the default admin/admin
-// password; the UI prompts for a change after login
 func TestEnsureAdminUserCreatesDefaultAdmin(t *testing.T) {
 	DeleteAllUserData()
 	defer DeleteAllUserData()
@@ -145,7 +135,6 @@ func TestEnsureAdminUserCreatesDefaultAdmin(t *testing.T) {
 		t.Error("expected HasDefaultPassword true for the initial account")
 	}
 
-	// a second run must not create a duplicate
 	if err := ensureAdminUser(); err != nil {
 		t.Fatalf("second ensureAdminUser failed: %v", err)
 	}
@@ -162,7 +151,6 @@ func TestHasDefaultPassword(t *testing.T) {
 	DeleteAllUserData()
 	defer DeleteAllUserData()
 
-	// legacy unsalted MD5 admin/admin hashes still count as the default
 	if _, err := DB.Exec(`INSERT INTO admin_users (username, password, create_time, update_time) VALUES ('legacy', ?, 0, 0)`,
 		utils.MD5(DefaultAdminPassword)); err != nil {
 		t.Fatalf("insert legacy admin failed: %v", err)
@@ -175,7 +163,6 @@ func TestHasDefaultPassword(t *testing.T) {
 		t.Error("expected legacy MD5 default hash to count as default password")
 	}
 
-	// changing the password clears the flag
 	if err := UpdateUserPassword(u.ID, "changed"); err != nil {
 		t.Fatalf("update password failed: %v", err)
 	}

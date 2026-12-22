@@ -1,6 +1,6 @@
 <div align="center" id="MuseBot">
 
-<a href="https://github.com/yincongcyincong/MuseBot" title="TrendRadar">
+<a href="https://github.com/yincongcyincong/MuseBot" title="MuseBot">
   <img src="/static/logo.png" alt="MuseBot Banner" width="50%">
 </a>
 
@@ -16,53 +16,44 @@
 
 # MuseBot
 
-This repository provides a **Chat bot** (Telegram, Discord, Slack, Lark（飞书），钉钉, 企业微信, QQ, 微信) that integrates
-with **LLM API** to provide
-AI-powered responses. The bot supports **openai** **deepseek** **gemini** LLMs, making interactions feel
-more natural and dynamic.       
-[中文文档](https://github.com/yincongcyincong/MuseBot/blob/main/README_ZH.md)       
-[Китайская документация](https://github.com/yincongcyincong/MuseBot/blob/main/README_RU.md)
+MuseBot connects chat platforms such as Telegram, Discord, Slack and WeChat to language models including OpenAI, DeepSeek and Gemini.
 
-# Thanks
-
-感谢阮一峰老师的weekly，很荣幸能登榜：https://github.com/ruanyf/weekly      
-感谢linux.do 社区，佬友们很给力，给一个我的介绍贴链接：https://linux.do/t/topic/1128110        
-Thanks to the Reddit community as well, even though a few of my subreddits got banned 😅: https://www.reddit.com/
+[中文](README_ZH.md) · [Русский](README_RU.md) · [All guides](static/doc/README.md) · [Secure deployment](#secure-deployment) · [Web search](#task-web-search) · [Architecture](ARCHITECTURE.md)
 
 ## 🚀 Features
 
 - 🤖 **AI Responses**: Uses LLM API for chatbot replies.
 - ⏳ **Streaming Output**: Sends responses in real-time to improve user experience.
 - 🧠 **Long-term Memory**: remembers user facts across conversations and injects them into context; accumulated history
-  auto-compresses when it grows too long, see [advanced config](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/advanced.md).
+  auto-compresses when it grows too long, see [advanced config](static/doc/advanced.md).
 - 💬 **Chat Experience**: typing indicator while the LLM generates and message reactions on completion (supported platforms).
 - 🏗 **Easy Deployment**: Run locally or deploy to a cloud server.
 - 👀 **Identify Image**: use image to communicate with LLM,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/imageconf.md).
+  see [doc](static/doc/imageconf.md).
 - 📄 **Identify Document**: send txt/pdf/csv/html documents and ask questions; chat media is stored
-  locally per conversation, see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/document.md).
+  locally per conversation, see [doc](static/doc/document.md).
 - 🎺 **Support Voice**: use voice to communicate with LLM,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/audioconf.md).
+  see [doc](static/doc/audioconf.md).
 - 🐂 **Function Call**: transform mcp protocol to function call,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/functioncall.md).
+  see [doc](static/doc/functioncall.md).
 - 🧩 **Skills**: load local `SKILL.md` instructions into the unified `/task` workflow,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/skills.md).
+  see [doc](static/doc/skills.md).
 - 🛠️ **Conversational System Operations**: inside the `/task` workflow, manage runtime settings, MCP, skills, and cron jobs, and run commands and file operations inside safety boundaries,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/conversation_config.md).
+  see [doc](static/doc/conversation_config.md).
 - 🌊 **RAG**: Support Rag to fill context,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/rag.md).
+  see [doc](static/doc/rag.md).
 - 🌞 **AdminPlatform**: Use platform to manage MuseBot,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md).
+  see [doc](static/doc/admin.md).
 - 🌛 **Register**: With the service registration module, robot instances can be automatically registered to the
-  registration center [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/register.md)
+  registration center [doc](static/doc/register.md)
 - 🧩 **Plugins**: Wire up new LLM providers and chat channels through the provider / channel registries — one file per
-  extension, see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/plugin.md)
+  extension, see [doc](static/doc/plugin.md)
 - 🛟 **Model-layer resilience**: automatically fail over from the primary model to other configured providers, and route
-  internal calls to a cheap utility model, see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/failover.md)
+  internal calls to a cheap utility model, see [doc](static/doc/failover.md)
 - 🌈 **Metrics**: Support Metrics for monitoring,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/metrics.md).
+  see [doc](static/doc/metrics.md).
 - 🐶 **Cron**: Support Cron to trigger LLM,
-  see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/cron.md).
+  see [doc](static/doc/cron.md).
 
 ## Usage Video
 
@@ -76,14 +67,14 @@ chatgpt: https://www.youtube.com/watch?v=G_DZYMvd5Ug
 | Platform             | Supported | Description                                                                                                           | Docs / Links                                                                          |
 |----------------------|:---------:|-----------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | 🟦 **Telegram**      |     ✅     | Supports Telegram bot (go-telegram-bot-api based, handles commands, inline buttons, ForceReply, etc.)                 | [Docs](https://github.com/yincongcyincong/MuseBot)                                    |
-| 🌈 **Discord**       |     ✅     | Supports Discord bot                                                                                                  | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/discord.md)    |
-| 🌛 **Web API**       |     ✅     | Provides HTTP/Web API for interacting with LLM (great for custom frontends/backends)                                  | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/web_api.md)    |
-| 🔷 **Slack**         |     ✅     | Supports Slack (Socket Mode / Events API / Block Kit interactions)                                                    | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/slack.md)      |
-| 🟣 **Lark (Feishu)** |     ✅     | Supports Lark long connection & message handling (based on larksuite SDK, with image/audio download & message update) | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/lark.md)       |
-| 🆙 **DingDing**      |     ✅     | Supports Dingding long connection                                                                                     | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/dingding.md)   |
-| ⚡️ **Work WeChat**   |     ✅     | Support Work WeChat http callback to trigger LLM                                                                      | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/com_wechat.md) |
-| 🌞 **QQ**            |     ✅     | Support QQ http callback to trigger LLM                                                                               | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/qq.md)         |
-| 🚇 **Wechat**        |     ✅     | Support Wechat http callback to trigger LLM                                                                           | [Docs](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/wechat.md)     |
+| 🌈 **Discord**       |     ✅     | Supports Discord bot                                                                                                  | [Docs](static/doc/discord.md)    |
+| 🌛 **Web API**       |     ✅     | Provides HTTP/Web API for interacting with LLM (great for custom frontends/backends)                                  | [Docs](static/doc/web_api.md)    |
+| 🔷 **Slack**         |     ✅     | Supports Slack (Socket Mode / Events API / Block Kit interactions)                                                    | [Docs](static/doc/slack.md)      |
+| 🟣 **Lark (Feishu)** |     ✅     | Supports Lark long connection & message handling (based on larksuite SDK, with image/audio download & message update) | [Docs](static/doc/lark.md)       |
+| 🆙 **DingDing**      |     ✅     | Supports Dingding long connection                                                                                     | [Docs](static/doc/dingding.md)   |
+| ⚡️ **Work WeChat**   |     ✅     | Support Work WeChat http callback to trigger LLM                                                                      | [Docs](static/doc/com_wechat.md) |
+| 🌞 **QQ**            |     ✅     | Support QQ http callback to trigger LLM                                                                               | [Docs](static/doc/qq.md)         |
+| 🚇 **Wechat**        |     ✅     | Support Wechat http callback to trigger LLM                                                                           | [Docs](static/doc/wechat.md)     |
 
 ## Supported Large Language Models
 
@@ -119,7 +110,7 @@ chatgpt: https://www.youtube.com/watch?v=G_DZYMvd5Ug
     ```
 2. **Install dependencies**
    ```sh
-    go mod tidy
+    go mod download
     ```
 
 3. **Set up environment variables**
@@ -136,29 +127,35 @@ Run the bot locally:
     go run main.go -telegram_bot_token=telegram-bot-token -deepseek_token=deepseek-auth-token
    ```
 
-Use docker
+Use Docker
 
-   ```sh
-     docker pull jackyin0822/musebot:latest
-     chmod 777 /home/user/data
-     docker run -d -v /home/user/data:/app/data -e TELEGRAM_BOT_TOKEN="telegram-bot-token" -e DEEPSEEK_TOKEN="deepseek-auth-token" -p 36060:36060 -p 18080:18080 --name my-bot  jackyin0822/MuseBot:latest
-   ```
+> **Security** — Keep the admin console off the public internet. Change the default password immediately after signing in. For existing installations, keep your original data mount. See [Secure deployment](#secure-deployment).
 
-   ```sh
-    ALIYUN:
-    docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
-    chmod 777 /home/user/data
-     docker run -d -v /home/user/data:/app/data -e TELEGRAM_BOT_TOKEN="telegram-bot-token" -e DEEPSEEK_TOKEN="deepseek-auth-token" -p 36060:36060 -p 18080:18080 --name my-bot  crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
-   ```
+```sh
+docker pull jackyin0822/musebot:latest
+docker run -d -v musebot-data:/app/data \
+  -e TELEGRAM_BOT_TOKEN="telegram-bot-token" \
+  -e DEEPSEEK_TOKEN="deepseek-auth-token" \
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 \
+  --name my-bot jackyin0822/musebot:latest
+```
 
-command: (doc)[https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/param_conf.md]
+Aliyun mirror
+
+```sh
+docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
+docker run -d -v musebot-data:/app/data \
+  -e TELEGRAM_BOT_TOKEN="telegram-bot-token" \
+  -e DEEPSEEK_TOKEN="deepseek-auth-token" \
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 \
+  --name my-bot crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot:latest
+```
+
+[Command-line parameters](static/doc/param_conf.md)
 
 ## ⚙️ Configuration
 
-You can configure the bot via environment variables:
-
-Here’s the **English version** of your environment variable table:
-If you use parameter. Please use lower letter and underscore. for example: ./MuseBot -telegram_bot_token=xxx
+Use the environment variables below or pass lowercase flags with underscores, such as `./MuseBot -telegram_bot_token=xxx`.
 
 | Variable Name                   | Description                                                                                  | Default Value                                          |
 |---------------------------------|----------------------------------------------------------------------------------------------|--------------------------------------------------------|
@@ -231,11 +228,10 @@ Instead of long flag/env lists, put your configuration in a json file and point 
 ```sh
 go run main.go -conf=conf/examples/telegram_deepseek.json
 
-# docker: mount the config file
-docker run -d -v /home/user/data:/app/data \
+docker run -d -v musebot-data:/app/data \
   -v /home/user/mybot.json:/app/mybot.json \
   -e CONFIG="/app/mybot.json" \
-  -p 36060:36060 -p 18080:18080 --name my-bot jackyin0822/musebot:latest
+  -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 --name my-bot jackyin0822/musebot:latest
 ```
 
 Two formats are supported:
@@ -298,13 +294,9 @@ if DB_TYPE is mysql, give a mysql link, such as
 
 choose a language for bot, English (`en`), Chinese (`zh`), Russian (`ru`).
 
-### other config
+### Other config
 
-[llm_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/deepseekconf.md)        
-[photo_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/photoconf.md)      
-[video_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/videoconf.md)      
-[audio_conf](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/audioconf.md)
-[advanced_conf (third-party models / smart_mode / task auto-approval)](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/advanced.md)
+[Model options](static/doc/deepseekconf.md) · [Images](static/doc/photoconf.md) · [Video](static/doc/videoconf.md) · [Audio](static/doc/audioconf.md) · [Advanced settings](static/doc/advanced.md)
 
 ## Command
 
@@ -377,10 +369,10 @@ the MuseBotAdmin management platform. Both restart automatically if they crash.
 
 2. **Run the container**
    ```sh
-     docker run -d -v /home/user/xxx/data:/app/data \
+     docker run -d -v musebot-data:/app/data \
        -e TELEGRAM_BOT_TOKEN="telegram-bot-token" \
        -e DEEPSEEK_TOKEN="deepseek-auth-token" \
-       -p 36060:36060 -p 18080:18080 \
+       -p 127.0.0.1:36060:36060 -p 127.0.0.1:18080:18080 \
        --name my-bot musebot
    ```
 
@@ -394,12 +386,16 @@ the MuseBotAdmin management platform. Both restart automatically if they crash.
    - `ffmpeg`/`ffprobe`, `nodejs`/`npm` and `libopus` are pre-installed for
      voice, video and skill features.
 
-4. **First admin login**
-   The default account `admin` / `admin` is created on first start. After
-   login the admin UI shows a change-password prompt (you can click "Later"
-   to skip, but changing it soon is recommended).
-   Log in at `http://<host>:18080` (see the
-   [admin doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/admin.md)).
+### Secure deployment
+
+The examples [publish both ports on the host’s loopback address](https://docs.docker.com/engine/network/port-publishing/). The admin console controls bot settings and MCP services. Keep port `18080` off the public internet.
+
+- **First login** — Open the [admin console](http://127.0.0.1:18080) on the Docker host. Sign in with username `admin` and password `admin`. Set a strong, unique password immediately when prompted.
+- **Remote access** — Run `ssh -N -L 127.0.0.1:18080:127.0.0.1:18080 user@server` on your computer, replacing `user@server` with your SSH username and server address. Keep the tunnel open and use the same link in your local browser. If you use a reverse proxy, require HTTPS and additional authentication.
+- **Public webhooks** — Use an HTTPS reverse proxy on the host to forward only the required callback paths to `127.0.0.1:36060`. Keep the rest of the service, including the configuration API, private.
+- **Existing installations** — Restrict external access first, then recreate the container with the updated port mappings. Keep your existing `/app/data` mount and environment variables to avoid starting with an empty database. If you still use the default password, change it immediately and check for unfamiliar MCP services.
+
+See the [admin guide](static/doc/admin.md).
 
 ## Task web search
 
@@ -453,6 +449,10 @@ Feel free to submit issues and pull requests to improve this bot. 🚀
 telegram-group: https://t.me/+WtaMcDpaMOlhZTE1 
 
 QQ群：1031411708
+
+## Thanks
+
+Thanks to [Ruanyifeng Weekly](https://github.com/ruanyf/weekly), [Linux.do](https://linux.do/t/topic/1128110) and [Reddit](https://www.reddit.com/) for sharing MuseBot and providing feedback.
 
 ## License
 

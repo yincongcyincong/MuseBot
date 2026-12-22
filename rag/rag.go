@@ -83,12 +83,6 @@ func InitRag() {
 	}
 
 	switch conf.RagConfInfo.VectorDBType {
-	//case "chroma":
-	//	conf.RagConfInfo.Store, err = chroma.NewV2(
-	//		chroma.WithChromaURLV2(conf.RagConfInfo.ChromaURL),
-	//		chroma.WithEmbedderV2(conf.RagConfInfo.Embedder),
-	//		chroma.WithNameSpaceV2(conf.RagConfInfo.Space),
-	//	)
 	case "milvus":
 		idx, err := entity.NewIndexAUTOINDEX(entity.L2)
 		if err != nil {
@@ -198,8 +192,6 @@ func handleKnowledgeBase(ctx context.Context) ([]schema.Document, error) {
 }
 
 func initOpenAIEmbedding() (embeddings.Embedder, error) {
-	// default text-embedding-ada-002; override via -embedding_model, e.g.
-	// text-embedding-3-small / text-embedding-3-large
 	opts := []openai.Option{openai.WithToken(conf.BaseConfInfo.OpenAIToken)}
 	if model := conf.RagConfInfo.EmbeddingModel; model != "" {
 		opts = append(opts, openai.WithEmbeddingModel(model))
@@ -236,8 +228,6 @@ func initErnieEmbedding() (embeddings.Embedder, error) {
 }
 
 func initGeminiEmbedding(ctx context.Context) (embeddings.Embedder, error) {
-	// the SDK's built-in default "embedding-001" has been retired by Google;
-	// the current embedding models are gemini-embedding-001 / gemini-embedding-2
 	model := conf.RagConfInfo.EmbeddingModel
 	if model == "" {
 		model = param.ModelGeminiEmbedding001
@@ -293,8 +283,6 @@ func getFileResource(entry os.DirEntry) (*os.File, string, error) {
 	return f, fileMd5, err
 }
 
-// Unsupported entries must not create database records. A bad document
-// is logged and skipped without interrupting the rest of the scan.
 func loadKnowledgeFile(ctx context.Context, entry os.DirEntry) []schema.Document {
 	if entry.IsDir() {
 		return nil
@@ -358,7 +346,6 @@ func CheckDirChange() {
 	}
 	defer watcher.Close()
 
-	// 监控当前目录
 	err = watcher.Add(conf.RagConfInfo.KnowledgePath)
 	if err != nil {
 		logger.Error("add watcher fail", "err", err)

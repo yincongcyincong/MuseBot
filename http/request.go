@@ -8,7 +8,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// On failure the request helpers write the response. Callers must return immediately.
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	if err := utils.HandleJsonBody(r, target); err != nil {
 		logger.ErrorCtx(r.Context(), "parse json body error", "err", err)

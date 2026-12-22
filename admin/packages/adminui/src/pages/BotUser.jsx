@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Pagination from "../components/Pagination";
 import Modal from "../components/Modal";
 import Toast from "../components/Toast";
@@ -24,13 +25,7 @@ function BotUserListPage() {
 
     const { t } = useTranslation();
 
-    useEffect(() => {
-        if (botId !== null) {
-            fetchBotUsers();
-        }
-    }, [botId, page, userIdSearch]);
-
-    const fetchBotUsers = async () => {
+    const fetchBotUsers = useCallback(async (signal) => {
         try {
             const params = new URLSearchParams({
                 id: botId,
@@ -40,15 +35,19 @@ function BotUserListPage() {
             if (userIdSearch.trim() !== "") {
                 params.append("userId", userIdSearch.trim());
             }
-            const res = await fetch(`/bot/user/list?${params.toString()}`);
+            const res = await fetch(`/bot/user/list?${params.toString()}`, { signal });
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.code !== 0) return showToast(data.message || "Failed to fetch users");
             setUsers(data.data.list || []);
             setTotal(data.data.total || 0);
         } catch (err) {
+            if (signal?.aborted) return;
             showToast("Request error: " + err.message);
         }
-    };
+    }, [botId, page, pageSize, userIdSearch]);
+
+    useListRefresh(botId === null ? null : fetchBotUsers);
 
     const handleSubmitNewToken = async () => {
         try {

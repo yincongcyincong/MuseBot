@@ -18,7 +18,6 @@ func TestUserAndRecordQueries(t *testing.T) {
 	DB, conf.BaseConfInfo.DBType = mem, "sqlite3"
 	defer func() { DB, conf.BaseConfInfo.DBType = prev, driver }()
 
-	// Future timestamps one hour apart in the same three-hour bucket.
 	_, err = mem.Exec(`
  INSERT INTO users (user_id,llm_config,create_time)
  VALUES ('a','{}',4102444800),('a','{}',4102444800),('b','{}',4102448400);

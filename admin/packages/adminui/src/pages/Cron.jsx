@@ -1,15 +1,15 @@
-import React, {useEffect, useState} from "react";
+import React, {useCallback, useState} from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Toast from "../components/Toast";
 import Modal from "../components/Modal";
-import BotSelector from "../components/BotSelector"; // 保留 BotSelector
+import BotSelector from "../components/BotSelector";
 import ConfirmModal from "../components/ConfirmModal.jsx";
 import {useTranslation} from "react-i18next";
 import Pagination from "../components/Pagination.jsx";
 import InputField from "../components/InputField.jsx";
 import TextareaField from "../components/TextAreaField.jsx";
-import {useUser} from "../context/UserContext.jsx";
+import {useUser} from "../context/useUser.js";
 
-// 对应后端的 db.Cron 结构体（简化版用于前端）
 const initialNewCronTask = {
     cron_name: "",
     cron_spec: "",
@@ -23,16 +23,14 @@ const initialNewCronTask = {
 
 function Cron() {
     const [botId, setBotId] = useState(null);
-    const [cronTasks, setCronTasks] = useState([]); // 存储 Cron 任务列表
+    const [cronTasks, setCronTasks] = useState([]);
     const [showEditModal, setShowEditModal] = useState(false);
-    const [showCreateModal, setShowCreateModal] = useState(false); // 用于新增任务
+    const [showCreateModal, setShowCreateModal] = useState(false);
 
-    // 用于新增或编辑任务的表单数据
     const [editingTask, setEditingTask] = useState(initialNewCronTask);
 
     const {user} = useUser();
 
-    // 分页状态 (从原代码推断需要分页)
     const [page, setPage] = useState(1);
     const [pageSize] = useState(10);
     const [total, setTotal] = useState(0);
@@ -48,21 +46,9 @@ function Cron() {
         setToast({show: true, message, type});
     };
 
-    useEffect(() => {
-        // botId 变化或分页/搜索条件变化时，重新获取任务列表
-        if (botId !== null) {
-            fetchCronTasks();
-        }
-    }, [botId, page, pageSize, searchName]);
-
-    // ----------------------------------------------------
-    // --- API 调用函数 ---
-    // ----------------------------------------------------
-
-    const fetchCronTasks = async () => {
+    const fetchCronTasks = useCallback(async (signal) => {
         if (!botId) return;
         try {
-            // 注意：BotId 字段在后端被用作 from_bot 过滤
             const params = new URLSearchParams({
                 page: page,
                 page_size: pageSize,
@@ -70,8 +56,9 @@ function Cron() {
                 id: botId,
             });
 
-            const res = await fetch(`/bot/cron/list?${params.toString()}`);
+            const res = await fetch(`/bot/cron/list?${params.toString()}`, { signal });
             const data = await res.json();
+            if (signal?.aborted) return;
 
             if (data.code !== 0) return showToast(data.message || t("failed_to_fetch_tasks"));
 
@@ -82,17 +69,18 @@ function Cron() {
             setCronTasks(data.data.list || []);
             setTotal(data.data.total || 0);
         } catch (err) {
+            if (signal?.aborted) return;
             showToast(t("request_error") + ": " + err.message);
         }
-    };
+    }, [botId, page, pageSize, searchName, t]);
 
-    // 处理新增/打开新增模态框
+    useListRefresh(botId === null ? null : fetchCronTasks);
+
     const handleAddCronClick = () => {
         setEditingTask(initialNewCronTask);
         setShowCreateModal(true);
     };
 
-    // 处理提交新增任务
     const handleSubmitNewCron = async () => {
         if (!editingTask.cron_name || !editingTask.cron_spec) {
             return showToast(t("fields_required"));
@@ -118,7 +106,6 @@ function Cron() {
         }
     };
 
-    // 打开编辑模态框
     const openEditModal = (task) => {
         setEditingTask({
             id: task.id,
@@ -133,7 +120,6 @@ function Cron() {
         setShowEditModal(true);
     };
 
-    // 处理更新任务
     const handleUpdateCron = async () => {
         if (!editingTask.id || !editingTask.cron_name || !editingTask.cron_spec) {
             return showToast(t("fields_required"));
@@ -157,7 +143,6 @@ function Cron() {
         }
     };
 
-    // 处理启用/禁用任务 (UpdateCronStatus)
     const toggleDisableService = async (id, currentStatus) => {
         const newStatus = currentStatus === 1 ? 0 : 1;
         try {
@@ -177,19 +162,16 @@ function Cron() {
         }
     };
 
-    // 显示删除确认模态框
     const handleDeleteClick = (id) => {
         setCRONToDelete(id);
         setConfirmVisible(true);
     };
 
-    // 取消删除
     const cancelDelete = () => {
         setCRONToDelete(null);
         setConfirmVisible(false);
     };
 
-    // 确认删除 (DeleteCron)
     const confirmDelete = async () => {
         if (!CRONToDelete) return;
         try {
@@ -209,11 +191,7 @@ function Cron() {
         }
     };
 
-    // ----------------------------------------------------
-    // --- 渲染部分 ---
-    // ----------------------------------------------------
 
-    // 任务状态显示
     const renderStatus = (status) => {
         return status === 1 ? <span className="text-green-600 font-semibold">{t("enable")}</span> :
             <span className="text-red-600">{t("disable")}</span>;
@@ -247,7 +225,6 @@ function Cron() {
                     >
                         + {t("add_cron_task")}
                     </button>
-                    {/* 移除 Sync 按钮，Cron 任务通常是加载而非同步 */}
                 </div>
             </div>
 
@@ -257,7 +234,7 @@ function Cron() {
                         value={botId}
                         onChange={(bot) => {
                             setBotId(bot.id);
-                            setPage(1); // 切换 Bot 时重置分页
+                            setPage(1);
                         }}
                     />
                 </div>
@@ -326,7 +303,6 @@ function Cron() {
 
             <Pagination page={page} pageSize={pageSize} total={total} onPageChange={handlePageChange}/>
 
-            {/* 编辑/新增任务模态框 (统一使用一个结构，通过 showEditModal/showCreateModal 控制显示) */}
             <Modal
                 visible={showEditModal || showCreateModal}
                 title={showCreateModal ? t("create_cron_task") : t("edit_cron_task")}
@@ -354,7 +330,6 @@ function Cron() {
                         </div>
                     </div>
 
-                    {/* Command 和 Prompt */}
                     <InputField label={t("command")} name="command" value={editingTask.command}
                                 onChange={handleEditFormChange} placeholder="/photo (for bot command)"/>
                     <TextareaField label={t("prompt")} name="prompt" value={editingTask.prompt}

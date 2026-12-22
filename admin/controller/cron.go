@@ -13,7 +13,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// ListCrons 转发分页查询 Cron 任务列表的请求
 func ListCrons(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	botInfo, err := getBot(r)
@@ -23,7 +22,6 @@ func ListCrons(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 解析请求参数 (page, pageSize, name)
 	err = r.ParseForm()
 	if err != nil {
 		logger.ErrorCtx(ctx, "parse form error", "err", err)
@@ -31,8 +29,6 @@ func ListCrons(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 构造目标 URL：/cron/list?page=...&page_size=...&name=...
-	// 前端 Cron 页发送的是 page_size（与主服务 /cron/list 一致），不是 pageSize
 	targetURL := strings.TrimSuffix(botInfo.Address, "/") +
 		fmt.Sprintf("/cron/list?page=%s&page_size=%s&name=%s", r.FormValue("page"), r.FormValue("page_size"), r.FormValue("name"))
 
@@ -44,7 +40,6 @@ func ListCrons(w http.ResponseWriter, r *http.Request) {
 	}
 
 	defer resp.Body.Close()
-	// 直接将 Bot 响应体复制给客户端
 	_, err = io.Copy(w, resp.Body)
 	if err != nil {
 		logger.ErrorCtx(ctx, "copy response body error", "err", err)
@@ -53,7 +48,6 @@ func ListCrons(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// CreateCron 转发创建 Cron 任务的请求。请求体是 JSON。
 func CreateCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	botInfo, err := getBot(r)
@@ -63,10 +57,8 @@ func CreateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 构造目标 URL：/cron/create
 	targetURL := strings.TrimSuffix(botInfo.Address, "/") + "/cron/create"
 
-	// 使用 r.Body 作为请求体（原样转发客户端的 JSON POST 数据）
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost, targetURL, r.Body))
 	if err != nil {
 		logger.ErrorCtx(ctx, "request create cron error", "err", err)
@@ -83,7 +75,6 @@ func CreateCron(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateCron 转发更新 Cron 任务主要信息的请求。请求体是 JSON。
 func UpdateCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	botInfo, err := getBot(r)
@@ -93,7 +84,6 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 构造目标 URL：/cron/update
 	targetURL := strings.TrimSuffix(botInfo.Address, "/") + "/cron/update"
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost, targetURL, r.Body))
 	if err != nil {
@@ -111,7 +101,6 @@ func UpdateCron(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateCronStatus 转发启用/禁用 Cron 任务状态的请求。请求体是包含 ID 和 Status 的 JSON。
 func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	botInfo, err := getBot(r)
@@ -121,10 +110,8 @@ func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 构造目标 URL：/cron/update_status
 	targetURL := strings.TrimSuffix(botInfo.Address, "/") + "/cron/update_status"
 
-	// 使用 r.Body 作为请求体（原样转发客户端的 JSON POST 数据）
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodPost, targetURL, r.Body))
 	if err != nil {
 		logger.ErrorCtx(ctx, "request update cron status error", "err", err)
@@ -141,7 +128,6 @@ func UpdateCronStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// DeleteCron 转发软删除 Cron 任务的请求。参数通过 URL Query 传递 ID。
 func DeleteCron(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	botInfo, err := getBot(r)
@@ -151,7 +137,6 @@ func DeleteCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 解析 ID 参数
 	err = r.ParseForm()
 	if err != nil {
 		logger.ErrorCtx(ctx, "parse form error", "err", err)
@@ -160,10 +145,8 @@ func DeleteCron(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.FormValue("cron_id")
 
-	// 构造目标 URL：/cron/delete?id=...
 	targetURL := strings.TrimSuffix(botInfo.Address, "/") + "/cron/delete?id=" + id
 
-	// 转发 GET 请求（与您示例中的 DeleteRagFile 保持一致）
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, targetURL, bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "request delete cron error", "err", err)

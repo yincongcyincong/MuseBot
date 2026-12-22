@@ -48,7 +48,6 @@ func CreateCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 简单参数校验
 	if req.CronName == "" || req.CronSpec == "" {
 		utils.Failure(ctx, w, r, param.CodeParamError, "CronName and CronSpec are required", nil)
 		return
@@ -200,7 +199,6 @@ func GetCrons(w http.ResponseWriter, r *http.Request) {
 	pageSize := utils.ParseInt(r.FormValue("page_size"))
 	name := r.FormValue("name")
 
-	// 1. 查询列表数据
 	cronTasks, err := db.GetCronsByPage(page, pageSize, name, "")
 	if err != nil {
 		logger.ErrorCtx(ctx, "get cron tasks error", "err", err)
@@ -208,7 +206,6 @@ func GetCrons(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 2. 查询总数
 	total, err := db.GetCronsCount(name)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get cron tasks count error", "err", err)

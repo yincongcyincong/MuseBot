@@ -62,7 +62,6 @@ type SenderInfo struct {
 	UserID   string `json:"user_id"`
 }
 
-// RawMessage 部分嵌套字段很多，以下是主要结构（可按需精简）
 type RawMessage struct {
 	ID             int64     `json:"id"`
 	MsgID          string    `json:"msgId"`
@@ -289,7 +288,6 @@ func (q *PersonalQQRobot) SendMsg(txt string, image []byte, video []byte, voice 
 	}
 	defer resp.Body.Close()
 
-	// 解析返回值
 	result := new(OneBotResult)
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		logger.ErrorCtx(q.Ctx, "send message failed", "err", err, "req", payload)
@@ -330,8 +328,6 @@ func (q *PersonalQQRobot) GetMessageContent() (bool, error) {
 			}
 		case "file":
 			if v.Data.Url == "" {
-				// onebot implementations differ; some only push file events
-				// without a downloadable url
 				continue
 			}
 			docContent, err := utils.DownloadFile(v.Data.Url)

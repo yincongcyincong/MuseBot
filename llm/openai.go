@@ -25,8 +25,6 @@ type OpenAIReq struct {
 }
 
 func (d *OpenAIReq) GetModel(l *LLM) {
-	// utility routing and failover rungs pin their model; the user config
-	// is bypassed entirely
 	if l.modelOverride != "" {
 		l.Model = l.modelOverride
 		return
@@ -127,7 +125,6 @@ func (d *OpenAIReq) complete(ctx context.Context, l *LLM) (string, bool, error) 
 	message := response.Choices[0].Message
 	calls := normalizeOpenAIToolCalls(message.ToolCalls)
 	if len(calls) == 0 {
-		// Some compatible models embed XML calls in content instead of returning native tool calls.
 		inline, remaining := parseXMLToolCalls(message.Content)
 		if len(inline) == 0 {
 			return message.Content, false, nil
@@ -219,7 +216,6 @@ func (d *OpenAIReq) appendToolResult(result LLMToolResult) {
 	})
 }
 
-// GenerateOpenAIImg generate image
 func GenerateOpenAIImg(ctx context.Context, prompt string, imageContent []byte) ([]byte, int, error) {
 	client := GetOpenAIClient(ctx, "img")
 
@@ -292,7 +288,6 @@ func GenerateOpenAIImg(ctx context.Context, prompt string, imageContent []byte) 
 func GenerateOpenAIText(ctx context.Context, audioContent []byte) (string, error) {
 
 	start := time.Now()
-	// whisper-1 retires on 2027-02-26; gpt-transcribe is the replacement
 	metrics.APIRequestCount.WithLabelValues(param.ModelGPTTranscribe).Inc()
 
 	client := GetOpenAIClient(ctx, "rec")
@@ -305,7 +300,6 @@ func GenerateOpenAIText(ctx context.Context, audioContent []byte) (string, error
 	}
 
 	resp, err := retryRequest(ctx, func() (openai.AudioResponse, error) {
-		// reset the reader so retries do not upload an empty body
 		req.Reader = bytes.NewReader(audioContent)
 		return client.CreateTranscription(ctx, req)
 	})
@@ -371,8 +365,6 @@ func OpenAITTS(ctx context.Context, content, encoding string) ([]byte, int, int,
 	return data, db.EstimateTokens(content), utils.PCMDuration(len(data), 24000, 1, 16), nil
 }
 
-// openaiEndpoints maps provider types to their OpenAI-compatible
-// credentials and base URL (empty baseURL = official OpenAI endpoint).
 var openaiEndpoints = map[string]struct {
 	token   func() string
 	baseURL string
@@ -401,8 +393,6 @@ func GetOpenAIClient(ctx context.Context, clientType string) *openai.Client {
 	return GetOpenAIClientForType(t)
 }
 
-// GetOpenAIClientForType builds a client for one provider type; unknown
-// types fall back to the official OpenAI endpoint with no token.
 func GetOpenAIClientForType(t string) *openai.Client {
 	httpClient := utils.GetLLMProxyClient()
 

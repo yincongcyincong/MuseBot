@@ -1,58 +1,48 @@
 name: MuseBot CI/CD Pipeline
 
-# 触发条件：在 push 和 pull request 时运行
 on:
   push:
     branches:
-      - main   # 主分支
+      - main
   pull_request:
     branches:
       - main
 
-# 最小权限：PR 上的检查只需要读代码
 permissions:
   contents: read
 
-# 同分支新提交到来时取消旧的运行，节省 CI 资源
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# 工作流程定义
 jobs:
   build:
-    runs-on: ubuntu-latest  # 指定运行环境
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # 检出代码
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # gopus (Discord 语音) 的 cgo 编译需要系统库
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libopus-dev
 
-      # 安装 Golang 环境
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.26  # 指定 Go 版本
+          go-version: 1.26
           cache: true
           cache-dependency-path: go.sum
 
-      # 下载依赖
       - name: Install Dependencies
         run: go mod download
 
-      # go.mod / go.sum 必须与代码保持一致，漏 tidy 的 PR 直接失败
       - name: Check go.mod tidiness
         run: |
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
-      # 格式检查：只报告不改动，存在未格式化文件即失败
       - name: Check Formatting
         run: |
           unformatted=$(gofmt -l .)
@@ -62,11 +52,9 @@ jobs:
             exit 1
           fi
 
-      # 静态检查
       - name: Vet
         run: go vet ./...
 
-      # 三份 i18n 文件必须是合法 JSON 且 key 集合一致
       - name: Check i18n parity
         run: |
           python3 - <<'EOF'
@@ -88,11 +76,9 @@ jobs:
           print(f"i18n parity ok ({len(keys['en'])} keys)")
           EOF
 
-      # 运行测试：-race 检测数据竞争，-count=1 绕过本地缓存
       - name: Run Tests
         run: go test -race -count=1 ./...
 
-      # 构建
       - name: Build
         run: |
           mkdir -p ./bin

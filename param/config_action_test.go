@@ -54,8 +54,6 @@ func TestParseConversationConfigPlanAcceptsQuotedCronID(t *testing.T) {
 	}
 }
 
-// an empty plan must be distinguishable from real failures so callers can
-// treat it like {"config":false} and fall back to normal chat
 func TestParseConversationConfigPlanEmptyActions(t *testing.T) {
 	for _, content := range []string{`{"actions":[]}`, `{}`, `{"actions":null}`} {
 		_, err := ParseConversationConfigPlan(content)
@@ -65,7 +63,6 @@ func TestParseConversationConfigPlanEmptyActions(t *testing.T) {
 	}
 }
 
-// models sometimes emit "op" instead of "operation"; accept it as an alias
 func TestParseConversationConfigPlanAcceptsOpAlias(t *testing.T) {
 	plan, err := ParseConversationConfigPlan(`{"actions":[{"type":"mcp","op":"sync"}]}`)
 	if err != nil {
@@ -75,7 +72,6 @@ func TestParseConversationConfigPlanAcceptsOpAlias(t *testing.T) {
 		t.Fatalf("operation = %q, want sync", plan.Actions[0].Operation)
 	}
 
-	// explicit "operation" still wins over the alias
 	plan, err = ParseConversationConfigPlan(`{"actions":[{"type":"config","op":"get","operation":"list"}]}`)
 	if err != nil {
 		t.Fatal(err)

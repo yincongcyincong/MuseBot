@@ -17,9 +17,6 @@ const (
 	webSearchPrimaryTimeout  = 10 * time.Second
 	webSearchFallbackTimeout = 30 * time.Second
 
-	// webSearchUserAgent mimics a regular desktop browser. DuckDuckGo and Bing
-	// both answer obvious bot user agents with a bot-check page or with
-	// irrelevant ad-heavy results, which made the built-in search unusable.
 	webSearchUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
@@ -29,8 +26,6 @@ var (
 	bingResult        = regexp.MustCompile(`(?is)<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>(.*?)</a>`)
 	bingWebSearchNote = regexp.MustCompile(`(?is)<p[^>]+class=["'][^"']*b_lineclamp[^"']*["'][^>]*>(.*?)</p>`)
 
-	// duckDuckGoBotCheckReg matches DuckDuckGo's anti-bot page. It contains no
-	// results, so parsing it silently produced an empty and useless response.
 	duckDuckGoBotCheckReg = regexp.MustCompile(`(?i)anomaly-modal|unusual (?:traffic|activity)`)
 )
 
@@ -64,8 +59,6 @@ func duckDuckGoWebSearch(ctx context.Context, query string) (string, error) {
 		return "", err
 	}
 	defer response.Body.Close()
-	// DuckDuckGo answers blocked clients with 202 plus a bot-check page. Treat it
-	// as a failure so the caller falls back instead of parsing an empty page.
 	if response.StatusCode == http.StatusAccepted {
 		return "", fmt.Errorf("web search returned HTTP %d (bot check)", response.StatusCode)
 	}

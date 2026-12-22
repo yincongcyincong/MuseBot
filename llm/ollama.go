@@ -138,9 +138,6 @@ func normalizeDeepseekToolCalls(calls []deepseek.ToolCall) []LLMToolCall {
 	toolCalls := make([]LLMToolCall, 0, len(calls))
 	for _, call := range calls {
 		toolCalls = append(toolCalls, LLMToolCall{
-			// stream deltas carry the fragment index; complete calls leave it
-			// zero, which observe() never uses for routing (name-bearing
-			// fragments always start a new slot)
 			Index:     call.Index,
 			ID:        call.ID,
 			Name:      call.Function.Name,
@@ -214,8 +211,6 @@ func GetDeepseekClient(ctx context.Context) *deepseek.Client {
 
 	if txtType == param.Ollama {
 		client.Path = "api/chat"
-		// an explicit ollama url beats the global custom url; localhost is
-		// the fallback when neither is configured
 		if conf.BaseConfInfo.OllamaUrl != "" {
 			client.BaseURL = conf.BaseConfInfo.OllamaUrl
 		} else if conf.BaseConfInfo.CustomUrl != "" {
@@ -255,8 +250,6 @@ func requestDeepseek(ctx context.Context, c *deepseek.Client, request *deepseek.
 		return nil, fmt.Errorf("error sending request: %w", err)
 	}
 	if resp.StatusCode >= 400 {
-		// read and close the body so the connection is not leaked; the body
-		// usually carries the provider's error message
 		defer resp.Body.Close()
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		if readErr != nil {

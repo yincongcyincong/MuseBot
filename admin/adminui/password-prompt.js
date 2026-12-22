@@ -1,20 +1,16 @@
-// Change-password prompt for accounts still using the default admin/admin
-// password. Self-contained plain JS overlay shipped from public/ and injected
-// via a script tag in index.html. The prompt can be dismissed ("稍后再说") and
-// stays dismissed for the rest of the browser session (sessionStorage flag).
 (function () {
   'use strict';
 
   var DISMISS_KEY = 'musebot_default_pwd_dismissed';
   var POLL_INTERVAL_MS = 1500;
   var SLOW_POLL_INTERVAL_MS = 5000;
-  var FAST_POLLS = 20;   // ~30s at 1.5s, then back off while waiting for login
-  var MAX_ERRORS = 60;   // stop after repeated network failures (server down)
+  var FAST_POLLS = 20;
+  var MAX_ERRORS = 60;
 
   function dismissed() {
     try {
       return sessionStorage.getItem(DISMISS_KEY) === '1';
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -22,8 +18,8 @@
   function markDismissed() {
     try {
       sessionStorage.setItem(DISMISS_KEY, '1');
-    } catch (e) {
-      /* private mode etc. */
+    } catch {
+      return;
     }
   }
 
@@ -133,11 +129,6 @@
     pwd.focus();
   }
 
-  // Poll /user/me until the user is logged in, then show the prompt once if
-  // they still carry the default password. "Not logged in" never stops the
-  // poll — the user may sit on the login form for minutes — but the interval
-  // backs off to 5s after the first FAST_POLLS attempts. Only network errors
-  // consume a budget, so a down backend eventually ends the polling.
   function poll(fastRemaining, errorBudget) {
     if (dismissed()) return;
     var next = function (nextFast) {
@@ -146,7 +137,6 @@
     };
     fetchJSON('/user/me').then(function (res) {
       if (!res || res.code !== 0) {
-        // not logged in yet (login page) — keep waiting for as long as needed
         next(fastRemaining - 1);
         return;
       }
@@ -154,7 +144,6 @@
       if (data.is_default_password && !dismissed()) {
         openModal(data.user_id);
       }
-      // logged in without the default password: done, stop polling
     }).catch(function () {
       if (errorBudget > 0) next(fastRemaining - 1);
     });

@@ -67,7 +67,6 @@ var (
 func InitTable() {
 	var err error
 	if _, err = os.Stat(botUtils.GetAbsPath("data")); os.IsNotExist(err) {
-		// if dir don't exist, create it.
 		err := os.MkdirAll(botUtils.GetAbsPath("data"), 0755)
 		if err != nil {
 			logger.Fatal("create direction fail:", "err", err)
@@ -81,7 +80,6 @@ func InitTable() {
 		logger.Fatal(err.Error())
 	}
 
-	// init table
 	switch conf.BaseConfInfo.DBType {
 	case "sqlite3":
 		err = initializeSqlite3Table(DB, "admin_users")
@@ -89,7 +87,6 @@ func InitTable() {
 			logger.Fatal("create sqlite table fail", "err", err)
 		}
 	case "mysql":
-		// 检查并创建表
 		if err := initializeMysqlTable(DB, "admin_users", mysqlCreateUsersSQL); err != nil {
 			logger.Fatal("create mysql table fail", "err", err)
 		}
@@ -111,19 +108,12 @@ func InitTable() {
 	logger.Info("db initialize successfully")
 }
 
-// Default bot row seeded when the bot table is empty. The address matches the
-// bot binary's own -http_host flag default (:36060) and the command matches
-// the admin UI's add-bot default, so a fresh admin install has a manageable
-// local bot without manual setup.
 const (
 	defaultBotAddress = "http://127.0.0.1:36060"
 	defaultBotName    = "MuseBot"
 	defaultBotCommand = "-bot_name=MuseBot\n-http_host=127.0.0.1:36060"
 )
 
-// ensureDefaultBot inserts the local default bot when no (undeleted) bot row
-// exists. Idempotent: any existing bot, including a re-created one, keeps the
-// seeder silent.
 func ensureDefaultBot() error {
 	var count int
 	err := DB.QueryRow(`SELECT COUNT(*) FROM bot WHERE is_deleted = 0`).Scan(&count)
@@ -144,11 +134,6 @@ func ensureDefaultBot() error {
 	return nil
 }
 
-// ensureAdminUser creates the initial admin account with the well-known
-// default password admin/admin when the users table is empty. The admin UI
-// prompts for a password change after login, so the default is meant to be
-// short-lived. Legacy unsalted MD5 hashes upgrade transparently on the next
-// successful login (see VerifyPassword).
 func ensureAdminUser() error {
 	var count int
 	err := DB.QueryRow(`SELECT COUNT(*) FROM admin_users`).Scan(&count)
@@ -196,9 +181,7 @@ func initializeMysqlTable(db *sql.DB, tableName string, createSQL string) error 
 	return nil
 }
 
-// initializeSqlite3Table check table exist or not.
 func initializeSqlite3Table(db *sql.DB, tableName string) error {
-	// check table exist or not
 	query := `SELECT name FROM sqlite_master WHERE type='table' AND name=?;`
 	var name string
 	err := db.QueryRow(query, tableName).Scan(&name)

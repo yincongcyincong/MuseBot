@@ -19,8 +19,6 @@ type RagFile struct {
 	Content  string `json:"content"`
 }
 
-// The API handles flat filenames. Root confines filesystem resolution even
-// if a symlink inside the knowledge directory changes during the operation.
 func validRagFileName(name string) bool {
 	return filepath.IsLocal(name) && !strings.ContainsAny(name, "/\\:\x00") && name != "." && name != ".."
 }

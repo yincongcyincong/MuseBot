@@ -23,7 +23,6 @@ func TestParseDocumentUnknownExtFallsBackToText(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Contains(t, text, "new line")
 
-	// no extension at all
 	text, err = ParseDocument("Makefile", strings.NewReader("all: build\n"))
 	assert.NoError(t, err)
 	assert.Contains(t, text, "all: build")

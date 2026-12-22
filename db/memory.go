@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// Memory is one durable fact about a user (preference, ongoing project,
-// constraint) distilled out of the chat history and injected into future
-// conversations' system context.
 type Memory struct {
 	ID         int64  `json:"id"`
 	UserId     string `json:"user_id"`
@@ -15,7 +12,6 @@ type Memory struct {
 	CreateTime int64  `json:"create_time"`
 }
 
-// GetMemories returns the user's active memories, oldest first.
 func GetMemories(userId string) []Memory {
 	if DB == nil {
 		return nil
@@ -39,9 +35,6 @@ func GetMemories(userId string) []Memory {
 	return memories
 }
 
-// ReplaceMemories swaps the user's memory set in one go: old rows are
-// soft-deleted, then the new list inserted. The consolidation LLM owns the
-// merge logic, so here everything is just written as given.
 func ReplaceMemories(ctx context.Context, userId string, contents []string) error {
 	if DB == nil {
 		return nil

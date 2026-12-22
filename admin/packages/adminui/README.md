@@ -1,12 +1,29 @@
-# React + Vite
+# MuseBot Admin UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[Admin guide](../../../static/doc/admin.md) · [管理平台使用说明](../../../static/doc/admin_ZH.md) · [Documentation](../../../static/doc/README.md)
 
-Currently, two official plugins are available:
+The Go admin service embeds [admin/adminui](../../adminui) at build time. Edit the React application here. The [router](src/router/index.jsx) maps pages to routes, [UserContext](src/context/UserContext.jsx) tracks the session, and [public/password-prompt.js](public/password-prompt.js) handles the initial password prompt.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Local development
 
-## Expanding the ESLint configuration
+Run these commands in `admin/packages/adminui` with Node.js and npm.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```sh
+npm ci
+npm run dev
+```
+
+Vite serves the frontend. The app calls relative paths under `/user/` and `/bot/`. For a full login test, serve the UI and API from the same origin using MuseBotAdmin.
+
+## Build and verify
+
+- `npm run lint` checks JavaScript and JSX.
+- `npm run build` writes a production build to `dist/`. Use `npm run preview` to inspect it.
+- `make build` rebuilds the UI and replaces the files in `admin/adminui/`. Review the changes before committing.
+
+After updating the embedded files, rebuild the Go service from the repository root.
+
+```sh
+go build -o MuseBotAdmin ./admin
+go test ./admin/...
+```

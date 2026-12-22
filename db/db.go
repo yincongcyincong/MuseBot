@@ -129,7 +129,6 @@ var (
 	}
 
 	mysqlInitializeSQLs = []string{
-		// 1. users 表 (嵌入索引)
 		`
        CREATE TABLE IF NOT EXISTS users (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -145,7 +144,6 @@ var (
            INDEX idx_users_user_id (user_id)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 2. records 表 (嵌入索引)
 		`
        CREATE TABLE IF NOT EXISTS records (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -166,7 +164,6 @@ var (
            INDEX idx_records_create_time (create_time)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 3. rag_files 表 (无额外索引，仅PRIMARY KEY)
 		`CREATE TABLE IF NOT EXISTS rag_files (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
           file_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -178,7 +175,6 @@ var (
           from_bot VARCHAR(255) NOT NULL DEFAULT ''
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 4. cron 表 (无额外索引，仅PRIMARY KEY)
 		`CREATE TABLE IF NOT EXISTS cron (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
           cron_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -197,7 +193,6 @@ var (
     	  create_by VARCHAR(255) NOT NULL DEFAULT ''
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 5. memories 表 (长期记忆,嵌入索引)
 		`CREATE TABLE IF NOT EXISTS memories (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
           user_id varchar(100) NOT NULL DEFAULT '0',
@@ -208,7 +203,6 @@ var (
           INDEX idx_memories_user_id (user_id)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 6. webhooks 表 (事件触发自动化,token 哈希唯一索引)
 		`CREATE TABLE IF NOT EXISTS webhooks (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
           webhook_name VARCHAR(255) NOT NULL DEFAULT '',
@@ -229,7 +223,6 @@ var (
           UNIQUE INDEX idx_webhooks_token_hash (token_hash)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 	`,
-		// 7. task_runs 表 (/task 执行过程快照,终态一次性写入)
 		`CREATE TABLE IF NOT EXISTS task_runs (
           id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
           run_id VARCHAR(64) NOT NULL,
@@ -264,7 +257,6 @@ type DailyStat struct {
 func InitTable() {
 	var err error
 	if _, err = os.Stat(botUtils.GetAbsPath("data")); os.IsNotExist(err) {
-		// if dir don't exist, create it.
 		err := os.MkdirAll(botUtils.GetAbsPath("data"), 0755)
 		if err != nil {
 			logger.Fatal("create direction fail:", "err", err)
@@ -278,7 +270,6 @@ func InitTable() {
 		logger.Fatal(err.Error())
 	}
 
-	// init table
 	switch conf.BaseConfInfo.DBType {
 	case "sqlite3":
 		err = initializeSqlite3Table(DB)
@@ -309,7 +300,6 @@ func initializeMySQLTables(db *sql.DB) error {
 	return nil
 }
 
-// initializeSqlite3Table check table exist or not.
 func initializeSqlite3Table(db *sql.DB) error {
 	for tableName, createSQL := range sqlite3TableSQLs {
 		_, err := db.Exec(createSQL)

@@ -1,37 +1,52 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-// 定义用于 localStorage 存储 botId 的键
 const CACHE_BOT_ID_KEY = "lastSelectedBotId";
 
 function BotSelector({ value, onChange }) {
     const [bots, setBots] = useState([]);
-    const [filteredBots, setFilteredBots] = useState([]);
     const [searchText, setSearchText] = useState("");
-    const [selectedBot, setSelectedBot] = useState(null);
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const wrapperRef = useRef(null);
 
     const { t } = useTranslation();
 
+    const selectedId = value?.id ?? value;
+    const selectedBot = bots.find(bot => bot.id === selectedId);
+    const lower = searchText.toLowerCase();
+    const filteredBots = lower ? bots.filter(bot =>
+        bot.name?.toLowerCase().includes(lower) || bot.address?.toLowerCase().includes(lower)
+    ) : bots;
+
     useEffect(() => {
+        const controller = new AbortController();
+
+        async function fetchBots() {
+            try {
+                const res = await fetch("/bot/online", { signal: controller.signal });
+                const data = await res.json();
+                if (controller.signal.aborted) return;
+                const online = data.data || [];
+                setBots(online);
+                if (!online.length) localStorage.removeItem(CACHE_BOT_ID_KEY);
+            } catch (err) {
+                if (controller.signal.aborted) return;
+                console.error("Failed to fetch bots:", err);
+                localStorage.removeItem(CACHE_BOT_ID_KEY);
+            }
+        }
+
         fetchBots();
+        return () => controller.abort();
     }, []);
 
     useEffect(() => {
-        const lower = searchText.toLowerCase();
-        if (lower === "") {
-            setFilteredBots(bots); // 空搜索显示全部
-        } else {
-            setFilteredBots(
-                bots.filter(
-                    (bot) =>
-                        bot.name.toLowerCase().includes(lower) ||
-                        bot.address.toLowerCase().includes(lower)
-                )
-            );
-        }
-    }, [searchText, bots]);
+        if (selectedBot || !bots.length) return;
+        const cachedId = localStorage.getItem(CACHE_BOT_ID_KEY);
+        const cachedBot = bots.find(bot => String(bot.id) === cachedId);
+        if (cachedId && !cachedBot) localStorage.removeItem(CACHE_BOT_ID_KEY);
+        onChange(cachedBot ?? bots[0]);
+    }, [bots, selectedBot, onChange]);
 
     useEffect(() => {
         function handleClickOutside(event) {
@@ -43,70 +58,12 @@ function BotSelector({ value, onChange }) {
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
-    const fetchBots = async () => {
-        try {
-            const res = await fetch("/bot/online");
-            const data = await res.json();
-
-            if (data.data && data.data.length > 0) {
-                const fetchedBots = data.data;
-                setBots(fetchedBots);
-                setFilteredBots(fetchedBots);
-
-                // --- ⭐️ 核心修改逻辑：优先 value，value 为空时才走缓存 ---
-                let defaultBot = null;
-
-                // 1. 优先使用传入的 value prop (如果 value 是 bot object 且存在于列表中)
-                if (value && value.id) {
-                    const botFromValue = fetchedBots.find(bot => bot.id === value.id);
-                    if (botFromValue) {
-                        defaultBot = botFromValue;
-                    }
-                }
-
-                // 2. 只有当 value 为空或无效时，才检查缓存
-                if (!defaultBot) {
-                    const cachedBotId = localStorage.getItem(CACHE_BOT_ID_KEY);
-                    if (cachedBotId) {
-                        const botFromCache = fetchedBots.find(bot => String(bot.id) === cachedBotId);
-                        if (botFromCache) {
-                            defaultBot = botFromCache; // 缓存命中
-                        } else {
-                            // 缓存失效或 bot 已下线，清理缓存
-                            localStorage.removeItem(CACHE_BOT_ID_KEY);
-                        }
-                    }
-                }
-
-                // 3. 最后的 fallback：列表中的第一个 bot
-                if (!defaultBot) {
-                    defaultBot = fetchedBots[0];
-                }
-                // --- ⭐️ 结束核心修改逻辑 ---
-
-                setSelectedBot(defaultBot);
-                setSearchText("");
-                onChange(defaultBot); // 触发父组件的 onChange
-            } else {
-                // 如果没有获取到 bot 列表，清除缓存
-                localStorage.removeItem(CACHE_BOT_ID_KEY);
-            }
-        } catch (err) {
-            console.error("Failed to fetch bots:", err);
-            // 失败时也清除缓存
-            localStorage.removeItem(CACHE_BOT_ID_KEY);
-        }
-    };
-
     const handleSelectBot = (bot) => {
-        // --- 存储 botId 到缓存 (保持) ---
         localStorage.setItem(CACHE_BOT_ID_KEY, String(bot.id));
-        // --- 结束存储 ---
 
-        setSelectedBot(bot);
         setSearchText("");
         setDropdownOpen(false);
-        onChange(bot); // 触发父组件的 onChange
+        onChange(bot);
     };
 
     return (
@@ -114,7 +71,6 @@ function BotSelector({ value, onChange }) {
             <label className="block font-medium text-gray-700 mb-1">{t("bot_choose")}:</label>
             <input
                 type="text"
-                // 使用 selectedBot 来显示当前值
                 value={searchText || (selectedBot?.name || selectedBot?.address || "")}
                 onChange={(e) => {
                     setSearchText(e.target.value);

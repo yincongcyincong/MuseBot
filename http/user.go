@@ -34,7 +34,6 @@ func AddUserToken(w http.ResponseWriter, r *http.Request) {
 
 func GetUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// 解析参数
 	if !parseForm(w, r) {
 		return
 	}
@@ -56,7 +55,6 @@ func GetUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 返回结果
 	result := map[string]interface{}{
 		"list":  users,
 		"total": total,
@@ -67,7 +65,6 @@ func GetUsers(w http.ResponseWriter, r *http.Request) {
 
 func GetRecords(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// 获取参数
 	query := r.URL.Query()
 	page := utils.ParseInt(query.Get("page"))
 	pageSize := utils.ParseInt(query.Get("page_size"))
@@ -86,7 +83,6 @@ func GetRecords(w http.ResponseWriter, r *http.Request) {
 		pageSize = 10
 	}
 
-	// 查询总数和数据
 	total, err := db.GetRecordCount(userId, isDeleted, recordTypeStr)
 	if err != nil {
 		logger.ErrorCtx(ctx, "get record count error", "err", err)
@@ -101,8 +97,6 @@ func GetRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// media is stored as local file paths since the media-storage refactor;
-	// inline it back as data URIs so the admin ui keeps rendering history
 	for i := range list {
 		list[i].Answer = mediaPathToDataURI(list[i].Answer)
 		list[i].Content = mediaPathToDataURI(list[i].Content)
@@ -116,10 +110,6 @@ func GetRecords(w http.ResponseWriter, r *http.Request) {
 	utils.Success(ctx, w, r, result)
 }
 
-// mediaPathToDataURI inlines a stored media file path as a data URI for the
-// admin ui. Non-media values (legacy base64 rows, plain text answers) are
-// returned unchanged; unreadable files fall back to the raw path so a
-// cleaned-up file never breaks the whole record list.
 func mediaPathToDataURI(p string) string {
 	if !utils.IsMediaPath(p) {
 		return p
@@ -132,7 +122,6 @@ func mediaPathToDataURI(p string) string {
 
 	mimeType := getMimeType(p)
 	if mimeType == "application/octet-stream" {
-		// keep the legacy guess: unknown media in records is mostly images
 		mimeType = "image/png"
 	}
 	return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(data)

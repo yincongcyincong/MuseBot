@@ -47,7 +47,9 @@
 * `/clear`：清除当前聊天上下文（重置对话）
 <img width="400" alt="image" src="https://github.com/user-attachments/assets/ebba556f-267a-4052-a3a3-3eab019eb4f4" />
 
-* `/talk`：与 LLM 实时语音对话（Discord 语音频道），详见下方[语音对话](#-语音对话-talk)章节。
+* `/talk`：与 LLM 实时语音对话（Discord 语音频道），详见下方[语音对话](#voice-chat)章节。
+
+<a id="voice-chat"></a>
 
 ### 🎙 语音对话（`/talk`）
 

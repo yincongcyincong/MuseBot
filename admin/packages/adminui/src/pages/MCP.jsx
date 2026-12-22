@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useListRefresh } from "../hooks/useListRefresh.js";
 import Toast from "../components/Toast";
 import Modal from "../components/Modal";
 import BotSelector from "../components/BotSelector";
@@ -27,11 +28,11 @@ function BotMcpListPage() {
     const { t } = useTranslation();
 
     const handleSyncClick = () => {
-        setConfirmSyncVisible(true); // 显示弹窗
+        setConfirmSyncVisible(true);
     };
 
     const cancelSync = () => {
-        setConfirmSyncVisible(false); // 取消
+        setConfirmSyncVisible(false);
     };
 
     const confirmSync = async () => {
@@ -44,7 +45,7 @@ function BotMcpListPage() {
             showToast("Service synced", "success");
             setConfirmSyncVisible(false);
             await fetchMcpServices();
-        } catch (error) {
+        } catch (err) {
             showToast("Request error: " + err.message);
         }
     };
@@ -59,24 +60,22 @@ function BotMcpListPage() {
         return normalizedConfig;
     };
 
-    useEffect(() => {
-        if (botId !== null) {
-            fetchMcpServices();
-        }
-    }, [botId]);
-
-    const fetchMcpServices = async () => {
+    const fetchMcpServices = useCallback(async (signal) => {
         try {
-            const res = await fetch(`/bot/mcp/get?id=${botId}`);
+            const res = await fetch(`/bot/mcp/get?id=${botId}`, { signal });
             const data = await res.json();
+            if (signal?.aborted) return;
             if (data.code !== 0) return showToast(data.message || "Failed to fetch services");
             const mcpObj = data.data.mcpServers || {};
             const entries = Object.entries(mcpObj).map(([name, config]) => ({ name, config }));
             setMcpServices(entries);
         } catch (err) {
+            if (signal?.aborted) return;
             showToast("Request error: " + err.message);
         }
-    };
+    }, [botId]);
+
+    useListRefresh(botId === null ? null : fetchMcpServices);
 
     const handlePrepareClick = async () => {
         try {
@@ -175,7 +174,6 @@ function BotMcpListPage() {
         setConfirmVisible(false);
     };
 
-    // 确认删除
     const confirmDelete = async () => {
         if (!MCPToDelete) return;
         try {

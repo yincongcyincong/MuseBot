@@ -15,7 +15,6 @@ func TestInsertAndGetUser(t *testing.T) {
 	userId := "123456789"
 	mode := `{"txt_type":"gemini","txt_model":"gemini-2.0-flash","img_type":"gemini","img_model":"gemini-2.0-flash-preview-image-generation","video_type":"gemini","video_model":"veo-2.0-generate-001"}`
 
-	// 插入用户
 	id, err := InsertUser(userId, mode)
 	if err != nil {
 		t.Fatalf("InsertUser failed: %v", err)
@@ -24,7 +23,6 @@ func TestInsertAndGetUser(t *testing.T) {
 		t.Fatalf("expected non-zero ID")
 	}
 
-	// 获取用户
 	user, err := GetUserByID(userId)
 	if err != nil {
 		t.Fatalf("GetUserByID failed: %v", err)
@@ -73,17 +71,12 @@ func TestSyncUserTxtConfig(t *testing.T) {
 	conf.BaseConfInfo.DeepseekToken = "sk-test"
 	defer func() { conf.BaseConfInfo.DeepseekToken = "" }()
 
-	// non-json config rows must not abort the sync
 	_, err := InsertUser("sync-user-bad", "default")
 	assert.NoError(t, err)
 
-	// stored type no longer has a token: falls back to the configured type
-	// and its default model
 	_, err = InsertUser("sync-user-1", `{"txt_type":"openai","txt_model":"deepseek-chat"}`)
 	assert.NoError(t, err)
 
-	// stored type still has a token: untouched, even with a model natively
-	// belonging to another provider (relay setups)
 	_, err = InsertUser("sync-user-2", `{"txt_type":"deepseek","txt_model":"gpt-3.5-turbo"}`)
 	assert.NoError(t, err)
 

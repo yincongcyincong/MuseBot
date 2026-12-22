@@ -7,12 +7,11 @@ import (
 	"github.com/yincongcyincong/MuseBot/conf"
 )
 
-// Cron 对应数据库中的 cron 表
 type Cron struct {
 	ID         int64  `json:"id"`
 	CronName   string `json:"cron_name"`
 	Type       string `json:"type"`
-	CronSpec   string `json:"cron"` // 修正为 CronSpec，以避免与 Go 的关键字冲突
+	CronSpec   string `json:"cron"`
 	TargetID   string `json:"target_id"`
 	GroupID    string `json:"group_id"`
 	Command    string `json:"command"`
@@ -21,14 +20,11 @@ type Cron struct {
 	UpdateTime int64  `json:"update_time"`
 	IsDeleted  int    `json:"is_deleted"`
 	FromBot    string `json:"from_bot"`
-	Status     int    `json:"status"`      // 0:disable 1:enable
-	CronJobId  int64  `json:"cron_job_id"` // 定时任务在调度器中的 ID
+	Status     int    `json:"status"`
+	CronJobId  int64  `json:"cron_job_id"`
 	CreateBy   string `json:"create_by"`
 }
 
-// --- ➕ 增加 (Create/Insert) ---
-
-// InsertCron 插入一条新的定时任务记录，默认状态为 1 (启用)，CronJobId 为 0
 func InsertCron(cronName, cronSpec, targetID, groupID, command, prompt, t, createBy string) (int64, error) {
 	insertSQL := `INSERT INTO cron (cron_name, cron, target_id, group_id, command, prompt, create_time, update_time, is_deleted, from_bot, status,
                   cron_job_id, type, create_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -45,8 +41,8 @@ func InsertCron(cronName, cronSpec, targetID, groupID, command, prompt, t, creat
 		now,
 		0,
 		conf.BaseConfInfo.BotName,
-		1, // 默认 status 为 1 (启用)
-		0, // 默认 cron_job_id 为 0
+		1,
+		0,
 		t,
 		createBy,
 	)
@@ -54,7 +50,6 @@ func InsertCron(cronName, cronSpec, targetID, groupID, command, prompt, t, creat
 		return 0, fmt.Errorf("insert cron error: %w", err)
 	}
 
-	// 获取最后插入的ID
 	id, err := result.LastInsertId()
 	if err != nil {
 		return 0, fmt.Errorf("get last insert id error: %w", err)
@@ -101,7 +96,6 @@ func GetActiveCrons() ([]*Cron, error) {
 		crons = append(crons, &c)
 	}
 
-	// 检查 rows.Err()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows iteration error: %w", err)
 	}
@@ -123,7 +117,6 @@ func GetCronsByPage(page, pageSize int, name string, userId string) ([]Cron, err
 	)
 
 	if name != "" {
-		// 模糊匹配 cron_name
 		whereSQL += " AND cron_name LIKE ?"
 		args = append(args, "%"+name+"%")
 	}
@@ -133,7 +126,6 @@ func GetCronsByPage(page, pageSize int, name string, userId string) ([]Cron, err
 		args = append(args, userId)
 	}
 
-	// 查询数据，使用了 cronSelectFields
 	listSQL := fmt.Sprintf(`
        SELECT %s
        FROM cron %s
@@ -209,7 +201,6 @@ func UpdateCron(id int64, cronName, cronSpec, targetID, groupID, command, prompt
 	return err
 }
 
-// UpdateCronStatus 更新定时任务的状态 (0:禁用, 1:启用)
 func UpdateCronStatus(id int64, status int) error {
 	updateSQL := `
         UPDATE cron
@@ -225,7 +216,6 @@ func UpdateCronStatus(id int64, status int) error {
 	return err
 }
 
-// UpdateCronJobId 更新定时任务在调度器中的 Job ID
 func UpdateCronJobId(id int64, cronJobID int) error {
 	updateSQL := `
         UPDATE cron
@@ -241,7 +231,6 @@ func UpdateCronJobId(id int64, cronJobID int) error {
 	return err
 }
 
-// DeleteCronByID 对定时任务进行软删除（将 is_deleted 设为 1）
 func DeleteCronByID(id int64) error {
 	deleteSQL := `UPDATE cron SET is_deleted = 1, update_time = ? WHERE id = ? AND from_bot = ?`
 

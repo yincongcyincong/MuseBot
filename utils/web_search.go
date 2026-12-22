@@ -6,7 +6,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/websearch"
 )
 
-// Compatibility aliases for callers using the original utils API.
 type WebSearchResult = websearch.Result
 type WebSearchResponse = websearch.Response
 type WebSearchSession = websearch.Session

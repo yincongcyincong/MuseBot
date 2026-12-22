@@ -10,15 +10,12 @@ import (
 	"github.com/yincongcyincong/MuseBot/metrics"
 )
 
-// TestNewPProfServer checks that the server is created with the correct address.
 func TestNewPProfServer(t *testing.T) {
-	// Case: with custom port
 	server := NewHTTPServer(":12345")
 	if server.Addr != ":12345" {
 		t.Errorf("Expected address :12345, got %s", server.Addr)
 	}
 
-	// Case: with empty string (should fallback to :36060)
 	server = NewHTTPServer("")
 	if server.Addr != ":36060" {
 		t.Errorf("Expected default address :36060, got %s", server.Addr)

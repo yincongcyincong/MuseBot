@@ -1,47 +1,36 @@
-# Telegram DeepSeek Bot Management Platform
+# MuseBot Admin
 
-This platform is designed to manage your Telegram DeepSeek Bot. It integrates various Large Language Models (LLMs),
-provides context-aware responses, and supports multiple models for diverse interactions.
+[Documentation](README.md) · [Secure deployment](../../README.md#secure-deployment) · [Frontend development](../../admin/packages/adminui/README.md)
 
------
+Use MuseBot Admin to manage bot instances, users, model settings and tasks. The Docker image already runs the admin service. For standalone deployments, restrict access with a firewall before startup. The service listens on all interfaces on port `18080` by default. `ADMIN_PORT` changes only the port number.
 
-## Running the Platform and Parameters
+## Standalone setup
 
-To start the management platform, execute the following command:
+Build and run from the repository root. Release archives already include `MuseBotAdmin`.
 
-```bash
-./admin -db_type=sqlite3 -db_conf=./data/muse_bot_admin.db
+```sh
+go build -o MuseBotAdmin ./admin
+./MuseBotAdmin
 ```
 
-### Command Parameters
+### Configuration
 
-| Variable Name    | Description                                                                                                                                | Default Value                                                      |
-|:-----------------|:-------------------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------|
-| **DB\_TYPE**     | Database type: `sqlite3` / `mysql`                                                                                                         | `sqlite3` / `mysql`                                                |
-| **DB\_CONF**     | Database configuration: `./data/muse_bot_admin.db` or `root:admin@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local` | `./data/muse_bot_admin.db`                                         |
-| **SESSION\_KEY** | Secret key used to sign session cookies. Set your own random value; when empty a random key is generated and persisted to `data/admin_session_key` (permission 0600) | auto-generated |
-| **ADMIN\_PORT**  | port for admin platform                                                                                                                    | `18080`                                                            |
+| Environment variable | Purpose | Default |
+|---|---|---|
+| `DB_TYPE` | Select SQLite or MySQL | `sqlite3` |
+| `DB_CONF` | Admin database path or MySQL connection string | `data/muse_bot_admin.db` next to the executable |
+| `SESSION_KEY` | Session signing key. Keep it stable across restarts. | Generated and saved to `data/admin_session_key` |
+| `SESSION_SECURE` | Set to `true` when serving the console over HTTPS so browsers send the session cookie only over HTTPS | `false` |
+| `ADMIN_PORT` | Admin HTTP port | `18080` |
+| `CHECK_BOT_SEC` | Health check interval in seconds | `10` |
 
------
+## First login
 
-## Getting Started
+Open [MuseBot Admin](http://127.0.0.1:18080) on the host. For a new database, the username and password are both `admin`. Set a strong, unique password immediately. For remote access, follow the [SSH tunnel instructions](../../README.md#secure-deployment).
 
-### Login
+![Admin sign-in page](https://github.com/user-attachments/assets/f6bf8ae6-4c0e-44d9-9115-7e744fc20dc3)
 
-Access the management platform's login page.
-![image](https://github.com/user-attachments/assets/f6bf8ae6-4c0e-44d9-9115-7e744fc20dc3)
-
-### Initial Account
-
-On first launch the default account `admin` / `admin` is created. After login
-the admin UI shows a change-password prompt: change it right away, or click
-"Later" to skip (the prompt stays dismissed for the rest of that browser
-session).
-
-> The default password is publicly known — change it soon. Once changed, the
-> prompt no longer appears.
-
-Notes for upgrades from older versions:
+### Upgrading
 
 * Passwords are now stored as bcrypt hashes. Old unsalted MD5 passwords still
   work and are transparently re-hashed on your next successful login.
@@ -74,34 +63,33 @@ On this page, you can add new administrator accounts and grant them platform man
 
 ![image](https://github.com/user-attachments/assets/518f9341-9e30-41b5-a71f-fff3e398ace0)
 
-Manage your configured Telegram bots.
+Manage your configured MuseBot instances.
 
 #### Add Bot
 
-Configure and add new Telegram bots on this page. For enhanced security, it's highly recommended to use **HTTP mutual
-authentication**.
-Start MuseBot in this way:
+Configure and add new MuseBot instances on this page. For enhanced security, it's highly recommended to use **mutual TLS**.
+Start the main service with your own certificates and private key. Replace the example paths with your local paths.
 
-```
+```sh
 ./MuseBot \
--telegram_bot_token=xxx \
--deepseek_token=sk-xxx \
--crt_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/server.crt
--ca_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/ca.crt
--key_file=/Users/yincong/go/src/github.com/yincongcyincong/MuseBot/admin/shell/certs/server.key
+  -telegram_bot_token=xxx \
+  -deepseek_token=sk-xxx \
+  -crt_file=/path/to/certs/server.crt \
+  -ca_file=/path/to/certs/ca.crt \
+  -key_file=/path/to/certs/server.key
 ```
 
-add configurations in admin page:
+Enter the connection settings in the admin console.
+
 ![image](https://github.com/user-attachments/assets/2a518841-abf6-4a31-b1b3-b26b258a5fab)
 
-can use this [file](https://github.com/yincongcyincong/MuseBot/blob/main/admin/shell/generate_cert.sh) to
-generate ca, key and crt.
+For local testing, run the [certificate generation script](../../admin/shell/generate_cert.sh) in a separate temporary directory.
 
 #### Bot Start Parameter
 
 ![image](https://github.com/user-attachments/assets/94c65d03-e097-479e-bf2a-f3d5aad431cc)
 
-Show all Parameters when starting the Telegram DeepSeek Bot.
+Show all Parameters when starting the MuseBot.
 
 #### Bot Config
 

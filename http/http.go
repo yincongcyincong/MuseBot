@@ -35,7 +35,6 @@ func InitHTTP() {
 	pprofServer.Start()
 }
 
-// NewHTTPServer create http server, listen 36060 port.
 func NewHTTPServer(addr string) *HTTPServer {
 	if addr == "" {
 		addr = ":36060"
@@ -45,7 +44,6 @@ func NewHTTPServer(addr string) *HTTPServer {
 	}
 }
 
-// Start pprof server
 func (p *HTTPServer) Start() {
 	go func() {
 		logger.Info("Starting pprof server on", "addr", p.Addr)
@@ -112,8 +110,6 @@ func newHTTPHandler() http.Handler {
 	mux.HandleFunc("/task/list", requireManagementAccess(GetTaskList))
 	mux.HandleFunc("/task/get", requireManagementAccess(GetTaskRun))
 
-	// webhook trigger: POST /webhook/{token}; the exact management routes
-	// below win over the /webhook/ prefix pattern in ServeMux
 	mux.HandleFunc("/webhook/", TriggerWebhook)
 	mux.HandleFunc("/webhook/create", requireManagementAccess(CreateWebhook))
 	mux.HandleFunc("/webhook/update", requireManagementAccess(UpdateWebhook))

@@ -22,18 +22,11 @@ import (
 )
 
 const (
-	// webhookPrefix is the public trigger path: POST /webhook/{token}
-	webhookPrefix = "/webhook/"
-	// webhookTokenLen is the hex length of the 32-byte random token
-	webhookTokenLen = 64
-	// webhookPromptMaxBytes caps the rendered prompt so a huge payload cannot
-	// be poured straight into the LLM context
+	webhookPrefix         = "/webhook/"
+	webhookTokenLen       = 64
 	webhookPromptMaxBytes = 8192
 )
 
-// webhookSources lists the payload adapters; P1 ships the generic JSON one.
-// Adding github/alertmanager later means adding a normalizer here plus the
-// source name validation below.
 var webhookSources = map[string]bool{
 	"generic": true,
 }
@@ -50,8 +43,6 @@ type WebhookRequest struct {
 	CreateBy       string `json:"create_by"`
 }
 
-// generateWebhookToken returns a fresh 32-byte hex token plus its SHA-256
-// hex hash; only the hash is persisted, the token is shown once at creation.
 func generateWebhookToken() (token, tokenHash string, err error) {
 	buf := make([]byte, 32)
 	if _, err = rand.Read(buf); err != nil {
@@ -74,8 +65,6 @@ func isHexString(s string) bool {
 	return err == nil
 }
 
-// renderWebhookPrompt runs the stored text/template over the parsed JSON
-// payload and truncates the result to a sane prompt size.
 func renderWebhookPrompt(tmpl string, payload map[string]any) (string, error) {
 	t, err := template.New("webhook").Parse(tmpl)
 	if err != nil {
@@ -86,16 +75,12 @@ func renderWebhookPrompt(tmpl string, payload map[string]any) (string, error) {
 		return "", fmt.Errorf("render template fail: %w", err)
 	}
 	rendered := strings.TrimSpace(buf.String())
-	// rune-safe truncation: cut then back off to a valid boundary
 	if len(rendered) > webhookPromptMaxBytes {
 		rendered = string([]rune(rendered)[:utf8.RuneCountInString(rendered[:webhookPromptMaxBytes])])
 	}
 	return rendered, nil
 }
 
-// writeWebhookStatus answers the trigger endpoint with a real HTTP status
-// code (senders such as GitHub only retry on non-2xx), bypassing
-// utils.Success/Failure which always write 200.
 func writeWebhookStatus(w http.ResponseWriter, statusCode int, code int, message string) {
 	resp := map[string]any{"code": code, "message": message}
 	w.Header().Set("Content-Type", "application/json")
@@ -103,9 +88,6 @@ func writeWebhookStatus(w http.ResponseWriter, statusCode int, code int, message
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// TriggerWebhook receives POST /webhook/{token}: look the webhook up by the
-// token hash, render its prompt template over the JSON payload, acknowledge
-// immediately, and execute asynchronously.
 func TriggerWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if r.Method != http.MethodPost {
@@ -118,7 +100,6 @@ func TriggerWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token := strings.TrimPrefix(r.URL.Path, webhookPrefix)
-	// a bad token is indistinguishable from a missing webhook: plain 404
 	if len(token) != webhookTokenLen || !isHexString(token) {
 		writeWebhookStatus(w, http.StatusNotFound, param.CodeParamError, "not found")
 		return
@@ -223,7 +204,6 @@ func CreateWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// the token is returned exactly once; the database keeps only its hash
 	utils.Success(ctx, w, r, map[string]string{
 		"id":       fmt.Sprintf("%d", id),
 		"url_path": webhookPrefix + token,

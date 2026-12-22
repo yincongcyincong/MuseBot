@@ -9,9 +9,6 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
-// a rejected action must surface as a real tool error (carrying the ❌ detail),
-// not as success content: the task executor's step-failure accounting only
-// counts errors, so swallowing them here would let the next plan step run
 func TestExecuteTaskConfigToolSurfacesActionFailure(t *testing.T) {
 	l := &LLM{ConfigExecutor: func(action *param.ConversationConfigAction,
 		approve TaskApprovalFunc) (string, error) {
@@ -23,14 +20,10 @@ func TestExecuteTaskConfigToolSurfacesActionFailure(t *testing.T) {
 	})
 	assert.Error(t, err)
 	assert.Empty(t, content)
-	// the ❌ line stays in the error text: the tool loop feeds err back to the
-	// model verbatim, so the failure reason is not lost
 	assert.Contains(t, err.Error(), "❌ skill list")
 	assert.Contains(t, err.Error(), "administrator user")
 }
 
-// one failing action among several marks the whole call failed, but the ✅
-// results of the other actions ride along in the same message
 func TestExecuteTaskConfigToolMixedActions(t *testing.T) {
 	l := &LLM{ConfigExecutor: func(action *param.ConversationConfigAction,
 		approve TaskApprovalFunc) (string, error) {

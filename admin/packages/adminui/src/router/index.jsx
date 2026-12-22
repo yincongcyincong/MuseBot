@@ -5,7 +5,7 @@ import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Users from "../pages/Users";
 import Bot from "../pages/Bot";
-import { useUser } from "../context/UserContext.jsx";
+import { useUser } from "../context/useUser.js";
 import TestPage from "../pages/TestPage.jsx";
 import BotUser from "../pages/BotUser.jsx";
 import BotChat from "../pages/BotChat.jsx";
@@ -50,7 +50,6 @@ export default function Router() {
                     <Route path="rag" element={<Rag />} />
                     <Route path="log" element={<Log />} />
                     <Route path="test" element={<TestPage />} />
-                    {/* 从根路径 / 跳转到看板页 */}
                     <Route index element={<Navigate to="/dashboard" />} />
                 </Route>
             )}

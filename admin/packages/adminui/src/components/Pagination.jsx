@@ -11,7 +11,7 @@ export default function Pagination({ page, pageSize, total, onPageChange }) {
                 pages.add(i);
             }
         } else {
-            pages.add(1); // first page
+            pages.add(1);
 
             if (page > 3) {
                 pages.add("...");
@@ -27,7 +27,7 @@ export default function Pagination({ page, pageSize, total, onPageChange }) {
                 pages.add("...");
             }
 
-            pages.add(totalPages); // last page
+            pages.add(totalPages);
         }
 
         return Array.from(pages);

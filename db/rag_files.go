@@ -18,14 +18,12 @@ type RagFiles struct {
 }
 
 func InsertRagFile(fileName, fileMd5 string) (int64, error) {
-	// insert data
 	insertSQL := `INSERT INTO rag_files (file_name, file_md5, create_time, update_time, vector_id, from_bot) VALUES (?, ?, ?, ?, ?, ?)`
 	result, err := DB.Exec(insertSQL, fileName, fileMd5, time.Now().Unix(), time.Now().Unix(), "", conf.BaseConfInfo.BotName)
 	if err != nil {
 		return 0, err
 	}
 
-	// get last insert id
 	id, err := result.LastInsertId()
 	if err != nil {
 		return 0, err
@@ -51,7 +49,6 @@ func GetRagFileByFileMd5(fileMd5 string) ([]*RagFiles, error) {
 		ragFiles = append(ragFiles, &ragFile)
 	}
 
-	// check error
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -76,7 +73,6 @@ func GetRagFileByFileName(fileName string) ([]*RagFiles, error) {
 		ragFiles = append(ragFiles, &ragFile)
 	}
 
-	// check error
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
@@ -120,7 +116,6 @@ func GetRagFilesByPage(page, pageSize int, name string) ([]RagFiles, error) {
 		args = append(args, "%"+name+"%")
 	}
 
-	// 查询数据
 	listSQL := fmt.Sprintf(`
 		SELECT id, file_name, file_md5, vector_id, update_time, create_time, is_deleted
 		FROM rag_files %s

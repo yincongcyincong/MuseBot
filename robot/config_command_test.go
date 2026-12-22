@@ -31,7 +31,6 @@ func TestConversationCommandAllowed(t *testing.T) {
 		t.Error("expected non-allowlisted command to be rejected")
 	}
 
-	// a runtime approval extends the allowlist
 	conf.AddAllowedCommand("ls")
 	if !conf.IsCommandAllowed("/bin/ls") {
 		t.Error("expected runtime-approved command to match")
@@ -86,7 +85,6 @@ type coerceTestConfig struct {
 func TestSetConversationConfigFieldCoercesScalarStrings(t *testing.T) {
 	cfg := &coerceTestConfig{}
 
-	// models frequently quote booleans and numbers
 	if err := setConversationConfigField(cfg, "switch", json.RawMessage(`"false"`)); err != nil {
 		t.Fatalf("quoted bool: %v", err)
 	}
@@ -106,7 +104,6 @@ func TestSetConversationConfigFieldCoercesScalarStrings(t *testing.T) {
 		t.Errorf("ratio = %v, want 1.5", cfg.Ratio)
 	}
 
-	// unquoted scalar into a string field
 	if err := setConversationConfigField(cfg, "caption", json.RawMessage(`5`)); err != nil {
 		t.Fatalf("unquoted string: %v", err)
 	}
@@ -114,7 +111,6 @@ func TestSetConversationConfigFieldCoercesScalarStrings(t *testing.T) {
 		t.Errorf("caption = %q, want \"5\"", cfg.Caption)
 	}
 
-	// proper JSON types still work
 	if err := setConversationConfigField(cfg, "switch", json.RawMessage(`true`)); err != nil {
 		t.Fatalf("plain bool: %v", err)
 	}
@@ -122,7 +118,6 @@ func TestSetConversationConfigFieldCoercesScalarStrings(t *testing.T) {
 		t.Error("switch should be true")
 	}
 
-	// garbage for a bool is still an error
 	if err := setConversationConfigField(cfg, "switch", json.RawMessage(`"maybe"`)); err == nil {
 		t.Error("expected error for non-boolean string")
 	}

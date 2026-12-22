@@ -27,21 +27,16 @@ import (
 	"github.com/yincongcyincong/MuseBot/logger"
 )
 
-// Utf16len calculates the length of a string in UTF-16 code units.
 func Utf16len(s string) int {
 	utf16Str := utf16.Encode([]rune(s))
 	return len(utf16Str)
 }
 
-// TruncateUTF8 returns the first maxBytes bytes of content, cut on a rune
-// boundary so a multi-byte character is never split in half.
 func TruncateUTF8(content string, maxBytes int) string {
 	if maxBytes <= 0 || len(content) <= maxBytes {
 		return content
 	}
 	cut := content[:maxBytes]
-	// back off while the cut leaves an incomplete rune at the end; a literal
-	// U+FFFD decodes in more than one byte, so it is left alone
 	for len(cut) > 0 {
 		r, size := utf8.DecodeLastRuneInString(cut)
 		if r != utf8.RuneError || size != 1 {
@@ -52,8 +47,6 @@ func TruncateUTF8(content string, maxBytes int) string {
 	return cut
 }
 
-// TruncateUTF8Tail returns the last maxBytes bytes of content, cut on a rune
-// boundary (the mirror of TruncateUTF8, for "keep the end" truncation).
 func TruncateUTF8Tail(content string, maxBytes int) string {
 	if maxBytes <= 0 || len(content) <= maxBytes {
 		return content
@@ -85,10 +78,8 @@ func ReplaceCommand(content string, command string, botName string) string {
 }
 
 func MD5(input string) string {
-	// 计算 MD5
 	hash := md5.Sum([]byte(input))
 
-	// 转换为 16 进制字符串
 	md5Str := hex.EncodeToString(hash[:])
 	return md5Str
 }
@@ -106,12 +97,7 @@ func GetRobotProxyClient() *http.Client {
 
 	return &http.Client{
 		Transport: transport,
-		// Telegram update polling uses a 60s long poll (StartTelegramRobot sets
-		// u.Timeout = 60). Without a timeout a half-open connection keeps the
-		// request blocked forever: the process stays healthy, the socket stays
-		// ESTABLISHED, and the bot silently stops receiving updates. With a
-		// timeout the request fails and tgbotapi retries after 3 seconds.
-		Timeout: 90 * time.Second,
+		Timeout:   90 * time.Second,
 	}
 }
 
@@ -128,7 +114,7 @@ func GetLLMProxyClient() *http.Client {
 
 	return &http.Client{
 		Transport: transport,
-		Timeout:   5 * time.Minute, // 设置超时
+		Timeout:   5 * time.Minute,
 	}
 }
 
@@ -234,49 +220,44 @@ func SetStructFieldByJSONTag(s interface{}, key string, value interface{}) error
 
 func ValueToString(value interface{}) string {
 	if value == nil {
-		return "nil" // Handle nil values
+		return "nil"
 	}
 
-	// Get the reflect.Value and reflect.Type of the input
 	v := reflect.ValueOf(value)
 	t := reflect.TypeOf(value)
 
-	// Handle pointer types: if it's a pointer, get the element it points to
 	if t.Kind() == reflect.Ptr {
 		if v.IsNil() {
 			return "nil"
 		}
-		v = v.Elem() // Get the value the pointer points to
-		t = v.Type() // Update type to the actual type
+		v = v.Elem()
+		t = v.Type()
 	}
 
 	switch t.Kind() {
 	case reflect.String:
-		return v.String() // Return string directly
+		return v.String()
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return strconv.FormatInt(v.Int(), 10) // Convert integer to decimal string
+		return strconv.FormatInt(v.Int(), 10)
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		return strconv.FormatUint(v.Uint(), 10) // Convert unsigned integer to decimal string
+		return strconv.FormatUint(v.Uint(), 10)
 
 	case reflect.Float32, reflect.Float64:
-		return strconv.FormatFloat(v.Float(), 'f', -1, 64) // Format float as string
-		// 'f' means decimal format, -1 uses necessary precision, 64 for float64
+		return strconv.FormatFloat(v.Float(), 'f', -1, 64)
 
 	case reflect.Bool:
-		return strconv.FormatBool(v.Bool()) // Convert boolean to string
+		return strconv.FormatBool(v.Bool())
 
 	case reflect.Array, reflect.Slice:
-		// For arrays and slices, convert each element to a string and join with commas
 		elements := make([]string, v.Len())
 		for i := 0; i < v.Len(); i++ {
-			elements[i] = ValueToString(v.Index(i).Interface()) // Recursive call for nested types
+			elements[i] = ValueToString(v.Index(i).Interface())
 		}
 		return strings.Join(elements, ",")
 
 	case reflect.Map:
-		// For maps, convert each key-value pair to string
 		keys := v.MapKeys()
 		parts := make([]string, len(keys))
 		for i, key := range keys {
@@ -286,7 +267,6 @@ func ValueToString(value interface{}) string {
 		return fmt.Sprintf("{%s}", strings.Join(parts, ", "))
 
 	case reflect.Struct:
-		// For structs, convert each field to a string
 		parts := make([]string, v.NumField())
 		for i := 0; i < v.NumField(); i++ {
 			field := v.Field(i)
@@ -296,11 +276,9 @@ func ValueToString(value interface{}) string {
 		return fmt.Sprintf("{%s}", strings.Join(parts, ", "))
 
 	case reflect.Invalid:
-		return "<invalid value>" // Handle invalid values such as uninitialized reflect.Value
+		return "<invalid value>"
 
 	default:
-		// For other types like Channel, Func, Interface, Ptr (already handled), UnsafePointer, etc.
-		// Use fmt.Sprintf to get the default string representation
 		return fmt.Sprintf("%v", value)
 	}
 }
@@ -308,7 +286,6 @@ func ValueToString(value interface{}) string {
 func MapKeysToString(input interface{}) string {
 	val := reflect.ValueOf(input)
 
-	// Check if it's a map
 	if val.Kind() != reflect.Map {
 		return ""
 	}
@@ -317,7 +294,6 @@ func MapKeysToString(input interface{}) string {
 	keyStrs := make([]string, len(keys))
 
 	for i, key := range keys {
-		// Convert key to string using fmt.Sprint (handles int, string, etc.)
 		keyStrs[i] = fmt.Sprint(key.Interface())
 	}
 
@@ -426,15 +402,9 @@ func DetectVideoMimeType(data []byte) string {
 		return "ogg"
 	}
 
-	// fallback
 	return "unknown"
 }
 
-// DetectDocumentType returns the canonical document extension
-// (".txt"/".pdf"/".csv"/".html") for a chat document, or "" when unsupported.
-// The file name extension wins; otherwise the magic bytes of pdf/html are
-// sniffed, and any other text-like content (e.g. .bat/.diff/.log files)
-// falls back to plain ".txt". Only binary content is rejected.
 func DetectDocumentType(fileName string, data []byte) string {
 	switch strings.ToLower(filepath.Ext(fileName)) {
 	case ".txt", ".pdf", ".csv", ".html", ".htm":
@@ -449,18 +419,12 @@ func DetectDocumentType(fileName string, data []byte) string {
 		strings.HasPrefix(strings.ToLower(trimmed), "<html"):
 		return ".html"
 	case len(data) > 0 && LooksLikeText(data):
-		// an empty body must never claim to be a document
 		return ".txt"
 	default:
 		return ""
 	}
 }
 
-// LooksLikeText reports whether the bytes can be treated as plain text:
-// control characters (other than tab/newline/carriage return) stay rare in
-// the sample. This accepts UTF-8 as well as other mostly-printable encodings
-// (e.g. GBK), while binary headers (zip, jpeg, ...) are rejected. Empty data
-// counts as text so callers can pre-gate on a file name alone.
 func LooksLikeText(data []byte) bool {
 	sample := data[:min(len(data), 8192)]
 	if len(sample) == 0 {

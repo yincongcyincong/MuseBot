@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from "react";
+import React, {useCallback, useEffect, useRef, useState} from "react";
 import ReactMarkdown from "react-markdown";
 import BotSelector from "../components/BotSelector";
 import Toast from "../components/Toast";
@@ -28,14 +28,7 @@ function Communicate() {
 
     const { t } = useTranslation();
 
-    useEffect(() => {
-        if (botId !== null) {
-            setMessages([]);
-            setChatPage(1);
-            setHasMoreHistory(true);
-            fetchChatMessages(botId, 1, true);
-        }
-    }, [botId]);
+    const chatRequest = useRef(null);
 
     useEffect(() => {
         if (botId !== null && messages.length > 0 && chatPage === 1) {
@@ -60,12 +53,12 @@ function Communicate() {
         messageEndRef.current?.scrollIntoView({behavior: "smooth"});
     };
 
-    const fetchChatMessages = async (currentBotId, page, isInitialLoad = false) => {
-        if (loading || !hasMoreHistory) return;
+    const fetchChatMessages = useCallback(async (page, signal) => {
         setLoading(true);
         try {
-            const res = await fetch(`/bot/admin/chat?id=${currentBotId}&page=${page}`);
+            const res = await fetch(`/bot/admin/chat?id=${botId}&page=${page}`, {signal});
             const data = await res.json();
+            if (signal.aborted) return;
             if (data.code !== 0) {
                 setToast({message: data.message || "Failed to fetch chat record", type: "error"});
                 return;
@@ -78,23 +71,37 @@ function Communicate() {
             ]);
             setMessages(prev => [...formattedHistory, ...prev]);
 
-            if (!isInitialLoad && chatContainerRef.current) {
+            if (page > 1 && chatContainerRef.current) {
                 const prevScrollHeight = chatContainerRef.current.scrollHeight;
                 setTimeout(() => {
+                    if (signal.aborted || !chatContainerRef.current) return;
                     const newScrollHeight = chatContainerRef.current.scrollHeight;
                     chatContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
                 }, 0);
             }
-        } catch (err) {
+        } catch {
+            if (signal.aborted) return;
             setHasMoreHistory(false);
             setToast({message: "Error fetching chat history!", type: "error"});
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
-    };
+    }, [botId]);
+
+    useEffect(() => {
+        if (botId === null) return;
+        const controller = new AbortController();
+        chatRequest.current = controller;
+        setMessages([]);
+        setChatPage(1);
+        setHasMoreHistory(true);
+        fetchChatMessages(1, controller.signal);
+        return () => controller.abort();
+    }, [botId, fetchChatMessages]);
 
     const handleSendPrompt = async () => {
-        if (loading) return;
+        const signal = chatRequest.current?.signal;
+        if (loading || !signal || signal.aborted) return;
         if (!input.trim() && !mediaFile) return;
 
         const userPrompt = input.trim();
@@ -119,6 +126,7 @@ function Communicate() {
             const response = await fetch(`/bot/communicate?id=${botId}&prompt=${encodeURIComponent(userPrompt)}`, {
                 method: "POST",
                 body: formData,
+                signal,
             });
 
             if (!response.ok) throw new Error("Request failed");
@@ -128,6 +136,7 @@ function Communicate() {
 
             while (true) {
                 const {done, value} = await reader.read();
+                if (signal.aborted) return;
                 if (done) break;
                 const chunk = decoder.decode(value, {stream: true});
                 assistantReply += chunk;
@@ -137,12 +146,15 @@ function Communicate() {
                     return updated;
                 });
             }
-        } catch (err) {
+        } catch {
+            if (signal.aborted) return;
             setMessages(prev => [...prev, {role: "system", content: "Error: Could not get a response."}]);
             setToast({message: "Failed to get bot response.", type: "error"});
         } finally {
-            setLoading(false);
-            scrollToBottom();
+            if (!signal.aborted) {
+                setLoading(false);
+                scrollToBottom();
+            }
         }
     };
 
@@ -172,7 +184,7 @@ function Communicate() {
 
             mediaRecorderRef.current.start();
             setRecording(true);
-        } catch (error) {
+        } catch {
             setToast({message: "Microphone access denied.", type: "error"});
         }
     };
@@ -186,11 +198,12 @@ function Communicate() {
 
     const handleChatScroll = () => {
         const container = chatContainerRef.current;
-        if (!container || loading || !hasMoreHistory) return;
+        const signal = chatRequest.current?.signal;
+        if (!container || loading || !hasMoreHistory || !signal || signal.aborted) return;
         if (container.scrollTop === 0) {
             const nextPage = chatPage + 1;
             setChatPage(nextPage);
-            fetchChatMessages(botId, nextPage);
+            fetchChatMessages(nextPage, signal);
         }
     };
 
@@ -226,7 +239,7 @@ function Communicate() {
                 await navigator.clipboard.writeText(text);
                 setToast({message: "Text copied to clipboard!", type: "success"});
             }
-        } catch (err) {
+        } catch {
             setToast({message: "Failed to copy!", type: "error"});
         }
     };

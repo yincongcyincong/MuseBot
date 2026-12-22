@@ -41,9 +41,6 @@ var sofya = httpProvider{
 	statusError: sofyaSearchError,
 }
 
-// sofyaSearchError names the common failures (401 invalid key, 402 out of
-// credits or over the key's limit, 429 rate limited) and keeps the API's own
-// message for the rest. Sofya does not charge for a failed request.
 func sofyaSearchError(_ *http.Request, status int, content []byte) error {
 	var body struct {
 		Detail interface{} `json:"detail"`

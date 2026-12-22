@@ -16,7 +16,6 @@ func TestLogger(t *testing.T) {
 	Warn("Test Warn log", map[string]interface{}{"test": "warn"})
 	Error("Test Error log", map[string]interface{}{"test": "error"})
 
-	// Debug 需要手动设置 log level，否则可能不输出
 	Debug("Test Debug log", map[string]interface{}{"test": "debug"})
 }
 
@@ -46,9 +45,6 @@ func TestColorFormatLevel(t *testing.T) {
 	}
 }
 
-// TestCtxMethodsEmitEvents guards the regression where the ctx variants went
-// through zerolog.Ctx(ctx), which returns a disabled logger for SDK contexts
-// and silently dropped everything.
 func TestCtxMethodsEmitEvents(t *testing.T) {
 	InitLogger()
 
@@ -60,7 +56,6 @@ func TestCtxMethodsEmitEvents(t *testing.T) {
 	ctx := context.WithValue(context.Background(), "bot_name", "bot1")
 	ctx = context.WithValue(ctx, "log_id", "lid1")
 
-	// SDK call shape: plain message args, possibly an odd count
 	Logger.Info(ctx, "ws connected", "[conn_id=abc]")
 	out := buf.String()
 	if !strings.Contains(out, `"bot_name":"bot1"`) || !strings.Contains(out, `"log_id":"lid1"`) {
@@ -70,14 +65,12 @@ func TestCtxMethodsEmitEvents(t *testing.T) {
 		t.Fatalf("sdk args lost: %s", out)
 	}
 
-	// an odd arg count must not lose the trailing arg
 	buf.Reset()
 	Logger.Warn(ctx, "single arg")
 	if !strings.Contains(buf.String(), "single arg") {
 		t.Fatalf("odd arg count dropped: %s", buf.String())
 	}
 
-	// nil ctx (some SDKs pass it) must not panic
 	Logger.Error(nil, "nil ctx message")
 	if !strings.Contains(buf.String(), "nil ctx message") {
 		t.Fatalf("nil ctx log dropped: %s", buf.String())
@@ -104,11 +97,9 @@ func TestGrpcLoggerV2(t *testing.T) {
 	if !strings.Contains(out, `"level":"error"`) || !strings.Contains(out, "grpc: dial refused") {
 		t.Fatalf("grpc error missing: %s", out)
 	}
-	// Infoln must trim its trailing newline, not smuggle it into the message
 	if !strings.Contains(out, "grpc: a b") || strings.Contains(out, `a b\n`) {
 		t.Fatalf("grpc Infoln formatting wrong: %s", out)
 	}
-	// grpc info is demoted to debug, invisible at the default level
 	if strings.Contains(out, "grpc info") {
 		t.Fatalf("grpc info should be debug-level: %s", out)
 	}

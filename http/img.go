@@ -36,24 +36,22 @@ func initImg() {
 }
 
 func loadTwoLayerPaths(imageType string, dirPath string) error {
-	// 读取第一层子目录 (例如 CategoryA, CategoryB)
 	categoryDirs, err := ioutil.ReadDir(dirPath)
 	if err != nil {
 		logger.Error("Failed to read 2-layer base directory", "directory", dirPath, "error", err)
 		return err
 	}
 
-	var allPathsForThisType [][]string // 用于存储所有类别的图片路径
+	var allPathsForThisType [][]string
 
 	for _, catDir := range categoryDirs {
 		if !catDir.IsDir() {
-			continue // 跳过非目录文件，只处理子目录
+			continue
 		}
 
 		categoryName := catDir.Name()
 		currentCategoryPath := filepath.Join(dirPath, categoryName)
 
-		// 读取第二层子目录中的文件
 		files, err := ioutil.ReadDir(currentCategoryPath)
 		if err != nil {
 			logger.Error("Failed to read 2-layer category directory", "directory", currentCategoryPath, "error", err)
@@ -72,7 +70,6 @@ func loadTwoLayerPaths(imageType string, dirPath string) error {
 		}
 
 		if len(pathsInThisCategory) > 0 {
-			// 将当前类别下的所有图片路径作为一个切片存入
 			allPathsForThisType = append(allPathsForThisType, pathsInThisCategory)
 			logger.Info("Loaded 2-layer category paths", "type", imageType, "category", categoryName, "count", len(pathsInThisCategory))
 		}
@@ -85,7 +82,6 @@ func loadTwoLayerPaths(imageType string, dirPath string) error {
 	return nil
 }
 
-// loadAllImagePaths 是主加载函数，负责区分一层和两层结构
 func loadAllImagePaths() error {
 	oneLayerDirPaths = make(map[string][]string)
 	twoLayerDirPaths = make(map[string][][]string)
@@ -98,20 +94,18 @@ func loadAllImagePaths() error {
 
 	for _, dir := range dirs {
 		if !dir.IsDir() {
-			continue // Skip non-directory files
+			continue
 		}
 
-		imageType := dir.Name() // 文件夹名作为 'type'
+		imageType := dir.Name()
 		currentDirPath := filepath.Join(conf.BaseConfInfo.ImagePath, imageType)
 
-		// 1. 读取当前目录内容以判断结构
 		contents, err := ioutil.ReadDir(currentDirPath)
 		if err != nil {
 			logger.Error("Failed to read directory contents", "directory", currentDirPath, "error", err)
 			continue
 		}
 
-		// 2. 检查目录中是否存在子目录，以判断是否为 2-Layer 结构
 		isTwoLayer := false
 		for _, content := range contents {
 			if content.IsDir() {
@@ -128,7 +122,6 @@ func loadAllImagePaths() error {
 			continue
 		}
 
-		// --- 1-Layer Structure (如果没有子目录，则按一层结构处理) ---
 		var paths []string
 		for _, file := range contents {
 			if !file.IsDir() {
@@ -146,7 +139,6 @@ func loadAllImagePaths() error {
 		}
 	}
 
-	// 最终总结日志
 	logger.Info("Image Loading Completed",
 		"one_layer_types_count", len(oneLayerDirPaths),
 		"two_layer_types_count", len(twoLayerDirPaths))
@@ -203,7 +195,7 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 
 	mimeType := getMimeType(selectedFileName)
 	w.Header().Set("Content-Type", mimeType)
-	w.Header().Set("X-Selected-File", selectedFileName) // Debug info
+	w.Header().Set("X-Selected-File", selectedFileName)
 
 	_, err = io.Copy(w, file)
 	if err != nil {
@@ -211,7 +203,6 @@ func imageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// getMimeType infers the MIME Type based on the file extension.
 func getMimeType(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	switch ext {
@@ -238,7 +229,6 @@ func getMimeType(filename string) string {
 	case ".html", ".htm":
 		return "text/html"
 	default:
-		// Default for unknown or non-image types
 		return "application/octet-stream"
 	}
 }

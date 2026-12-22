@@ -11,9 +11,7 @@ import (
 )
 
 const (
-	taskMaxPlanItems = 8
-	// taskMaxExecutionLoops is the fallback used when the configured value is
-	// unset or invalid, so existing config files keep the previous behaviour.
+	taskMaxPlanItems      = 8
 	taskMaxExecutionLoops = 3
 )
 

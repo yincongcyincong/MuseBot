@@ -16,15 +16,11 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
-// failoverTarget is one rung of the failover ladder.
 type failoverTarget struct {
 	Type  string
 	Model string
 }
 
-// sendWithFailover runs the primary provider with the full retry budget
-// (the historical behavior), then walks the failover chain with one
-// attempt per rung. A nil return means the answer was delivered.
 func (l *LLM) sendWithFailover() error {
 	retryTimes := max(1, conf.BaseConfInfo.LLMRetryTimes)
 	var err error
@@ -36,8 +32,6 @@ func (l *LLM) sendWithFailover() error {
 		if err == nil || l.stopRetry(err) {
 			return err
 		}
-		// auth/quota/rate-limit errors cannot be retried into success on
-		// the same provider; jump straight to the fallback chain
 		if l.canFailover() && shouldFailoverNow(err) {
 			break
 		}
@@ -53,8 +47,6 @@ func (l *LLM) sendWithFailover() error {
 		if ctxErr := l.Ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
-		// The override now identifies the previous backup. Only the initial
-		// eligibility check needs to reject a pinned utility model.
 		if !conf.BaseConfInfo.EnableFailover {
 			break
 		}
@@ -78,7 +70,6 @@ func (l *LLM) sendWithFailover() error {
 	return err
 }
 
-// Restarting a streamed response would send the same content twice.
 func (l *LLM) stopRetry(err error) bool {
 	return errors.Is(err, errTooManyLoops) || errors.Is(err, context.Canceled) ||
 		errors.Is(err, context.DeadlineExceeded) || (conf.BaseConfInfo.IsStreaming && l.WholeContent != "")
@@ -101,18 +92,12 @@ func (l *LLM) attempt() error {
 	return nil
 }
 
-// canFailover reports whether the current turn may still switch providers:
-// failover enabled, an OpenAI-compatible client (whose message state
-// carries over), no pinned override (utility requests keep their model),
-// and no streamed output yet (a restart would duplicate what the user
-// already received).
 func (l *LLM) canFailover() bool {
 	_, compatible := l.LLMClient.(*OpenAIReq)
 	return conf.BaseConfInfo.EnableFailover && compatible && l.providerOverride == "" &&
 		(!conf.BaseConfInfo.IsStreaming || l.WholeContent == "")
 }
 
-// txtProviderType is the provider type this chat request resolves to.
 func (l *LLM) txtProviderType() string {
 	if l.providerOverride != "" {
 		return l.providerOverride
@@ -125,10 +110,6 @@ func (l *LLM) txtProviderType() string {
 	return utils.GetTxtType(nil)
 }
 
-// failoverChain lists the backup providers after the primary: the explicit
-// FailoverProviders order when set, else every other configured
-// OpenAI-compatible type. Ollama is always skipped: its protocol client
-// keeps messages in its own format, so mid-turn migration is not possible.
 func (l *LLM) failoverChain() []failoverTarget {
 	primary := l.txtProviderType()
 
@@ -143,14 +124,13 @@ func (l *LLM) failoverChain() []failoverTarget {
 		if entry == "" {
 			continue
 		}
-		// explicit entries may pin the model for custom relays: "openai:gpt-6-luna"
 		provider, model, _ := strings.Cut(entry, ":")
 		provider, model = strings.TrimSpace(provider), strings.TrimSpace(model)
 		if provider == primary || provider == param.Ollama {
 			continue
 		}
 		if _, ok := openaiEndpoints[provider]; !ok {
-			continue // no OpenAI-compatible endpoint for this type
+			continue
 		}
 		if model == "" {
 			model = utils.GetTxtModel(provider)
@@ -160,10 +140,6 @@ func (l *LLM) failoverChain() []failoverTarget {
 	return targets
 }
 
-// shouldFailoverNow reports errors where more retries on the same provider
-// cannot succeed (auth/quota) or are not worth waiting for (rate limit).
-// go-openai returns *APIError for JSON error bodies and *RequestError
-// otherwise (e.g. a proxy replying without one); both carry the status.
 func shouldFailoverNow(err error) bool {
 	statusCode := 0
 	var apiErr *openai.APIError

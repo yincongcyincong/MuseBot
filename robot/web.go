@@ -95,7 +95,6 @@ func (web *Web) sendImg() {
 		return
 	}
 
-	// 构建 base64 图片
 	format := utils.DetectImageFormat(imageContent)
 	web.sendMedia(imageContent, format, "image")
 
@@ -105,7 +104,6 @@ func (web *Web) sendImg() {
 		originImagePath = web.Robot.saveMediaContent(web.ImageContent, param.ImageRecordType)
 	}
 
-	// save message record
 	db.InsertRecordInfo(web.Robot.Ctx, &db.Record{
 		UserId:     web.RealUserId,
 		Question:   web.OriginalPrompt,
@@ -117,7 +115,6 @@ func (web *Web) sendImg() {
 		Mode:       utils.GetImgType(db.GetCtxUserInfo(web.Robot.Ctx).LLMConfigRaw),
 	})
 
-	// save data record
 	db.InsertRecordInfo(web.Robot.Ctx, &db.Record{
 		UserId:     web.RealUserId,
 		Question:   web.OriginalPrompt,
@@ -202,7 +199,7 @@ func (web *Web) sendTextStream(messageChan *MsgChan) {
 		Question:   web.OriginalPrompt,
 		Answer:     totalContent,
 		Content:    originDataURI,
-		Token:      0, // llm already calculate it
+		Token:      0,
 		IsDeleted:  0,
 		RecordType: param.WEBRecordType,
 	})

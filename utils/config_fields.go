@@ -5,8 +5,6 @@ import (
 	"reflect"
 )
 
-// VisitConfigFields renders tagged fields in declaration order for the bot
-// command and admin view. ID sets are represented by their keys alone.
 func VisitConfigFields(cfg any, skip map[string]bool, visit func(key, value string)) error {
 	v := reflect.Indirect(reflect.ValueOf(cfg))
 	if !v.IsValid() {

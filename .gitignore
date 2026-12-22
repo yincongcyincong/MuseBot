@@ -4,7 +4,6 @@
 .gigaide
 img/*
 
-# Binaries
 *.tar.gz
 MuseBot*
 !musebot.service
@@ -23,5 +22,4 @@ build/
 output/
 data/
 release/
-# go mod vendor 本地离线构建产物, 不入库
 vendor/

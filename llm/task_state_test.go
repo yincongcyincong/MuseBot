@@ -9,7 +9,6 @@ import (
 
 func TestTaskStateMachineStartsAtPlan(t *testing.T) {
 	machine := newTaskStateMachine()
-	// research is no longer a separate phase: tasks go straight to planning
 	if err := machine.transition(TaskStateExecute); err == nil {
 		t.Fatal("expected INIT -> EXECUTE to be rejected")
 	}
@@ -30,7 +29,6 @@ func TestTaskStateMachineStartsAtPlan(t *testing.T) {
 	}
 }
 
-// single-step plans skip reflection: EXECUTE may go straight to SUMMARIZE
 func TestTaskStateMachineAllowsDirectSummarize(t *testing.T) {
 	machine := newTaskStateMachine()
 	if err := machine.beginPlan(); err != nil {
@@ -81,7 +79,6 @@ func TestTaskStateMachineUsesConfiguredLoopLimit(t *testing.T) {
 		t.Fatalf("maxExecutionLoops = %d, want 5", got)
 	}
 
-	// unset or invalid values fall back to the built-in default
 	for _, invalid := range []int{0, -1} {
 		conf.BaseConfInfo.TaskMaxExecLoops = invalid
 		if got := newTaskStateMachine().maxExecutionLoops; got != taskMaxExecutionLoops {
@@ -132,7 +129,6 @@ func TestSendProgressDeliversToBothChannels(t *testing.T) {
 		t.Errorf("http chan got %q", s)
 	}
 
-	// no channels attached: must not block or panic
 	bare := &LLMTaskReq{}
 	bare.sendProgress("ignored")
 }

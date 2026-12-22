@@ -151,7 +151,6 @@ func TestDeleteSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// delete a single skill by its frontmatter name
 	deleted, err := DeleteSkills(context.Background(), "alpha_skill")
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +168,6 @@ func TestDeleteSkills(t *testing.T) {
 		t.Fatal("unrelated file was removed")
 	}
 
-	// empty name deletes every remaining skill, nothing else
 	deleted, err = DeleteSkills(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +185,6 @@ func TestDeleteSkills(t *testing.T) {
 		t.Fatal("beta_skill should not be loaded after deletion")
 	}
 
-	// deleting a missing skill reports nothing, no error
 	deleted, err = DeleteSkills(context.Background(), "missing_skill")
 	if err != nil {
 		t.Fatal(err)

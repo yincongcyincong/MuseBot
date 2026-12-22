@@ -15,8 +15,6 @@ const maxMediaBytes = 64 << 20
 
 var mediaHTTPClient = &http.Client{
 	Timeout: 45 * time.Second,
-	// Connect to the validated address directly. A proxy could resolve the
-	// hostname itself and bypass the destination check.
 	Transport: &http.Transport{
 		DialContext:         dialPublicMedia,
 		ForceAttemptHTTP2:   true,
