@@ -1,0 +1,29 @@
+conf/tools_conf_test.go
+  s_f84cfa2a991b22::t_35678883738e8f 38
+llm/olostep_search_test.go
+  s_f84cfa2a991b22::t_f9263d82917afa 44,57,74,150-151,177
+websearch/contextdev.go
+  s_f84cfa2a991b22::t_ef3c5996597646 14-26,28-29,31-36,38-40,43,46,48,50,52
+websearch/contextdev_test.go
+  s_f84cfa2a991b22::t_442c772292ec59 81,89,93,112-114,132,138-139,143
+websearch/http_test.go
+  s_f84cfa2a991b22::t_4e9078605ad911 71,82
+websearch/search.go
+  s_f84cfa2a991b22::t_acbee405aa250e 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ff20c502d911c6ab2286d487f57c20f4dfebd49",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
