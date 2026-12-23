@@ -1,0 +1,35 @@
+llm/keenable_search_test.go
+  s_f84cfa2a991b22::t_b375590f028a41 54,69-70,159
+llm/outcrawl_search_test.go
+  s_f84cfa2a991b22::t_7ee61608511a78 44,57-58,145
+llm/parallel_search_test.go
+  s_f84cfa2a991b22::t_3918b1faef6540 66,114-115,118,274
+llm/searchapi_search_test.go
+  s_f84cfa2a991b22::t_644236a8b032e5 40,53-54,158
+llm/sofya_search_test.go
+  s_f84cfa2a991b22::t_1d00b3f6036f28 44,57-58,145
+llm/specstream_search_test.go
+  s_f84cfa2a991b22::t_0b513e58d1efaa 40,53-54,144
+llm/tinyfish_search_test.go
+  s_f84cfa2a991b22::t_aca4700cf9fdda 41,54,70,81,181
+llm/web_search_test.go
+  s_f84cfa2a991b22::t_81fe83c3074071 1-120
+llm/webrouter_search_test.go
+  s_f84cfa2a991b22::t_653ce712cbd543 58,67-68,141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bc8ef50609f03c30e6c69b8e015100fe61e07b6e",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
