@@ -68,6 +68,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 func TestSearchRejectsBeforeTransport(t *testing.T) {
 	t.Setenv("OUTCRAWL_API_KEY", "  ")
 	t.Setenv("TINYFISH_API_KEY", " ")
+	t.Setenv("CONTEXT_DEV_API_KEY", " ")
 	t.Setenv("OLOSTEP_API_KEY", " ")
 	useSearchTransport(t, func(*http.Request) (*http.Response, error) {
 		t.Fatal("invalid search reached transport")
@@ -78,6 +79,7 @@ func TestSearchRejectsBeforeTransport(t *testing.T) {
 		{"unknown", "example", "unknown"},
 		{"outcrawl", "example", "OUTCRAWL_API_KEY"},
 		{"tinyfish", "example", "TINYFISH_API_KEY"},
+		{"contextdev", "example", "CONTEXT_DEV_API_KEY"},
 		{"olostep", "example", "OLOSTEP_API_KEY"},
 		{"outcrawl", " ", "query is required"},
 		{"keenable", strings.Repeat("文", 257), "256"},
