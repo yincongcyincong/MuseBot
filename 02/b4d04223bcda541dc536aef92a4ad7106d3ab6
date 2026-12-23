@@ -1,0 +1,27 @@
+conf/tools_conf_test.go
+  s_f84cfa2a991b22::t_595671bca9ab4c 38
+websearch/contextdev.go
+  s_f84cfa2a991b22::t_9c1ca2f0138c66 14-26,28-29,31-36,38-40,43,46,48,50,52
+websearch/contextdev_test.go
+  s_f84cfa2a991b22::t_743da51c112054 81,89,93,112-114,132,138-139,143
+websearch/http_test.go
+  s_f84cfa2a991b22::t_e7d57da76bd8f1 71,82
+websearch/search.go
+  s_f84cfa2a991b22::t_6eb63332ed7805 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02b4d04223bcda541dc536aef92a4ad7106d3ab6",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
