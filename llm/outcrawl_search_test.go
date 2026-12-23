@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 func mockOutcrawlSearch(t *testing.T, handle func(http.ResponseWriter, map[string]interface{})) {
@@ -42,9 +41,7 @@ func mockOutcrawlSearch(t *testing.T, handle func(http.ResponseWriter, map[strin
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "outcrawl"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "outcrawl")
 	t.Setenv("OUTCRAWL_API_KEY", "outcrawl-test-key")
 }
 
@@ -57,18 +54,8 @@ func TestOutcrawlSearchTaskDispatcher(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(outcrawlResultsFixture))
 	})
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "first run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-		t.Fatalf("missing tool result: %+v", state.Results)
-	}
-	var result utils.WebSearchResponse
-	if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
-		t.Fatal(err)
-	}
-	if result.Query != "first run" || len(result.Results) != 2 ||
+	result := requireSearchResults(t, "first run")
+	if len(result.Results) != 2 ||
 		result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 		result.Results[1].Title != "http://example.org/" {
 		t.Fatalf("unusable downstream result: %+v", result)
@@ -155,12 +142,5 @@ func TestOutcrawlSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_OUTCRAWL_LIVE_TEST") != "1" || os.Getenv("OUTCRAWL_API_KEY") == "" {
 		t.Skip("set MUSEBOT_OUTCRAWL_LIVE_TEST=1 and OUTCRAWL_API_KEY for live validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "outcrawl"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log(state.Results[0].Content)
+	testLiveSearch(t, "outcrawl")
 }

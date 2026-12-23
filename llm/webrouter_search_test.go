@@ -2,15 +2,11 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 const webRouterResultsFixture = `{"provider":"you-mcp","query":"first run","results":[{"url":"https://example.com/reference","title":"MCP reference","description":"Useful current information","content":"Longer page text","score":null,"published_date":null},{"url":"http://example.org/","title":"","description":"","content":"Page text only"},{"url":"javascript:alert(1)","title":"x"},{"url":"https://example.com/reference","title":"again"}],"answer":null,"cost_usd":0.0}`
@@ -59,9 +55,7 @@ func TestWebRouterHelperProcess(t *testing.T) {
 
 func useFakeWebRouter(t *testing.T) {
 	t.Helper()
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "webrouter"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "webrouter")
 	t.Setenv("WEBROUTER_COMMAND", os.Args[0]+" -test.run=^TestWebRouterHelperProcess$ fake-webrouter")
 	t.Setenv("OPENAI_API_KEY", "openai-test-key")
 	t.Setenv("TAVILY_API_KEY", "tavily-test-key")
@@ -70,18 +64,8 @@ func useFakeWebRouter(t *testing.T) {
 func TestWebRouterSearchTaskDispatcher(t *testing.T) {
 	useFakeWebRouter(t)
 	for _, query := range []string{"first run", "-starts with a dash"} {
-		state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-			t.Fatalf("missing tool result: %+v", state.Results)
-		}
-		var result utils.WebSearchResponse
-		if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
-			t.Fatalf("%q: %v: %s", query, err, state.Results[0].Content)
-		}
-		if result.Query != query || len(result.Results) != 2 ||
+		result := requireSearchResults(t, query)
+		if len(result.Results) != 2 ||
 			result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 			result.Results[1].Title != "http://example.org/" || result.Results[1].Snippet != "Page text only" {
 			t.Fatalf("unusable downstream result: %+v", result)
@@ -154,16 +138,5 @@ func TestWebRouterSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_WEBROUTER_LIVE_TEST") != "1" {
 		t.Skip("set MUSEBOT_WEBROUTER_LIVE_TEST=1 (and WEBROUTER_COMMAND if webrouter is not on PATH) for live validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "webrouter"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result utils.WebSearchResponse
-	if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil || len(result.Results) == 0 {
-		t.Fatalf("live search returned no results: %v %s", err, state.Results[0].Content)
-	}
-	t.Log(state.Results[0].Content)
+	testLiveSearch(t, "webrouter")
 }
