@@ -378,6 +378,7 @@ docker run -d -v musebot-data:/app/data \
 | `sofya` | [Sofya](https://sofya.co/docs) | 必填 `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google)（Google 搜索结果） | 必填 `SEARCHAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | 必填 `TINYFISH_API_KEY` |
+| `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | 必填 `OLOSTEP_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli)，支持搜索和网页读取 | 无需 |
 | `disabled` | 关闭内置搜索，不影响自定义 MCP 服务 | — |
 
