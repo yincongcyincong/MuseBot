@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 func mockSpecStreamSearch(t *testing.T, handle func(http.ResponseWriter, url.Values)) {
@@ -39,9 +37,7 @@ func mockSpecStreamSearch(t *testing.T, handle func(http.ResponseWriter, url.Val
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "specstream"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "specstream")
 	t.Setenv("SPECSTREAM_API_KEY", "specstream-test-key")
 }
 
@@ -54,18 +50,8 @@ func TestSpecStreamSearchTaskDispatcher(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(specstreamResultsFixture))
 	})
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "first run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-		t.Fatalf("missing tool result: %+v", state.Results)
-	}
-	var result utils.WebSearchResponse
-	if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
-		t.Fatal(err)
-	}
-	if result.Query != "first run" || len(result.Results) != 2 ||
+	result := requireSearchResults(t, "first run")
+	if len(result.Results) != 2 ||
 		result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 		result.Results[1].Title != "http://example.org/" {
 		t.Fatalf("unusable downstream result: %+v", result)
@@ -155,12 +141,5 @@ func TestSpecStreamSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_SPECSTREAM_LIVE_TEST") != "1" || os.Getenv("SPECSTREAM_API_KEY") == "" {
 		t.Skip("set MUSEBOT_SPECSTREAM_LIVE_TEST=1 and SPECSTREAM_API_KEY for live validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "specstream"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log(state.Results[0].Content)
+	testLiveSearch(t, "specstream")
 }

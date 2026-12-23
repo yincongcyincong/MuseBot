@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 func mockKeenableSearch(t *testing.T, apiKey string, handle func(http.ResponseWriter, map[string]interface{})) {
@@ -52,9 +51,7 @@ func mockKeenableSearch(t *testing.T, apiKey string, handle func(http.ResponseWr
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "keenable"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "keenable")
 	t.Setenv("KEENABLE_API_KEY", apiKey)
 }
 
@@ -69,18 +66,8 @@ func TestKeenableSearchTaskDispatcher(t *testing.T) {
 				}
 				_, _ = w.Write([]byte(keenableResultsFixture))
 			})
-			state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "first run")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-				t.Fatalf("missing tool result: %+v", state.Results)
-			}
-			var result utils.WebSearchResponse
-			if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
-				t.Fatal(err)
-			}
-			if result.Query != "first run" || len(result.Results) != 2 ||
+			result := requireSearchResults(t, "first run")
+			if len(result.Results) != 2 ||
 				result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 				result.Results[1].Title != "http://example.org/" {
 				t.Fatalf("unusable downstream result: %+v", result)
@@ -169,15 +156,5 @@ func TestKeenableSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_KEENABLE_LIVE_TEST") != "1" {
 		t.Skip("set MUSEBOT_KEENABLE_LIVE_TEST=1 for live validation (KEENABLE_API_KEY optional)")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "keenable"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result utils.WebSearchResponse
-	if len(state.Results) != 1 || json.Unmarshal([]byte(state.Results[0].Content), &result) != nil || len(result.Results) == 0 {
-		t.Fatalf("live search returned no usable results: %+v", state.Results)
-	}
+	testLiveSearch(t, "keenable")
 }

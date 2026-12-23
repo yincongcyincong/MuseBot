@@ -412,6 +412,7 @@ The built-in `web_search` tool returns up to eight results with titles, source U
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (Google results) | Required `SEARCHAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Required `TINYFISH_API_KEY` |
 | `contextdev` | [Context.dev](https://docs.context.dev/search/overview) (web search) | Required `CONTEXT_DEV_API_KEY` |
+| `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | Required `OLOSTEP_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) with search and page reading | None |
 | `disabled` | Disable built-in search without affecting custom MCP servers | — |
 

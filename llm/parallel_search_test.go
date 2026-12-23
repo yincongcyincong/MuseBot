@@ -14,14 +14,7 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/db"
-	"github.com/yincongcyincong/MuseBot/param"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
-
-type searchRoundTripper func(*http.Request) (*http.Response, error)
-
-func (f searchRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func mockParallelSearch(t *testing.T, call func(http.ResponseWriter, *http.Request, map[string]interface{})) {
 	t.Helper()
@@ -70,9 +63,7 @@ func mockParallelSearch(t *testing.T, call func(http.ResponseWriter, *http.Reque
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "parallel"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "parallel")
 	t.Setenv("PARALLEL_API_KEY", "ambient-key-must-not-be-used")
 	t.Setenv("OPENAI_API_KEY", "ambient-model-key-must-not-be-used")
 }
@@ -84,21 +75,6 @@ func searchFixtureResponse(w http.ResponseWriter, request map[string]interface{}
 }
 
 const parallelResultsFixture = `{"results":[{"title":"MCP reference","url":"https://example.com/reference","excerpts":["Useful current information","A second excerpt"]},{"url":"http://example.org/"},{"url":"javascript:alert(1)"},{"url":"https://example.com/reference"}]}`
-
-func runSearchTool(ctx context.Context, l *LLM, query string) (*LLMToolState, error) {
-	arguments, _ := json.Marshal(map[string]string{"query": query})
-	state := &LLMToolState{Calls: []LLMToolCall{{ID: "search-1", Name: conf.BuiltinWebSearchTool, Arguments: string(arguments)}}}
-	return state, state.execute(ctx, l)
-}
-
-func newSearchTask() *LLMTaskReq {
-	ctx := context.WithValue(context.Background(), "user_info", &db.User{LLMConfigRaw: &param.LLMConfig{TxtType: param.OpenAi}})
-	return &LLMTaskReq{Ctx: ctx, Cs: new(param.ContextState)}
-}
-
-func searchTaskAgent(d *LLMTaskReq) *LLM {
-	return d.newTaskLLM("research", &conf.AgentInfo{IsBuiltin: true}, false)
-}
 
 func TestParallelSearchTaskDispatcher(t *testing.T) {
 	var mu sync.Mutex
@@ -135,14 +111,11 @@ func TestParallelSearchTaskDispatcher(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var result utils.WebSearchResponse
-		if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-			t.Fatalf("missing tool result: %+v", state.Results)
-		}
-		if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
+		result, err := decodeSearchResults(state.Results, query)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if result.Query != query || len(result.Results) != 2 || result.Results[0].URL != "https://example.com/reference" || !strings.Contains(result.Results[0].Snippet, "second excerpt") {
+		if len(result.Results) != 2 || result.Results[0].URL != "https://example.com/reference" || !strings.Contains(result.Results[0].Snippet, "second excerpt") {
 			t.Fatalf("unusable downstream result: %+v", result)
 		}
 	}
@@ -298,12 +271,5 @@ func TestParallelSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_PARALLEL_LIVE_TEST") != "1" {
 		t.Skip("set MUSEBOT_PARALLEL_LIVE_TEST=1 for anonymous MCP validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "parallel"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log(state.Results[0].Content)
+	testLiveSearch(t, "parallel")
 }

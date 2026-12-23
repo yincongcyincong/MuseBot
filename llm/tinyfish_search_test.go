@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 func mockTinyFishSearch(t *testing.T, handle func(http.ResponseWriter, url.Values)) {
@@ -40,36 +38,11 @@ func mockTinyFishSearch(t *testing.T, handle func(http.ResponseWriter, url.Value
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "tinyfish"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "tinyfish")
 	t.Setenv("TINYFISH_API_KEY", "tinyfish-test-key")
 }
 
 const tinyFishResultsFixture = `{"query":"first run","results":[{"position":1,"site_name":"example.com","title":"MCP reference","url":"https://example.com/reference","snippet":"Useful current information","date":"2026-10-01"},{"position":2,"title":"","url":"http://example.org/","snippet":""},{"position":3,"title":"x","url":"javascript:alert(1)"},{"position":4,"title":"again","url":"https://example.com/reference"}],"total_results":4,"page":0}`
-
-func requireTinyFishResults(t *testing.T, query string) utils.WebSearchResponse {
-	t.Helper()
-	state, err := runSearchTool(t.Context(), searchTaskAgent(newSearchTask()), query)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-		t.Fatal("expected one TinyFish search tool result")
-	}
-	content := state.Results[0].Content
-	if strings.HasPrefix(content, "tool "+conf.BuiltinWebSearchTool+" failed:") {
-		t.Fatal(content)
-	}
-	var result utils.WebSearchResponse
-	if err := json.Unmarshal([]byte(content), &result); err != nil {
-		t.Fatalf("expected a successful TinyFish search response: %v", err)
-	}
-	if result.Query != query || len(result.Results) == 0 || result.Results[0].URL == "" {
-		t.Fatal("TinyFish search returned no usable results for the requested query")
-	}
-	return result
-}
 
 func TestTinyFishSearchTaskDispatcher(t *testing.T) {
 	mockTinyFishSearch(t, func(w http.ResponseWriter, query url.Values) {
@@ -78,7 +51,7 @@ func TestTinyFishSearchTaskDispatcher(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(tinyFishResultsFixture))
 	})
-	result := requireTinyFishResults(t, "first run")
+	result := requireSearchResults(t, "first run")
 	if len(result.Results) != 2 ||
 		result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 		result.Results[0].Title != "MCP reference" ||
@@ -94,7 +67,7 @@ func TestTinyFishSearchEncodesReservedCharacters(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(tinyFishResultsFixture))
 	})
-	requireTinyFishResults(t, "a b&c=d#e+f")
+	requireSearchResults(t, "a b&c=d#e+f")
 }
 
 func TestTinyFishSearchKeepsTheFirstEightResults(t *testing.T) {
@@ -105,7 +78,7 @@ func TestTinyFishSearchKeepsTheFirstEightResults(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(`{"results":[` + strings.Join(items, ",") + `]}`))
 	})
-	result := requireTinyFishResults(t, "many")
+	result := requireSearchResults(t, "many")
 	if len(result.Results) != 8 || result.Results[7].URL != "https://example.com/7" {
 		t.Fatalf("results not trimmed to eight: %+v", result.Results)
 	}
@@ -205,8 +178,5 @@ func TestTinyFishSearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_TINYFISH_LIVE_TEST") != "1" || os.Getenv("TINYFISH_API_KEY") == "" {
 		t.Skip("set MUSEBOT_TINYFISH_LIVE_TEST=1 and TINYFISH_API_KEY for live validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "tinyfish"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	requireTinyFishResults(t, "Go programming language documentation")
+	testLiveSearch(t, "tinyfish")
 }

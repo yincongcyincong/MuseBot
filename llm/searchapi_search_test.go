@@ -2,7 +2,6 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
-	"github.com/yincongcyincong/MuseBot/utils"
 )
 
 func mockSearchAPISearch(t *testing.T, handle func(http.ResponseWriter, url.Values)) {
@@ -39,9 +37,7 @@ func mockSearchAPISearch(t *testing.T, handle func(http.ResponseWriter, url.Valu
 		return original.RoundTrip(copy)
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "searchapi"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
+	setSearchProvider(t, "searchapi")
 	t.Setenv("SEARCHAPI_API_KEY", "searchapi-test-key")
 }
 
@@ -54,18 +50,8 @@ func TestSearchAPISearchTaskDispatcher(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(searchAPIResultsFixture))
 	})
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "first run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(state.Results) != 1 || state.Results[0].ID != "search-1" {
-		t.Fatalf("missing tool result: %+v", state.Results)
-	}
-	var result utils.WebSearchResponse
-	if err := json.Unmarshal([]byte(state.Results[0].Content), &result); err != nil {
-		t.Fatal(err)
-	}
-	if result.Query != "first run" || len(result.Results) != 3 ||
+	result := requireSearchResults(t, "first run")
+	if len(result.Results) != 3 ||
 		result.Results[0].URL != "https://example.com/reference" || result.Results[0].Snippet != "Useful current information" ||
 		result.Results[0].Title != "MCP reference" ||
 		result.Results[1].URL != "https://www.google.com/goto?url=CAESabc" ||
@@ -169,12 +155,5 @@ func TestSearchAPISearchLive(t *testing.T) {
 	if os.Getenv("MUSEBOT_SEARCHAPI_LIVE_TEST") != "1" || os.Getenv("SEARCHAPI_API_KEY") == "" {
 		t.Skip("set MUSEBOT_SEARCHAPI_LIVE_TEST=1 and SEARCHAPI_API_KEY for live validation")
 	}
-	previous := conf.ToolsConfInfo.WebSearchProvider
-	conf.ToolsConfInfo.WebSearchProvider = "searchapi"
-	t.Cleanup(func() { conf.ToolsConfInfo.WebSearchProvider = previous })
-	state, err := runSearchTool(context.Background(), searchTaskAgent(newSearchTask()), "Go programming language documentation")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Log(state.Results[0].Content)
+	testLiveSearch(t, "searchapi")
 }

@@ -336,6 +336,7 @@ docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin08
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (результаты Google) | Обязательный `SEARCHAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Обязательный `TINYFISH_API_KEY` |
 | `contextdev` | [Context.dev](https://docs.context.dev/search/overview) (веб-поиск) | Обязательный `CONTEXT_DEV_API_KEY` |
+| `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | Обязательный `OLOSTEP_API_KEY` |
 | `webrouter` | [WebRouter CLI](https://docs.webrouter.net/cli) для поиска и чтения страниц | Не нужен |
 | `disabled` | Отключить встроенный поиск, сохранив пользовательские серверы MCP | — |
 
