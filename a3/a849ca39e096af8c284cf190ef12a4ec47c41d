@@ -1,0 +1,31 @@
+admin/conf/conf.go
+  s_f84cfa2a991b22::t_3233a1fc0810a5 78
+admin/conf/register.go
+  s_f84cfa2a991b22::t_f523a1c10c879f 56
+conf/conf.go
+  s_f84cfa2a991b22::t_ba01361d7b4ea6 259-262,264,266-268,270,272-273,276,278,280-281,286-287,289,292-293,301-302,304-305,340,409
+logger/logger.go
+  s_f84cfa2a991b22::t_367cf3a3896ca6 57
+logger/redact.go
+  s_f84cfa2a991b22::t_0d591b2b697cb1 1-63
+logger/redact_test.go
+  s_f84cfa2a991b22::t_95ab20bf7ffdb9 1-66
+robot/telegram.go
+  s_f84cfa2a991b22::t_25a3d57d660057 70-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a3a849ca39e096af8c284cf190ef12a4ec47c41d",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
