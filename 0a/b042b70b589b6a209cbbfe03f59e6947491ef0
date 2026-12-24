@@ -1,0 +1,23 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_f5eee902e2b95c 35,222-223
+docker.sh
+  s_f84cfa2a991b22::t_879b1999acf5ec 18,46,50
+release.sh
+  s_f84cfa2a991b22::t_2b82f1fe7a6f0a 29,33,79-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0ab042b70b589b6a209cbbfe03f59e6947491ef0",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
