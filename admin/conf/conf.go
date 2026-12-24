@@ -75,7 +75,7 @@ func InitConfig() {
 	sessionKeySource := ensureSessionKey()
 
 	logger.Info("CONF", "DBType", BaseConfInfo.DBType)
-	logger.Info("CONF", "DBConf", BaseConfInfo.DBConf)
+	logger.Info("CONF", "DBConf", logger.RedactDSN(BaseConfInfo.DBConf))
 	logger.Info("CONF", "SessionKey", sessionKeySource)
 	logger.Info("CONF", "SessionSecure", BaseConfInfo.SessionSecure)
 	logger.Info("CONF", "AdminPort", BaseConfInfo.AdminPort)

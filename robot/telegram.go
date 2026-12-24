@@ -67,6 +67,9 @@ func NewTelegramRobot(update tgbotapi.Update, bot *tgbotapi.BotAPI) *TelegramRob
 }
 
 func StartTelegramRobot(ctx context.Context) {
+	if err := tgbotapi.SetLogger(logger.TelegramLogger{}); err != nil {
+		logger.ErrorCtx(ctx, "set telegram logger fail", "err", err)
+	}
 
 	defer func() {
 		if TelegramBot != nil {

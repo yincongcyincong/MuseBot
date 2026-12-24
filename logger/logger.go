@@ -54,7 +54,7 @@ func InitLogger() {
 		FormatLevel: Logger.ColorFormatLevel,
 	}
 
-	Logger.logger = zerolog.New(zerolog.MultiLevelWriter(fileWriter, stdoutWriter)).With().
+	Logger.logger = zerolog.New(redactWriter{zerolog.MultiLevelWriter(fileWriter, stdoutWriter)}).With().
 		Timestamp().
 		Logger()
 	QQLogger.logger = Logger.logger
