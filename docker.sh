@@ -15,6 +15,7 @@ DOCKER_HUB_REPO=${DOCKER_HUB_USER}/${IMAGE_NAME}
 ALIYUN_REPO=crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin0822/musebot
 
 PLATFORMS="linux/amd64,linux/arm64"
+DOCKER_HUB_PROXY=${DOCKER_HUB_PROXY-http://127.0.0.1:7892}
 TAR=/tmp/musebot-${VERSION}.tar
 
 echo "🚀 create multi-platform image (local load)..."
@@ -42,10 +43,10 @@ skopeo copy --all --dest-creds "$(read_cred crpi-i1dsvpjijxpgjgbv.cn-hangzhou.pe
   oci-archive:${TAR} docker://${ALIYUN_REPO}:latest
 
 echo "🚀 push to Docker Hub..."
-skopeo copy --all --dest-creds "$(read_cred https://index.docker.io/v1/)" \
+HTTPS_PROXY=${DOCKER_HUB_PROXY} skopeo copy --all --dest-creds "$(read_cred https://index.docker.io/v1/)" \
   oci-archive:${TAR} docker://docker.io/${DOCKER_HUB_REPO}:${VERSION}
 
 echo "🚀 tag latest on Docker Hub..."
-docker buildx imagetools create -t ${DOCKER_HUB_REPO}:latest ${DOCKER_HUB_REPO}:${VERSION}
+HTTPS_PROXY=${DOCKER_HUB_PROXY} docker buildx imagetools create -t ${DOCKER_HUB_REPO}:latest ${DOCKER_HUB_REPO}:${VERSION}
 
 echo "✅ success"

@@ -32,7 +32,7 @@
 | `register` | etcd 服务注册 |
 | `metrics` | Prometheus 指标定义 |
 | `param` | 常量、枚举（平台类型、模型名）、错误码 |
-| `i18n` / `logger` / `utils` | 国际化 / 日志 / 工具函数 |
+| `i18n` / `logger` / `utils` | 国际化 / 日志（写入前隐藏 Telegram 令牌，启动配置日志隐藏密钥）/ 工具函数 |
 | `admin` | 独立后台：`conf`/`db`/`controller`/`checkpoint` |
 
 <a id="channels"></a>
@@ -219,8 +219,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 ### 构建与发布
 
 - [持续集成](.github/workflows/ci.yml) 检查 Go 模块、格式、静态分析和翻译键，运行竞态测试并构建主服务与管理后台。
-- [发布脚本](release.sh) 使用本机 Go 构建 macOS 版本，通过 Docker 和 xgo 交叉编译 Linux 与 Windows 版本。用 `LOCAL_TARGETS` 和 `XGO_TARGETS` 指定目标，空字符串跳过对应类别。归档写入 `release/`。
-- [镜像脚本](docker.sh) 会构建并推送多架构镜像。通过 `BUILD_CONTEXT_ARGS` 指定构建上下文，`BUILD_PROXY_ARGS` 传递构建代理。仅验证本地镜像时使用 [Docker 构建命令](README_ZH.md#-docker-部署)。
+- [发布脚本](release.sh) 使用本机 Go 构建 macOS 版本，通过 Docker 和 xgo 交叉编译 Linux 与 Windows 版本。用 `LOCAL_TARGETS` 和 `XGO_TARGETS` 指定目标，空字符串跳过对应类别。归档写入 `release/`。配置示例、MCP 配置和管理界面从 `HEAD` 导出，已跟踪文件有未提交修改时脚本退出，本地的 `conf/mcp/mcp.json` 除外。
+- [镜像脚本](docker.sh) 会构建并推送多架构镜像。通过 `BUILD_CONTEXT_ARGS` 指定构建上下文，`BUILD_PROXY_ARGS` 传递构建代理，`DOCKER_HUB_PROXY` 指定推送 Docker Hub 的代理，设为空字符串时直连。仅验证本地镜像时使用 [Docker 构建命令](README_ZH.md#-docker-部署)。
 
 ### 回归测试入口
 

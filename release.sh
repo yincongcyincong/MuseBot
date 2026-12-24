@@ -26,14 +26,11 @@ package_release() {
     local os=$1
     local arch=$2
 
-    mkdir -p ./output/conf/
-    cp -r ./conf/i18n ./output/conf/
-    cp -r ./conf/mcp ./output/conf/
-    cp -r ./conf/examples ./output/conf/
+    git archive HEAD conf/i18n conf/mcp conf/examples | tar -x -C ./output
     mkdir -p ./output/conf/img ./output/data/skills
 
     mkdir -p ./output/adminui/
-    cp -r ./admin/adminui/* ./output/adminui/
+    git archive HEAD:admin/adminui | tar -x -C ./output/adminui
 
     local release_name="MuseBot-${os}-${arch}.tar.gz"
     tar zcf "./release/${release_name}" -C ./output .
@@ -78,6 +75,12 @@ compile_xgo() {
 
     rm -rf ./github.com
 }
+
+if [ -n "$(git status --porcelain --untracked-files=no -- . ':!conf/mcp/mcp.json')" ]; then
+    echo "Commit or stash tracked changes before building a release."
+    git status --short --untracked-files=no
+    exit 1
+fi
 
 rm -rf ./output ./release
 mkdir -p ./output ./release
