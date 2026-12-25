@@ -20,6 +20,7 @@ const (
 	maxOfficePartBytes  = 64 << 20
 	maxOfficeTotalBytes = 128 << 20
 	maxOfficeTextBytes  = 4 << 20
+	maxXlsxColumns      = 16384
 )
 
 var errOfficeTooLarge = errors.New("office document expands beyond the size limit")
@@ -253,6 +254,20 @@ func xlsxSharedStrings(a *officeArchive) ([]string, error) {
 	return values, nil
 }
 
+func xlsxColumn(ref string) int {
+	column := 0
+	for _, r := range ref {
+		if r < 'A' || r > 'Z' {
+			break
+		}
+		column = column*26 + int(r-'A') + 1
+		if column > maxXlsxColumns {
+			return 0
+		}
+	}
+	return column
+}
+
 func parseXlsx(a *officeArchive) (string, error) {
 	sheets, err := xlsxSheets(a)
 	if err != nil {
@@ -271,6 +286,7 @@ func parseXlsx(a *officeArchive) (string, error) {
 		var worksheet struct {
 			Rows []struct {
 				Cells []struct {
+					Ref    string   `xml:"r,attr"`
 					Type   string   `xml:"t,attr"`
 					Value  string   `xml:"v"`
 					Inline string   `xml:"is>t"`
@@ -287,6 +303,9 @@ func parseXlsx(a *officeArchive) (string, error) {
 		for _, row := range worksheet.Rows {
 			cells := make([]string, 0, len(row.Cells))
 			for _, cell := range row.Cells {
+				for column := xlsxColumn(cell.Ref); len(cells) < column-1; {
+					cells = append(cells, "")
+				}
 				value := cell.Value
 				switch cell.Type {
 				case "s":
