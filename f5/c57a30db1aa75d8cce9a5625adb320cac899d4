@@ -1,0 +1,45 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_8c4348cf368895 60,236
+README.md
+  s_f84cfa2a991b22::t_3c8beb19b9e190 312-315
+README_RU.md
+  s_f84cfa2a991b22::t_38155c4fe565cf 227-230
+README_ZH.md
+  s_f84cfa2a991b22::t_1dd7f50d438e3d 280-283
+conf/i18n/i18n.en.json
+  s_f84cfa2a991b22::t_b4c0a4051987d7 50,88-91
+conf/i18n/i18n.ru.json
+  s_f84cfa2a991b22::t_da6224fcb5a190 50,88-91
+conf/i18n/i18n.zh.json
+  s_f84cfa2a991b22::t_33201673f7a28c 50,88-91
+param/param.go
+  s_f84cfa2a991b22::t_2c8989b121fe8e 123
+robot/robot.go
+  s_f84cfa2a991b22::t_5dc959be2ba4a6 53-55,234-239,250,491-493,513-515,649-650,668-676,808-812,961-964
+robot/stop.go
+  s_f84cfa2a991b22::t_2cbfa3a6746c29 1-63
+robot/stop_test.go
+  s_f84cfa2a991b22::t_3d422b640758cb 1-90
+robot/telegram.go
+  s_f84cfa2a991b22::t_c94b9480c24ced 141-144
+static/doc/web_api.md
+  s_f84cfa2a991b22::t_6e0e9ed8707ea5 192
+static/doc/web_api_ZH.md
+  s_f84cfa2a991b22::t_3ee9a777bb4ab4 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f5c57a30db1aa75d8cce9a5625adb320cac899d4",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
