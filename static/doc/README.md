@@ -30,6 +30,7 @@
 | [QQ 机器人](qq_ZH.md) | [QQ bot](qq.md) | — |
 | [个人 QQ](personal_qq_ZH.md) | [OneBot](personal_qq.md) | — |
 | [Web API](web_api_ZH.md) | [Web API](web_api.md) | — |
+| [OpenAI 兼容接口](openai_api_ZH.md) | [OpenAI-compatible API](openai_api.md) | — |
 
 ## 模型与多媒体 · Models and media
 

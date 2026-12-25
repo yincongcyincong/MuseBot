@@ -66,6 +66,7 @@ type BaseConf struct {
 	Lang              string `json:"lang"`
 	TokenPerUser      int    `json:"token_per_user"`
 	MaxUserChat       int    `json:"max_user_chat"`
+	OpenAIAPIKeys     string `json:"openai_api_keys"`
 	HTTPHost          string `json:"http_host"`
 	EnableWebhook     bool   `json:"enable_webhook"`
 	WebhookPayloadMB  int    `json:"webhook_payload_mb"`
@@ -179,6 +180,7 @@ func InitConf() {
 	flag.StringVar(&BaseConfInfo.Lang, "lang", "en", "lang")
 	flag.IntVar(&BaseConfInfo.TokenPerUser, "token_per_user", 10000, "token per user")
 	flag.IntVar(&BaseConfInfo.MaxUserChat, "max_user_chat", 2, "max chat per user")
+	flag.StringVar(&BaseConfInfo.OpenAIAPIKeys, "openai_api_keys", "", "comma-separated name:key pairs that may call /v1/chat/completions; empty disables the endpoint")
 	flag.StringVar(&BaseConfInfo.HTTPHost, "http_host", ":36060", "http server port")
 	flag.BoolVar(&BaseConfInfo.EnableWebhook, "enable_webhook", true, "enable the /webhook/{token} trigger endpoint")
 	flag.IntVar(&BaseConfInfo.WebhookPayloadMB, "webhook_payload_mb", 1, "max webhook request body in megabytes")
@@ -294,6 +296,7 @@ func logConf() {
 	logger.Info("CONF", "Lang", BaseConfInfo.Lang)
 	logger.Info("CONF", "TokenPerUser", BaseConfInfo.TokenPerUser)
 	logger.Info("CONF", "MaxUserChat", BaseConfInfo.MaxUserChat)
+	logger.Info("CONF", "OpenAIAPIKeys", logger.Secret(BaseConfInfo.OpenAIAPIKeys))
 	logger.Info("CONF", "HTTPHost", BaseConfInfo.HTTPHost)
 	logger.Info("CONF", "EnableWebhook", BaseConfInfo.EnableWebhook)
 	logger.Info("CONF", "WebhookPayloadMB", BaseConfInfo.WebhookPayloadMB)
@@ -545,6 +548,7 @@ func applyEnvConf(allowedUserIds, allowedGroupIds, adminUserIds *string) {
 	envString(&BaseConfInfo.Lang, "LANG")
 	envInt(&BaseConfInfo.TokenPerUser, "TOKEN_PER_USER")
 	envInt(&BaseConfInfo.MaxUserChat, "MAX_USER_CHAT")
+	envString(&BaseConfInfo.OpenAIAPIKeys, "OPENAI_API_KEYS")
 
 	envString(&BaseConfInfo.HTTPHost, "HTTP_HOST")
 

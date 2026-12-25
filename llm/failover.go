@@ -72,11 +72,18 @@ func (l *LLM) sendWithFailover() error {
 
 func (l *LLM) stopRetry(err error) bool {
 	return errors.Is(err, errTooManyLoops) || errors.Is(err, context.Canceled) ||
-		errors.Is(err, context.DeadlineExceeded) || (conf.BaseConfInfo.IsStreaming && l.WholeContent != "")
+		errors.Is(err, context.DeadlineExceeded) || (l.isStreaming() && l.WholeContent != "")
+}
+
+func (l *LLM) isStreaming() bool {
+	if l.streaming != nil {
+		return *l.streaming
+	}
+	return conf.BaseConfInfo.IsStreaming
 }
 
 func (l *LLM) attempt() error {
-	if conf.BaseConfInfo.IsStreaming {
+	if l.isStreaming() {
 		return l.LLMClient.Send(l.Ctx, l)
 	}
 	content, err := l.LLMClient.SyncSend(l.Ctx, l)
@@ -95,7 +102,7 @@ func (l *LLM) attempt() error {
 func (l *LLM) canFailover() bool {
 	_, compatible := l.LLMClient.(*OpenAIReq)
 	return conf.BaseConfInfo.EnableFailover && compatible && l.providerOverride == "" &&
-		(!conf.BaseConfInfo.IsStreaming || l.WholeContent == "")
+		(!l.isStreaming() || l.WholeContent == "")
 }
 
 func (l *LLM) txtProviderType() string {

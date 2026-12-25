@@ -72,6 +72,8 @@ type LLM struct {
 
 	toolCalls int
 	toolFails int
+
+	streaming *bool
 }
 
 type TaskApprovalFunc func(operation, target, detail string) (bool, error)
@@ -492,6 +494,12 @@ func WithTaskTracker(tracker *taskflow.Tracker) Option {
 func WithContext(ctx context.Context) Option {
 	return func(p *LLM) {
 		p.Ctx = ctx
+	}
+}
+
+func WithStreaming(enabled bool) Option {
+	return func(p *LLM) {
+		p.streaming = &enabled
 	}
 }
 

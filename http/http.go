@@ -96,6 +96,8 @@ func newHTTPHandler() http.Handler {
 	mux.HandleFunc("/dashboard", requireManagementAccess(DashboardHandler))
 
 	mux.HandleFunc("/communicate", requireManagementAccess(Communicate))
+	mux.HandleFunc("/v1/chat/completions", requireOpenAIKey(OpenAIChatCompletions))
+	mux.HandleFunc("/v1/models", requireOpenAIKey(OpenAIModels))
 	mux.HandleFunc("/com/wechat", ComWechatComm)
 	mux.HandleFunc("/wechat", WechatComm)
 	mux.HandleFunc("/qq", QQBotComm)

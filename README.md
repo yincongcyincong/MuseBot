@@ -202,6 +202,7 @@ Use the environment variables below or pass lowercase flags with underscores, su
 | **LANG**                        | Language (en/zh)                                                                             | en                                                     |
 | **TOKEN_PER_USER**              | Max tokens allowed per user, 0 means no limit                                                | 10000                                                  |
 | **MAX_USER_CHAT**               | Maximum concurrent chats per user                                                            | 2                                                      |
+| **OPENAI_API_KEYS**             | Comma-separated `name:key` pairs for the OpenAI-compatible API. Empty disables `/v1/chat/completions`, see the [guide](static/doc/openai_api.md) | -                                                      |
 | **HTTP_HOST**                   | MuseBot HTTP server port                                                                     | :36060                                                 |
 | **USE_TOOLS**                   | Enable function-calling tools (true/false)                                                   | false                                                  |
 | **MAX_QA_PAIR**                 | Max number of question-answer pairs to keep as context                                       | 100                                                    |
@@ -393,6 +394,7 @@ The examples [publish both ports on the host’s loopback address](https://docs.
 - **First login** — Open the [admin console](http://127.0.0.1:18080) on the Docker host. Sign in with username `admin` and password `admin`. Set a strong, unique password immediately when prompted.
 - **Remote access** — Run `ssh -N -L 127.0.0.1:18080:127.0.0.1:18080 user@server` on your computer, replacing `user@server` with your SSH username and server address. Keep the tunnel open and use the same link in your local browser. If you use a reverse proxy, require HTTPS and additional authentication.
 - **Public webhooks** — Use an HTTPS reverse proxy on the host to forward only the required callback paths to `127.0.0.1:36060`. Keep the rest of the service, including the configuration API, private.
+- **OpenAI-compatible API** — With `openai_api_keys` set, OpenAI SDKs can call `/v1/chat/completions`. Forward only `/v1/` when exposing it. See the [guide](static/doc/openai_api.md).
 - **Existing installations** — Restrict external access first, then recreate the container with the updated port mappings. Keep your existing `/app/data` mount and environment variables to avoid starting with an empty database. If you still use the default password, change it immediately and check for unfamiliar MCP services.
 
 See the [admin guide](static/doc/admin.md).

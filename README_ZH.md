@@ -186,6 +186,7 @@ docker run -d -v musebot-data:/app/data \
 | **LANG**                        | 语言（en/zh）                                                                           | en                    |
 | **TOKEN_PER_USER**              | 每个用户可用的最大 token 数，0为不限制token                                                        | 10000                 |
 | **MAX_USER_CHAT**               | 每个用户可同时存在的最大对话数                                                                     | 2                     |
+| **OPENAI_API_KEYS**             | OpenAI 兼容接口的调用密钥，格式 `名称:密钥`，逗号分隔。为空时关闭 `/v1/chat/completions`，详见[文档](static/doc/openai_api_ZH.md) | -                     |
 | **HTTP_HOST**                   | MuseBot HTTP 服务监听端口                                                                 | :36060                |
 | **USE_TOOLS**                   | 是否启用 Function Call 工具（true/false）                                                   | false                 |
 | **MAX_QA_PAIR**                 | 上下文保留问答对数量                                                                          | 100                   |
@@ -358,6 +359,7 @@ docker run -d -v musebot-data:/app/data \
 - **首次登录**：在宿主机打开 [管理平台](http://127.0.0.1:18080)，使用初始用户名 `admin` 和密码 `admin` 登录。立即换成独立的强密码，请勿跳过改密提示。
 - **远程管理**：在自己的电脑上运行 `ssh -N -L 127.0.0.1:18080:127.0.0.1:18080 user@server`，将 `user@server` 替换为服务器的 SSH 用户和地址。保持连接，在本机浏览器打开上述地址。使用反向代理时，请启用 HTTPS 并配置额外的身份验证。
 - **公网 Webhook**：如需接收外部回调，在宿主机上用 HTTPS 反向代理只转发所需的回调路径到 `127.0.0.1:36060`。不要公开整个主服务或配置接口。
+- **OpenAI 兼容接口**：配置 `openai_api_keys` 后，可用 OpenAI SDK 调用 `/v1/chat/completions`。对外开放时只转发 `/v1/` 路径，详见[文档](static/doc/openai_api_ZH.md)。
 - **已有部署**：先限制外部访问，再按示例重建容器以更新端口映射。保留原有的 `/app/data` 挂载和环境变量，避免切换到空数据库。若仍在使用默认密码，请立即修改并检查有无陌生的 MCP 服务。
 
 详见[管理平台文档](static/doc/admin_ZH.md)。
