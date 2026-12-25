@@ -1,0 +1,29 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_8e9339cb3b5a9c 183
+admin/controller/bot.go
+  s_f84cfa2a991b22::t_08770906e865ee 78,478,499,515,590,598,612,774
+admin/controller/cron.go
+  s_f84cfa2a991b22::t_84f9e83dc49b9f 34,149
+admin/controller/proxy_test.go
+  s_f84cfa2a991b22::t_d12e5ace820ff3 73,77-99,101-106,110-113,115-116
+admin/controller/rag.go
+  s_f84cfa2a991b22::t_499d8198808fe6 37,63,89
+admin/controller/user.go
+  s_f84cfa2a991b22::t_d5ff165ac16d6d 7,129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f0ed3db967b2d1905a7b172a5b226d2364dc5684",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
