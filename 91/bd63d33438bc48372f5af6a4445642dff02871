@@ -1,0 +1,45 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_c38b15c6887aee 168-170,238
+README.md
+  s_f84cfa2a991b22::t_cd01fd5fa852d3 205,397
+README_RU.md
+  s_f84cfa2a991b22::t_0d453ae57fe1c1 320
+README_ZH.md
+  s_f84cfa2a991b22::t_ad988b6807fdcc 189,362
+conf/conf.go
+  s_f84cfa2a991b22::t_7266296b408a11 69,183,299,551
+http/http.go
+  s_f84cfa2a991b22::t_98d98d0e8dd385 99-100
+http/openai_compat.go
+  s_f84cfa2a991b22::t_5e6ec4423213a3 1-329
+http/openai_compat_test.go
+  s_f84cfa2a991b22::t_916b4c564cfa44 1-326
+llm/completion.go
+  s_f84cfa2a991b22::t_3b7d022ec6710d 1-87
+llm/failover.go
+  s_f84cfa2a991b22::t_aded72ef822bf7 75-82,86,105
+llm/llm.go
+  s_f84cfa2a991b22::t_6effa68adbdba0 75-76,500-505
+static/doc/README.md
+  s_f84cfa2a991b22::t_9f92583c3b6a66 33
+static/doc/openai_api.md
+  s_f84cfa2a991b22::t_d23b137aa075ff 1-64
+static/doc/openai_api_ZH.md
+  s_f84cfa2a991b22::t_ca5206ff686a29 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "91bd63d33438bc48372f5af6a4445642dff02871",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
