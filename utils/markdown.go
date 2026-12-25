@@ -3,6 +3,8 @@ package utils
 import (
 	"context"
 	"encoding/base64"
+	"net/url"
+	"path"
 	"regexp"
 	"strings"
 
@@ -20,8 +22,18 @@ type ContentBlock struct {
 	Media   MediaItem
 }
 
-func isVideoURL(url string) bool {
-	return strings.HasSuffix(url, ".mp4") || strings.HasSuffix(url, ".webm") || strings.HasSuffix(url, ".mov")
+func isVideoURL(rawURL string) bool {
+	mediaPath := rawURL
+	if parsed, err := url.Parse(rawURL); err == nil {
+		mediaPath = parsed.Path
+	}
+
+	switch strings.ToLower(path.Ext(mediaPath)) {
+	case ".mp4", ".webm", ".mov":
+		return true
+	default:
+		return false
+	}
 }
 
 var mediaRegex = regexp.MustCompile(
