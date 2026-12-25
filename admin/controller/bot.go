@@ -75,7 +75,7 @@ func Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/dashboard?day=%s", day), bytes.NewBuffer(nil)))
+		fmt.Sprintf("/dashboard?day=%s", url.QueryEscape(day)), bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -475,7 +475,7 @@ func GetBotUser(w http.ResponseWriter, r *http.Request) {
 		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
 		return
 	}
-	path := fmt.Sprintf("/user/list?page=%s&page_size=%s&user_id=%s", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("userId"))
+	path := fmt.Sprintf("/user/list?page=%s&page_size=%s&user_id=%s", url.QueryEscape(r.FormValue("page")), url.QueryEscape(r.FormValue("pageSize")), url.QueryEscape(r.FormValue("userId")))
 	proxy.forward(http.MethodGet, path)
 }
 
@@ -496,7 +496,7 @@ func GetBotAdminRecord(w http.ResponseWriter, r *http.Request) {
 	if proxy == nil {
 		return
 	}
-	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%d&is_deleted=0&record_type=3", r.FormValue("page"), r.FormValue("pageSize"), userIDValue.(int)*-1)
+	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%d&is_deleted=0&record_type=3", url.QueryEscape(r.FormValue("page")), url.QueryEscape(r.FormValue("pageSize")), userIDValue.(int)*-1)
 	proxy.forward(http.MethodGet, path)
 }
 
@@ -512,7 +512,7 @@ func GetBotUserRecord(w http.ResponseWriter, r *http.Request) {
 		utils.Failure(ctx, w, r, param.CodeParamError, param.MsgParamError, err)
 		return
 	}
-	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%s&record_type=0,1,2,4", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("userId"))
+	path := fmt.Sprintf("/record/list?page=%s&page_size=%s&user_id=%s&record_type=0,1,2,4", url.QueryEscape(r.FormValue("page")), url.QueryEscape(r.FormValue("pageSize")), url.QueryEscape(r.FormValue("userId")))
 	proxy.forward(http.MethodGet, path)
 }
 
@@ -587,7 +587,7 @@ func UpdateBotMCPConf(w http.ResponseWriter, r *http.Request) {
 	if proxy == nil {
 		return
 	}
-	proxy.forward(http.MethodPost, "/mcp/update?name="+r.URL.Query().Get("name"))
+	proxy.forward(http.MethodPost, "/mcp/update?name="+url.QueryEscape(r.URL.Query().Get("name")))
 }
 
 func DeleteBotMCPConf(w http.ResponseWriter, r *http.Request) {
@@ -595,7 +595,7 @@ func DeleteBotMCPConf(w http.ResponseWriter, r *http.Request) {
 	if proxy == nil {
 		return
 	}
-	body := proxy.request(http.MethodGet, "/mcp/delete?name="+r.URL.Query().Get("name"))
+	body := proxy.request(http.MethodGet, "/mcp/delete?name="+url.QueryEscape(r.URL.Query().Get("name")))
 	if body == nil {
 		return
 	}
@@ -609,7 +609,7 @@ func DisableBotMCPConf(w http.ResponseWriter, r *http.Request) {
 	if proxy == nil {
 		return
 	}
-	body := proxy.request(http.MethodGet, "/mcp/disable?disable="+r.URL.Query().Get("disable")+"&name="+r.URL.Query().Get("name"))
+	body := proxy.request(http.MethodGet, "/mcp/disable?disable="+url.QueryEscape(r.URL.Query().Get("disable"))+"&name="+url.QueryEscape(r.URL.Query().Get("name")))
 	if body == nil {
 		return
 	}
@@ -771,7 +771,7 @@ func Log(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := adminUtils.GetSSECrtClient(botInfo).Do(GetSSERequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/log?type="+typ,
+		strings.TrimSuffix(botInfo.Address, "/")+"/log?type="+url.QueryEscape(typ),
 		bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)

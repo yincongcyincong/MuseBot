@@ -180,7 +180,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - **后台发现**（`admin/checkpoint/bot.go`）：
   - 配了 etcd → `InitEtcdRegister` 从 `/services/musebot/` 前缀拉取实例并入库；
   - 未配 etcd → `ManualCheckPoint` 定时对每个 bot 的 `/pong` 做批量健康检查，写入 `BotMap`（online/offline）。
-- **后台请求转发**（`admin/controller/bot.go`）：`botProxy` 负责查找机器人、构造请求和处理错误。`forward` 只转发响应体。需要解析内容的处理器调用 `request` 并关闭响应体。SSE 单独处理。
+- **后台请求转发**（`admin/controller/bot.go`）：`botProxy` 负责查找机器人、构造请求和处理错误。`forward` 只转发响应体。需要解析内容的处理器调用 `request` 并关闭响应体。SSE 单独处理。拼接到转发地址里的查询参数一律用 `url.QueryEscape` 转义，避免名称或文件名里的 `+`、`&`、`#` 改变参数，回归入口见[后台代理](admin/controller/proxy_test.go)。
 - **后台控制**（`admin/controller/bot.go`）：通过 HTTP 反向调用各主服务的接口，实现远程 CreateBot/Restart/Stop、配置/MCP 下发、用户与记录查询、日志拉取、`/communicate` 转发（SSE）。
 
 <a id="configuration"></a>

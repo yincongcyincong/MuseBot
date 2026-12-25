@@ -34,7 +34,7 @@ func ListRagFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/rag/list?page=%s&page_size=%s&name=%s", r.FormValue("page"), r.FormValue("pageSize"), url.QueryEscape(r.FormValue("name"))), bytes.NewBuffer(nil)))
+		fmt.Sprintf("/rag/list?page=%s&page_size=%s&name=%s", url.QueryEscape(r.FormValue("page")), url.QueryEscape(r.FormValue("pageSize")), url.QueryEscape(r.FormValue("name"))), bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot user error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -60,7 +60,7 @@ func GetRagFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/rag/get?file_name="+r.FormValue("file_name"), bytes.NewBuffer(nil)))
+		strings.TrimSuffix(botInfo.Address, "/")+"/rag/get?file_name="+url.QueryEscape(r.FormValue("file_name")), bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
@@ -86,7 +86,7 @@ func DeleteRagFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet,
-		strings.TrimSuffix(botInfo.Address, "/")+"/rag/delete?file_name="+r.FormValue("file_name"), bytes.NewBuffer(nil)))
+		strings.TrimSuffix(botInfo.Address, "/")+"/rag/delete?file_name="+url.QueryEscape(r.FormValue("file_name")), bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot conf error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)
