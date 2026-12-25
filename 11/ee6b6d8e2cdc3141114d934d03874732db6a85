@@ -1,0 +1,49 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_1e988a617d7ac1 130,237
+README.md
+  s_f84cfa2a991b22::t_cc587d0bb76855 33
+README_ZH.md
+  s_f84cfa2a991b22::t_34f030aa052f30 27
+conf/i18n/i18n.en.json
+  s_f84cfa2a991b22::t_f3f83f6848cba8 81
+conf/i18n/i18n.ru.json
+  s_f84cfa2a991b22::t_07c1643bafff7a 81
+conf/i18n/i18n.zh.json
+  s_f84cfa2a991b22::t_0986e37bde1bc6 81
+rag/document.go
+  s_f84cfa2a991b22::t_32a258c09a9618 35-49,62-63,65-66
+rag/knowledge_test.go
+  s_f84cfa2a991b22::t_c067d2695ca7ac 38,47-48,65
+rag/office.go
+  s_f84cfa2a991b22::t_0ad0a3c9b39bf1 1-316
+rag/office_test.go
+  s_f84cfa2a991b22::t_033a2b626702b6 1-118
+rag/rag.go
+  s_f84cfa2a991b22::t_2c2ac6f0aa86ae 306
+static/doc/document.md
+  s_f84cfa2a991b22::t_c69e1423d1fe58 3,19-23,31-32,35
+static/doc/document_ZH.md
+  s_f84cfa2a991b22::t_c0a2907c05cee8 3,18,25-26,29
+static/doc/web_api.md
+  s_f84cfa2a991b22::t_2af67fa5b21a67 169
+static/doc/web_api_ZH.md
+  s_f84cfa2a991b22::t_f50cd4dc9484f7 169
+utils/utils.go
+  s_f84cfa2a991b22::t_7da4f8571a36a5 4,410-417,424-425,436-451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "11ee6b6d8e2cdc3141114d934d03874732db6a85",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
