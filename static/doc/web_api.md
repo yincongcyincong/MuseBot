@@ -166,7 +166,7 @@ There is **no HTTP endpoint for this on the main API server**. To change a user'
 |-----------|--------|----------|-----------------------------------------------------------------------|
 | prompt    | string | Yes      | Request content, can include commands starting with `/` or plain text |
 | user_id   | string | Yes      | User unique identifier (numeric string)                               |
-| file_name | string | Optional | File name of a document in the request body (`.txt`/`.pdf`/`.csv`/`.html`). Without it, PDF/HTML are detected by magic bytes. See [document doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/document.md) |
+| file_name | string | Optional | File name of a document in the request body (`.txt`/`.pdf`/`.docx`/`.xlsx`/`.csv`/`.html`/`.md`). Without it, PDF, HTML, Word and Excel files are detected by content. See [document doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/document.md) |
 
 * **Request Body**:
 

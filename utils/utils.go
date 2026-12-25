@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/md5"
@@ -406,15 +407,22 @@ func DetectVideoMimeType(data []byte) string {
 }
 
 func DetectDocumentType(fileName string, data []byte) string {
-	switch strings.ToLower(filepath.Ext(fileName)) {
-	case ".txt", ".pdf", ".csv", ".html", ".htm":
-		return strings.ToLower(filepath.Ext(fileName))
+	switch ext := strings.ToLower(filepath.Ext(fileName)); ext {
+	case ".txt", ".pdf", ".csv", ".html", ".htm", ".md", ".markdown":
+		return ext
+	case ".docx", ".xlsx":
+		if officeDocumentType(data) == ext {
+			return ext
+		}
+		return ""
 	}
 
 	trimmed := strings.TrimSpace(string(data[:min(len(data), 512)]))
 	switch {
 	case bytes.HasPrefix(data, []byte("%PDF-")):
 		return ".pdf"
+	case bytes.HasPrefix(data, []byte("PK\x03\x04")):
+		return officeDocumentType(data)
 	case strings.HasPrefix(strings.ToLower(trimmed), "<!doctype html"),
 		strings.HasPrefix(strings.ToLower(trimmed), "<html"):
 		return ".html"
@@ -423,6 +431,22 @@ func DetectDocumentType(fileName string, data []byte) string {
 	default:
 		return ""
 	}
+}
+
+func officeDocumentType(data []byte) string {
+	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return ""
+	}
+	for _, f := range reader.File {
+		switch f.Name {
+		case "word/document.xml":
+			return ".docx"
+		case "xl/workbook.xml":
+			return ".xlsx"
+		}
+	}
+	return ""
 }
 
 func LooksLikeText(data []byte) bool {

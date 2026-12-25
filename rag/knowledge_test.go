@@ -35,8 +35,8 @@ func TestKnowledgeBaseFileDispatch(t *testing.T) {
 		"b.csv":       "name,age\nalice,30\n",
 		"c.PDF":       "broken file",
 		"d.HTML":      "<html><body><p>delta</p></body></html>",
+		"e.md":        "# epsilon",
 		"ignored.htm": "ignored html",
-		"ignored.md":  "ignored markdown",
 		"same.txt":    "alpha",
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0600))
@@ -44,8 +44,8 @@ func TestKnowledgeBaseFileDispatch(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "folder.txt"), 0700))
 	docs, err := handleKnowledgeBase(t.Context())
 	require.NoError(t, err)
-	require.Len(t, docs, 3)
-	for i, tc := range []struct{ name, content string }{{"a.TxT", "alpha"}, {"b.csv", "alice"}, {"d.HTML", "delta"}} {
+	require.Len(t, docs, 4)
+	for i, tc := range []struct{ name, content string }{{"a.TxT", "alpha"}, {"b.csv", "alice"}, {"d.HTML", "delta"}, {"e.md", "epsilon"}} {
 		hash, err := utils.FileToMd5(filepath.Join(dir, tc.name))
 		require.NoError(t, err)
 		require.Equal(t, tc.name, docs[i].Metadata["file_name"])
@@ -62,7 +62,7 @@ func TestKnowledgeBaseFileDispatch(t *testing.T) {
 		names = append(names, name)
 	}
 	require.NoError(t, rows.Err())
-	require.Equal(t, []string{"a.TxT", "b.csv", "c.PDF", "d.HTML"}, names)
+	require.Equal(t, []string{"a.TxT", "b.csv", "c.PDF", "d.HTML", "e.md"}, names)
 	docs, err = handleKnowledgeBase(t.Context())
 	require.NoError(t, err)
 	require.Empty(t, docs)

@@ -1,6 +1,6 @@
 # Document Recognition
 
-Send a document (txt / pdf / csv / html) to the bot and ask questions about it. The document is parsed to plain text
+Send a document (txt / pdf / docx / xlsx / csv / html / md) to the bot and ask questions about it. The document is parsed to plain text
 and injected into the LLM context, so even text-only models such as DeepSeek can read it.
 
 ## Usage
@@ -16,8 +16,11 @@ Documents are handled automatically — there is no dedicated command:
 The parsed document text is written into the conversation history (the same Q/A records the bot replays
 for every request), so context survives within the session's history window.
 
-Supported formats: `.txt`, `.pdf`, `.csv`, `.html` (also `.htm`). Any other file whose content is text (e.g. `.bat`,
-`.diff`, `.log`, `.md`, `.json`, `Makefile`) is accepted and parsed as plain text by default; binary files (zip/exe/media)
+Supported formats: `.txt`, `.pdf`, `.docx`, `.xlsx`, `.csv`, `.html` (also `.htm`) and `.md` (also `.markdown`).
+Word files are read paragraph by paragraph, with table cells in a row separated by tabs. Each Excel sheet starts with
+`## sheet name` and its cells are separated by tabs. Formulas are not evaluated; the saved values are used. Legacy `.doc`,
+`.xls` and `.pptx` files are not supported yet. Any other file whose content is text (e.g. `.bat`,
+`.diff`, `.log`, `.json`, `Makefile`) is accepted and parsed as plain text by default; binary files (zip/exe/media)
 are rejected with a hint. Extracted text is truncated to ~50 KB (head + tail) to fit the model context.
 
 ## Platform Support
@@ -25,11 +28,11 @@ are rejected with a hint. Extracted text is truncated to ~50 KB (head + tail) to
 | Platform             | Supported | Notes                                             |
 |----------------------|:---------:|---------------------------------------------------|
 | 🟦 Telegram          |     ✅     | Up to 20 MB per file (Bot API download limit)     |
-| 🌈 Discord           |     ✅     | Attachments with `application/pdf` or `text/*`    |
-| 🔷 Slack             |     ✅     | File shares with pdf/txt/csv/html mimetype        |
+| 🌈 Discord           |     ✅     | Attachments that are not images, audio or video; type detected by name and content |
+| 🔷 Slack             |     ✅     | File shares that are not images or audio; type detected by name and content |
 | 🟣 Lark (Feishu)     |     ✅     | File messages; file type detected by content      |
 | 🆙 DingDing          |     ✅     | Files inside richText messages                    |
-| 🌞 QQ                |     ✅     | Attachments with pdf/text content type            |
+| 🌞 QQ                |     ✅     | Attachments that are not images, voice or video   |
 | 🚇 PersonalQQ        |     ✅     | OneBot `file` segment (needs a downloadable url)  |
 | 🌛 Web API           |     ✅     | Raw body + `file_name` query param, see [doc](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/web_api.md) |
 | ⚡️ Work WeChat       |     ❌     | Callback model has no file message type           |

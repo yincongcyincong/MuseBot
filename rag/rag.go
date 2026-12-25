@@ -303,7 +303,7 @@ func loadKnowledgeFile(ctx context.Context, entry os.DirEntry) []schema.Document
 	defer f.Close()
 
 	var size int64
-	if ext == ".pdf" {
+	if NeedsSize(ext) {
 		info, err := f.Stat()
 		if err != nil {
 			logger.ErrorCtx(ctx, "get file stat fail", "err", err)

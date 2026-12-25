@@ -32,6 +32,21 @@ var documentLoaders = map[string]func(documentSource, int64) documentloaders.Loa
 	".pdf":  func(r documentSource, size int64) documentloaders.Loader { return documentloaders.NewPDF(r, size) },
 	".csv":  func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewCSV(r) },
 	".html": func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewHTML(r) },
+	".md":   func(r documentSource, _ int64) documentloaders.Loader { return documentloaders.NewText(r) },
+	".docx": func(r documentSource, size int64) documentloaders.Loader {
+		return officeLoader{r: r, size: size, parse: parseDocx}
+	},
+	".xlsx": func(r documentSource, size int64) documentloaders.Loader {
+		return officeLoader{r: r, size: size, parse: parseXlsx}
+	},
+}
+
+func NeedsSize(ext string) bool {
+	switch ext {
+	case ".pdf", ".docx", ".xlsx":
+		return true
+	}
+	return false
 }
 
 func ParseDocument(fileName string, r io.Reader) (string, error) {
@@ -44,8 +59,11 @@ func ParseDocument(fileName string, r io.Reader) (string, error) {
 	defer cancel()
 
 	ext := docExt(fileName)
-	if ext == ".htm" {
+	switch ext {
+	case ".htm":
 		ext = ".html"
+	case ".markdown":
+		ext = ".md"
 	}
 	newLoader := documentLoaders[ext]
 	if newLoader == nil {

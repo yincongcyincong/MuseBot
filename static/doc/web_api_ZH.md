@@ -166,7 +166,7 @@
 |---------|--------|----|---------------------------|
 | prompt  | string | 是  | 请求内容，可包含命令（以 `/` 开头）或普通文本 |
 | user_id | string | 是  | 用户唯一标识（数字字符串）             |
-| file_name | string | 否 | 请求体中文档的文件名（`.txt`/`.pdf`/`.csv`/`.html`），不传时按魔数识别 PDF/HTML，详见[文档识别](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/document_ZH.md) |
+| file_name | string | 否 | 请求体中文档的文件名（`.txt`/`.pdf`/`.docx`/`.xlsx`/`.csv`/`.html`/`.md`），不传时按文件内容识别 PDF、HTML、Word 和 Excel，详见[文档识别](https://github.com/yincongcyincong/MuseBot/blob/main/static/doc/document_ZH.md) |
 
 * **请求体**：
 

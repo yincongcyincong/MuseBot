@@ -30,7 +30,7 @@ MuseBot connects chat platforms such as Telegram, Discord, Slack and WeChat to l
 - 🏗 **Easy Deployment**: Run locally or deploy to a cloud server.
 - 👀 **Identify Image**: use image to communicate with LLM,
   see [doc](static/doc/imageconf.md).
-- 📄 **Identify Document**: send txt/pdf/csv/html documents and ask questions; chat media is stored
+- 📄 **Identify Document**: send txt/pdf/docx/xlsx/csv/html/md documents and ask questions; chat media is stored
   locally per conversation, see [doc](static/doc/document.md).
 - 🎺 **Support Voice**: use voice to communicate with LLM,
   see [doc](static/doc/audioconf.md).

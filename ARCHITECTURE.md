@@ -127,7 +127,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 
 ### 附件和知识库
 
-[文档加载器](rag/document.go) 统一选择 TXT、CSV、HTML 和 PDF 解析方式。聊天附件额外接受 HTM，对未知扩展名先判断是否为文本。知识库的首次扫描和目录监听都调用 [loadKnowledgeFile](rag/rag.go)，跳过目录、未支持的格式和已有内容。单个文件解析失败时记录错误并继续扫描。
+[文档加载器](rag/document.go) 统一选择 TXT、Markdown、CSV、HTML、PDF、Word 和 Excel 解析方式。[Office 解析](rag/office.go) 只用标准库读取 zip 和 XML：docx 读 `word/document.xml`，xlsx 按工作簿顺序读取工作表、共享字符串和内联字符串。单个压缩项最多解压 64 MiB，整份文件 128 MiB，提取的文本 4 MiB，超出时报错。`DetectDocumentType` 用压缩包里的 `word/document.xml` 或 `xl/workbook.xml` 识别没有文件名的 Office 文件，扩展名与内容不符时拒绝。聊天附件额外接受 HTM，对未知扩展名先判断是否为文本。知识库的首次扫描和目录监听都调用 [loadKnowledgeFile](rag/rag.go)，跳过目录、未支持的格式和已有内容。单个文件解析失败时记录错误并继续扫描。
 
 [音频转换](utils/audio.go) 中的 `runAudioFFmpeg` 处理标准输入、输出和诊断信息。每种转换保留自己的采样率、编码参数和错误文本。
 
@@ -234,7 +234,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [内置工具](conf/builtin_tools_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [OpenAI 与 Ollama](llm/provider_contract_test.go) · [后台代理](admin/controller/proxy_test.go) |
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [停止生成](robot/stop_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
-| MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
+| MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [Word 与 Excel](rag/office_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
 | 定时任务与消息 | [平台分发](robot/task_message_test.go) · [聊天操作](robot/cron_command_test.go) · [HTTP 调度](http/cron_test.go) · [注册异常](robot/cron_test.go) |
 | HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [OpenAI 兼容接口与 SDK](http/openai_compat_test.go) · [搜索请求与响应限制](websearch/http_test.go) · [搜索服务回退](websearch/failover_test.go) · [WebRouter 搜索](llm/webrouter_search_test.go) · [网页读取](llm/webrouter_read_test.go) |
 
