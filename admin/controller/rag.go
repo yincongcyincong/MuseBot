@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	adminUtils "github.com/yincongcyincong/MuseBot/admin/utils"
@@ -33,7 +34,7 @@ func ListRagFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp, err := adminUtils.GetCrtClient(botInfo).Do(GetRequest(ctx, http.MethodGet, strings.TrimSuffix(botInfo.Address, "/")+
-		fmt.Sprintf("/rag/list?page=%s&page_size=%s&name=%s", r.FormValue("page"), r.FormValue("pageSize"), r.FormValue("name")), bytes.NewBuffer(nil)))
+		fmt.Sprintf("/rag/list?page=%s&page_size=%s&name=%s", r.FormValue("page"), r.FormValue("pageSize"), url.QueryEscape(r.FormValue("name"))), bytes.NewBuffer(nil)))
 	if err != nil {
 		logger.ErrorCtx(ctx, "get bot user error", "err", err)
 		utils.Failure(ctx, w, r, param.CodeServerFail, param.MsgServerFail, err)

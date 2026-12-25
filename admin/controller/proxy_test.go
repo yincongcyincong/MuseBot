@@ -70,6 +70,26 @@ func TestBotProxyRoutes(t *testing.T) {
 	}
 }
 
+func TestBotProxyEscapesName(t *testing.T) {
+	old := adminConf.RegisterConfInfo.Type
+	adminConf.RegisterConfInfo.Type = "etcd"
+	t.Cleanup(func() { adminConf.RegisterConfInfo.Type = old })
+	name := "daily news & weather 天气"
+	for path, handler := range map[string]http.HandlerFunc{"/cron/list": ListCrons, "/rag/list": ListRagFiles} {
+		t.Run(path, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, path, r.URL.Path)
+				assert.Equal(t, name, r.FormValue("name"))
+				_, _ = io.WriteString(w, "response body")
+			}))
+			defer server.Close()
+			w := httptest.NewRecorder()
+			handler(w, getQuery("/?id="+url.QueryEscape(server.URL)+"&page=1&name="+url.QueryEscape(name)))
+			assert.Equal(t, "response body", w.Body.String())
+		})
+	}
+}
+
 func TestBotProxyErrors(t *testing.T) {
 	old := adminConf.RegisterConfInfo.Type
 	adminConf.RegisterConfInfo.Type = "etcd"
