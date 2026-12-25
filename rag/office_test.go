@@ -70,6 +70,31 @@ func TestParseXlsx(t *testing.T) {
 	require.Equal(t, "## 销售\n产品\t金额\n苹果\t12.5\tTRUE\n\n## Notes\n备注 内容", text)
 }
 
+func TestParseXlsxKeepsBlankCellsInPlace(t *testing.T) {
+	sheet := `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="inlineStr"><is><t>Item</t></is></c><c r="B1" t="inlineStr"><is><t>Cost</t></is></c><c r="C1" t="inlineStr"><is><t>Owner</t></is></c></row>
+<row r="2"><c r="A2" t="inlineStr"><is><t>Lamp</t></is></c><c r="C2" t="inlineStr"><is><t>Pat</t></is></c></row>
+<row r="3"><c r="A3"/><c r="B3"><v>7</v></c><c r="C3"/></row>
+<row r="4"><c r="C4" t="inlineStr"><is><t>Kim</t></is></c></row>
+<row r="5"><c><v>1</v></c><c><v>2</v></c><c r="AB5"><v>28</v></c><c><v>29</v></c></row>
+<row r="6"><c r="A6"><v>1</v></c><c r="ZZZZZZ6"><v>2</v></c></row>
+</sheetData></worksheet>`
+	text, err := ParseDocument("costs.xlsx", bytes.NewReader(zipFixture(t, map[string]string{
+		"xl/workbook.xml":          `<workbook><sheets><sheet name="Costs"/></sheets></workbook>`,
+		"xl/worksheets/sheet1.xml": sheet,
+	})))
+	require.NoError(t, err)
+	require.Equal(t, strings.Join([]string{
+		"## Costs",
+		"Item\tCost\tOwner",
+		"Lamp\t\tPat",
+		"\t7",
+		"\t\tKim",
+		"1\t2" + strings.Repeat("\t", 26) + "28\t29",
+		"1\t2",
+	}, "\n"), text)
+}
+
 func TestParseMarkdown(t *testing.T) {
 	for _, name := range []string{"notes.md", "notes.markdown"} {
 		text, err := ParseDocument(name, strings.NewReader("# 标题\n\n- 项目"))
