@@ -30,3 +30,18 @@ func TestExtractContentBlocks(t *testing.T) {
 	}
 
 }
+
+func TestIsVideoURL(t *testing.T) {
+	tests := map[string]bool{
+		"https://example.com/clip.mp4":                     true,
+		"https://example.com/clip.mp4?X-Amz-Signature=abc": true,
+		"https://example.com/CLIP.MOV":                     true,
+		"file:///tmp/clip.webm":                            true,
+		"https://example.com/photo.png?source=clip.mp4":    false,
+		"https://example.com/photo.jpg":                    false,
+		"https://example.com/":                             false,
+	}
+	for rawURL, want := range tests {
+		assert.Equal(t, want, isVideoURL(rawURL), rawURL)
+	}
+}
