@@ -216,7 +216,7 @@ Use the environment variables below or pass lowercase flags with underscores, su
 | **BOT_NAME**                    | Bot name                                                                                     | MuseBot                                                |
 | **CHAT_ANY_WHERE_TOKEN**        | ChatAnyWhere platform token                                                                  | -                                                      |
 | **SMART_MODE**                  | Automatically check what you want to generate (txt/photo/video) and route multi-step tasks to `/task` | true |
-| **WEB_SEARCH_PROVIDER** | Choose a provider for [task web search](#task-web-search) | `default` |
+| **WEB_SEARCH_PROVIDER** | Provider for [task web search](#task-web-search). Comma-separated providers fall back in order | `default` |
 | **SEND_MCP_RES**                | send mcp result to user                                                                      | false                                                  |
 | **TASK_AUTO_APPROVE**           | auto approve task tool operations (commands/config changes) without /y confirmation          | false                                                  |
 | **DEFAULT_MODEL**               | default txt model                                                                            | -                                                      |
@@ -429,7 +429,7 @@ export WEB_SEARCH_PROVIDER=outcrawl
 export OUTCRAWL_API_KEY="your-api-key"
 ```
 
-`WEB_SEARCH_PROVIDER` overrides the saved `tools.web_search_provider` setting. On a fresh installation you can also pass `-web_search_provider=outcrawl`. Only `default` falls back to another service. Other providers return missing-key and API errors to the task.
+`WEB_SEARCH_PROVIDER` overrides the saved `tools.web_search_provider` setting. On a fresh installation you can also pass `-web_search_provider=outcrawl`. List several providers separated by commas to fall back in order, for example `WEB_SEARCH_PROVIDER=tinyfish,olostep,default`. When one has no key, runs out of credits or fails, the next one is tried. The task only gets an error when all of them fail, and that error lists each provider's reason. With a single provider, its own error is returned. An unknown name makes the whole list invalid and no request is sent. `web_read` is enabled when the list includes `webrouter`.
 
 - Parallel uses `https://search.parallel.ai/mcp`. Agents and retries within one `/task` or `/mcp` run share an anonymous session ID. Anonymous usage is subject to service limits.
 - Without a key, Keenable limits requests per IP and [logs the query, IP address and user agent](https://docs.keenable.ai/authentication#try-it-without-a-key).

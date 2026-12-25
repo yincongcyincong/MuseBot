@@ -96,9 +96,9 @@
 3. 任务通过 `AgentInfo.ToolSet()` 获取分配给当前步骤的工具。未分配智能体时不携带工具。两种入口都用 `llm.WithTools` 把工具集交给模型。
 4. [OpenAI](llm/openai.go) 和 [Ollama](llm/ollama.go) 负责各自的请求格式和工具消息转换。同步和流式调用共用 `runRounds`，流式分片由 [receiveLLMStream](llm/protocol.go) 处理。内置搜索由 `websearch.Search` 选择服务商。
 
-[搜索入口](websearch/search.go) 统一处理服务商名称、查询长度、超时和响应格式。新增服务商时，在 `providers` 注册并补齐[搜索测试](websearch/search_test.go)。各服务商的配置和密钥见[任务联网搜索](README_ZH.md#任务联网搜索)。
+[搜索入口](websearch/search.go) 统一处理服务商名称、查询长度、超时和响应格式。`ParseProviders` 把逗号分隔的配置解析成有序列表，名称未知时整项拒绝。`Search` 依次调用，每个服务商单独计算 45 秒超时，第一个成功的结果即返回。请求被取消时立即停止，不再尝试后面的服务商。全部失败时用 `errors.Join` 汇总各家的原因。新增服务商时，在 `providers` 注册并补齐[搜索测试](websearch/search_test.go)。各服务商的配置和密钥见[任务联网搜索](README_ZH.md#任务联网搜索)。
 
-选择 `WEB_SEARCH_PROVIDER=webrouter` 时，搜索智能体额外获得 `web_read`。搜索和网页读取共用 [runWebRouter](websearch/webrouter.go)，统一处理命令参数、子进程环境、取消和错误。外层超时为 45 秒，CLI 超时为 40 秒。搜索和读取的标准输出上限分别为 512 KiB 和 4 MiB，返回给模型的网页正文最多 20,000 个字符。
+`WEB_SEARCH_PROVIDER` 的列表包含 `webrouter` 时，搜索智能体额外获得 `web_read`。搜索和网页读取共用 [runWebRouter](websearch/webrouter.go)，统一处理命令参数、子进程环境、取消和错误。外层超时为 45 秒，CLI 超时为 40 秒。搜索和读取的标准输出上限分别为 512 KiB 和 4 MiB，返回给模型的网页正文最多 20,000 个字符。
 
 ### 任务编排（`llm/task.go`，多智能体）
 [ExecuteTask](llm/task.go) 调用 `planTask` 拆分任务，交给 `executePlan` 执行。需要复查时，`reflectTask` 根据结果调整后续步骤，最后由 `summarizeTask` 汇总。联网搜索由规划器按需安排。
@@ -236,7 +236,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [停止生成](robot/stop_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
 | 定时任务与消息 | [平台分发](robot/task_message_test.go) · [聊天操作](robot/cron_command_test.go) · [HTTP 调度](http/cron_test.go) · [注册异常](robot/cron_test.go) |
-| HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [OpenAI 兼容接口与 SDK](http/openai_compat_test.go) · [搜索请求与响应限制](websearch/http_test.go) · [WebRouter 搜索](llm/webrouter_search_test.go) · [网页读取](llm/webrouter_read_test.go) |
+| HTTP 与搜索 | [管理接口参数与配置](http/request_test.go) · [指标路由](http/http_test.go) · [Webhook](http/webhook_test.go) · [OpenAI 兼容接口与 SDK](http/openai_compat_test.go) · [搜索请求与响应限制](websearch/http_test.go) · [搜索服务回退](websearch/failover_test.go) · [WebRouter 搜索](llm/webrouter_search_test.go) · [网页读取](llm/webrouter_read_test.go) |
 
 在仓库根目录运行 `go test ./... -count=1`。七轮全仓回归均有 19 个包含测试的包通过。表格中的逐字节比较属于重构时的一次性验证，常规测试覆盖代表性用例。
 

@@ -55,16 +55,9 @@ var providers = map[string]provider{
 func Providers() []string { return slices.Sorted(maps.Keys(providers)) }
 
 func Search(ctx context.Context, name string, req Request) (string, error) {
-	name = strings.ToLower(strings.TrimSpace(name))
-	switch name {
-	case "":
-		name = "default"
-	case "disabled":
-		return "", errors.New("web search is disabled")
-	}
-	run, ok := providers[name]
-	if !ok {
-		return "", errors.New("unknown web search provider")
+	names, err := ParseProviders(name)
+	if err != nil {
+		return "", err
 	}
 	req.Query = strings.TrimSpace(req.Query)
 	if req.Query == "" {
@@ -73,14 +66,53 @@ func Search(ctx context.Context, name string, req Request) (string, error) {
 	if utf8.RuneCountInString(req.Query) > maxQueryRunes {
 		return "", fmt.Errorf("query exceeds %d characters", maxQueryRunes)
 	}
+	var failures []error
+	for _, provider := range names {
+		results, err := searchOne(ctx, provider, req)
+		if err == nil {
+			data, err := json.Marshal(Response{Query: req.Query, Results: results})
+			return string(data), err
+		}
+		if ctx != nil && ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if len(names) == 1 {
+			return "", err
+		}
+		failures = append(failures, fmt.Errorf("%s: %w", provider, err))
+	}
+	return "", fmt.Errorf("all web search providers failed: %w", errors.Join(failures...))
+}
+
+func ParseProviders(value string) ([]string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	switch value {
+	case "":
+		return []string{"default"}, nil
+	case "disabled":
+		return nil, errors.New("web search is disabled")
+	}
+	names := make([]string, 0, 4)
+	for _, name := range strings.Split(value, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" || slices.Contains(names, name) {
+			continue
+		}
+		if _, ok := providers[name]; !ok {
+			return nil, fmt.Errorf("unknown web search provider %q", name)
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return []string{"default"}, nil
+	}
+	return names, nil
+}
+
+func searchOne(ctx context.Context, name string, req Request) ([]Result, error) {
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
-	results, err := run(ctx, req)
-	if err != nil {
-		return "", err
-	}
-	data, err := json.Marshal(Response{Query: req.Query, Results: results})
-	return string(data), err
+	return providers[name](ctx, req)
 }
 
 func withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {

@@ -43,6 +43,17 @@ func TestWebSearchProviderConfiguration(t *testing.T) {
 			t.Fatalf("saved provider %q changed to %q", provider, ToolsConfInfo.WebSearchProvider)
 		}
 	}
+	for value, want := range map[string][2]bool{
+		"tinyfish,webrouter": {true, true},
+		"tinyfish,olostep":   {true, false},
+		"disabled":           {false, false},
+		"tinyfish,unknown":   {false, false},
+	} {
+		ToolsConfInfo = &ToolsConf{WebSearchProvider: value}
+		if WebSearchEnabled() != want[0] || WebReadEnabled() != want[1] {
+			t.Fatalf("%q: search %v read %v", value, WebSearchEnabled(), WebReadEnabled())
+		}
+	}
 	t.Setenv("WEB_SEARCH_PROVIDER", "parallel")
 	EnvToolsConf()
 	if ToolsConfInfo.WebSearchProvider != "parallel" {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,7 +67,7 @@ var (
 )
 
 func InitToolsConf() {
-	flag.StringVar(&ToolsConfInfo.WebSearchProvider, "web_search_provider", "default", "task web search provider: "+strings.Join(websearch.Providers(), ", ")+", or disabled")
+	flag.StringVar(&ToolsConfInfo.WebSearchProvider, "web_search_provider", "default", "task web search providers in fallback order, comma-separated: "+strings.Join(websearch.Providers(), ", ")+"; or disabled")
 	flag.String("allowed_commands", "", "comma-separated executable allowlist")
 	flag.Int("command_timeout_sec", 60, "built-in command timeout in seconds")
 
@@ -293,7 +294,13 @@ func RegisterBuiltinTools() {
 }
 
 func WebReadEnabled() bool {
-	return strings.ToLower(strings.TrimSpace(ToolsConfInfo.WebSearchProvider)) == "webrouter"
+	names, err := websearch.ParseProviders(ToolsConfInfo.WebSearchProvider)
+	return err == nil && slices.Contains(names, "webrouter")
+}
+
+func WebSearchEnabled() bool {
+	_, err := websearch.ParseProviders(ToolsConfInfo.WebSearchProvider)
+	return err == nil
 }
 
 func InsertTools(clientName string) {

@@ -186,7 +186,7 @@ func OpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 		UserID:    user.UserId,
 		Messages:  req.Messages,
 		Stream:    req.Stream,
-		WebSearch: conf.BaseConfInfo.UseTools && !strings.EqualFold(conf.ToolsConfInfo.WebSearchProvider, "disabled"),
+		WebSearch: conf.BaseConfInfo.UseTools && conf.WebSearchEnabled(),
 	}
 	if !req.Stream {
 		result, err := llm.Complete(ctx, completion)
