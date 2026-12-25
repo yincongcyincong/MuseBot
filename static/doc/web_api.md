@@ -189,6 +189,7 @@ curl -N -X POST --data-binary @notes.txt \
 | `/state` | View current session state and settings                 |
 | `/clear` | Clear all conversation history                          |
 | `/retry` | Retry last question                                     |
+| `/stop`  | Stop the reply or task running for the same `user_id`   |
 | `/photo` | Generate image based on prompt or uploaded image        |
 | `/video` | Generate video based on prompt                          |
 | `/task`  | Let multiple agents, including MCP/skill agents, work  |

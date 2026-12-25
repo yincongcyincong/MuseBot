@@ -120,6 +120,7 @@ const (
 	State      = "state"
 	Clear      = "clear"
 	Retry      = "retry"
+	Stop       = "stop"
 	Chat       = "chat"
 	Photo      = "photo"
 	EditPhoto  = "edit_photo"

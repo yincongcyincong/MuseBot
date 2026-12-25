@@ -190,6 +190,7 @@ curl -N -X POST --data-binary @notes.txt \
 | `/state`   | 查看当前会话状态和设置       |
 | `/clear`   | 清除所有对话历史          |
 | `/retry`   | 重试上一次提问           |
+| `/stop`    | 停止同一 `user_id` 正在生成的回复或任务 |
 | `/photo`   | 根据提示或上传图片生成图像     |
 | `/video`   | 根据提示生成视频          |
 | `/task`    | 让多个代理（包括 MCP 和 Skill 代理）协作完成任务 |

@@ -50,6 +50,9 @@ type RobotInfo struct {
 
 	turnFailed bool
 
+	cancelTurn     context.CancelCauseFunc
+	unregisterTurn func()
+
 	chatSlotAcquired bool
 	chatSlotReleased bool
 	chatSlotDeferred bool
@@ -228,7 +231,12 @@ func NewRobot(options ...botOption) *RobotInfo {
 		r.Ctx = context.Background()
 	}
 
-	ctx, cancel := context.WithTimeout(r.Ctx, 30*time.Minute)
+	ctx, cancelCause := context.WithCancelCause(r.Ctx)
+	ctx, cancelTimeout := context.WithTimeout(ctx, 30*time.Minute)
+	cancel := func() {
+		cancelTimeout()
+		cancelCause(nil)
+	}
 
 	if ctx.Value("bot_name") == nil {
 		ctx = context.WithValue(ctx, "bot_name", conf.BaseConfInfo.BotName)
@@ -239,6 +247,7 @@ func NewRobot(options ...botOption) *RobotInfo {
 
 	r.Ctx = ctx
 	r.Cancel = cancel
+	r.cancelTurn = cancelCause
 	return r
 }
 
@@ -479,6 +488,9 @@ func (r *RobotInfo) TalkingPreCheck(f func()) {
 	}
 
 	r.chatSlotAcquired = true
+	if r.cancelTurn != nil {
+		r.unregisterTurn = registerTurn(turnOwner(userId, chatId), r.cancelTurn)
+	}
 	f()
 
 	if !r.chatSlotDeferred {
@@ -498,6 +510,9 @@ func (r *RobotInfo) releaseChatSlot() {
 		return
 	}
 	r.chatSlotReleased = true
+	if r.unregisterTurn != nil {
+		r.unregisterTurn()
+	}
 	_, _, userId := r.GetChatIdAndMsgIdAndUserID()
 	utils.DecreaseUserChat(userId)
 }
@@ -631,6 +646,8 @@ func (r *RobotInfo) ExecCmd(cmd string, defaultFunc func(), modeFunc func(string
 			emptyPromptFunc = t.sendForceReply(name + "_empty_content")
 		}
 		r.sendMultiAgent(emptyPromptFunc)
+	case param.Stop:
+		r.stopActiveTurns()
 	case param.Approve, "approve":
 		r.resolveTaskToolApproval(true)
 	case param.Deny, "deny":
@@ -646,6 +663,15 @@ func (r *RobotInfo) ExecCmd(cmd string, defaultFunc func(), modeFunc func(string
 			defaultFunc()
 		}
 	}
+}
+
+func (r *RobotInfo) stopActiveTurns() {
+	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
+	key := "stop_none"
+	if stopTurns(turnOwner(userId, chatId)) > 0 {
+		key = "stop_done"
+	}
+	r.SendMsg(chatId, i18n.GetMessage(key, nil), msgId, "", nil)
 }
 
 func (r *RobotInfo) resolveTaskToolApproval(approved bool) {
@@ -779,6 +805,11 @@ func (r *RobotInfo) ExecLLM(msgContent string, msgChan *MsgChan) {
 	)
 
 	err := llmClient.CallLLM()
+	if err != nil && turnStopped(r.Ctx) {
+		logger.InfoCtx(r.Ctx, "chat stopped by user", "userID", userId)
+		r.turnFailed = true
+		return
+	}
 	if err != nil {
 		logger.ErrorCtx(r.Ctx, "get content fail", "err", err)
 		r.turnFailed = true
@@ -927,6 +958,10 @@ func (r *RobotInfo) sendMultiAgent(emptyPromptFunc func()) {
 			}()
 
 			err := dpReq.ExecuteTask()
+			if err != nil && turnStopped(r.Ctx) {
+				logger.InfoCtx(r.Ctx, "task stopped by user", "userID", userId)
+				return
+			}
 			if err != nil {
 				logger.WarnCtx(r.Ctx, "execute task fail", "err", err)
 				r.SendMsg(chatId, i18n.GetMessage("llm_request_fail", map[string]interface{}{

@@ -139,6 +139,10 @@ func CreateBot(ctx context.Context) *tgbotapi.BotAPI {
 			Description: i18n.GetMessage("commands.retry.description", nil),
 		},
 		tgbotapi.BotCommand{
+			Command:     param.Stop,
+			Description: i18n.GetMessage("commands.stop.description", nil),
+		},
+		tgbotapi.BotCommand{
 			Command:     param.TxtModel,
 			Description: i18n.GetMessage("commands.mode.description", nil),
 		},

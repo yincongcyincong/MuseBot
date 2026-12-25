@@ -224,6 +224,10 @@ docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin08
 
 Повторить последний вопрос.
 
+### /stop
+
+Остановить формируемый ответ или задачу `/task`. Затрагивает только ваши запросы в этом чате.
+
 ### /txt\_type /photo\_type /video\_type /rec\_type
 
 Выбрать тип модели для текста/фото/видео/распознавания.

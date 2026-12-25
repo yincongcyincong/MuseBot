@@ -277,6 +277,10 @@ docker run -d -v musebot-data:/app/data \
 
 重试上一次问题。
 
+### `/stop`
+
+停止正在生成的回复或 `/task` 任务。只影响同一会话里你自己发起的请求。
+
 ### `/txt_type /photo_type /video_type /rec_type`
 
 选择你想用的 文字/图片/视频的 模型类型.      

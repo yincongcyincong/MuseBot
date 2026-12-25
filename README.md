@@ -309,6 +309,10 @@ clear all of your communication record with deepseek. this record use for helpin
 
 retry last question.
 
+### /stop $stop
+
+Stop the reply or `/task` run that is being generated. It only affects your own requests in the same chat.
+
 ### /txt_type /photo_type /video_type /rec_type $txt_type $photo_type $video_type $rec_type
 
 choose txt/photo/video/recognize model type.    
