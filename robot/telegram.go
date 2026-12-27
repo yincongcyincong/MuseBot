@@ -387,16 +387,14 @@ func (t *TelegramRobot) handleCommand() {
 func (t *TelegramRobot) sendChatMessage() {
 	chatId, msgID, _ := t.Robot.GetChatIdAndMsgIdAndUserID()
 	messageText := t.Prompt
-	if t.Update.Message != nil {
-		if messageText == "" {
-			messageText = t.Update.Message.Caption
-		}
-	} else {
-		t.Update.Message = new(tgbotapi.Message)
+	if messageText == "" && t.Update.Message != nil {
+		messageText = t.Update.Message.Caption
 	}
 
 	content := utils.ReplaceCommand(messageText, "/chat", t.Bot.Self.UserName)
-	t.Update.Message.Text = content
+	if t.Update.Message != nil {
+		t.Update.Message.Text = content
+	}
 	t.Prompt = content
 
 	if len(content) == 0 && t.DocContent == nil {
