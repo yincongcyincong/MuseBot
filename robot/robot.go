@@ -873,15 +873,20 @@ func (r *RobotInfo) retryLastQuestion() {
 	chatId, msgId, userId := r.GetChatIdAndMsgIdAndUserID()
 
 	records := db.GetMsgRecord(userId)
-	if records != nil && len(records.AQs) > 0 {
-		r.Robot.requestLLM(records.AQs[len(records.AQs)-1].Question)
-	} else {
+	if records == nil || len(records.AQs) == 0 {
 		r.SendMsg(chatId, i18n.GetMessage("last_question_fail", nil),
 			msgId, tgbotapi.ModeMarkdown, nil)
+		return
 	}
 
-	return
-
+	question := strings.TrimSpace(records.AQs[len(records.AQs)-1].Question)
+	switch command, args := ParseCommand(question); commandName(command) {
+	case param.Chat, param.Retry:
+		question = args
+	}
+	r.Robot.setCommand("")
+	r.Robot.setPrompt(question)
+	r.Robot.sendChatMessage()
 }
 
 func (r *RobotInfo) sendMultiAgent(emptyPromptFunc func()) {
