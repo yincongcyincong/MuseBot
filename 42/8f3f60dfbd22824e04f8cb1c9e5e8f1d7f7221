@@ -1,0 +1,65 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_591e48c1a90c22 148-149
+README.md
+  s_f84cfa2a991b22::t_12a470636085da 335
+README_RU.md
+  s_f84cfa2a991b22::t_5c543715fe64d8 245
+README_ZH.md
+  s_f84cfa2a991b22::t_ab508cacbb6eed 303
+admin/adminui/assets/index-lAX_SOvK.js
+  s_f84cfa2a991b22::t_784a421d10e1b1 223,236
+admin/adminui/index.html
+  s_f84cfa2a991b22::t_59d6a2bff3d940 10
+admin/packages/adminui/src/i18n/I18n.jsx
+  s_f84cfa2a991b22::t_59029975f4f8f7 57-58,202-203
+admin/packages/adminui/src/pages/BotChat.jsx
+  s_f84cfa2a991b22::t_85ba6f802aab75 183,206-207,222
+admin/packages/adminui/src/pages/BotUser.jsx
+  s_f84cfa2a991b22::t_5fdf80433a3dcc 130,148-149,161
+conf/i18n/i18n.en.json
+  s_f84cfa2a991b22::t_65168ff01b7994 14
+conf/i18n/i18n.ru.json
+  s_f84cfa2a991b22::t_fb566891bb6b6a 14
+conf/i18n/i18n.zh.json
+  s_f84cfa2a991b22::t_c5777f75823bde 14
+db/db.go
+  s_f84cfa2a991b22::t_9605558e7d0269 24-25,44-45,142-143,164-165,293-295,325-370
+db/msgrecord.go
+  s_f84cfa2a991b22::t_a4968be9ba98e8 31-38,42-54,79-87,258-259,265,273-276,283-288,290,343,357,367,373-374,384
+db/token_usage_test.go
+  s_f84cfa2a991b22::t_3b67107ac67037 1-67
+db/user.go
+  s_f84cfa2a991b22::t_585d498ec476ea 18-27,53,57,109-114,116-121,135,149
+http/openai_compat.go
+  s_f84cfa2a991b22::t_76145025550377 197,269,289-290,293-294
+http/openai_compat_test.go
+  s_f84cfa2a991b22::t_ed08d64593f82d 135
+llm/completion.go
+  s_f84cfa2a991b22::t_fadc11e9fc740a 90
+llm/llm.go
+  s_f84cfa2a991b22::t_79770da57cd582 239-244,255-261,369,377,385,390-391
+llm/request.go
+  s_f84cfa2a991b22::t_a6d51daa2c0ea1 9,46-51
+param/param.go
+  s_f84cfa2a991b22::t_711b69e0029c91 329-334
+robot/robot.go
+  s_f84cfa2a991b22::t_068362ded54d24 856-857,1191-1197,1273,1287,1291-1306,1324-1333,1380-1388
+robot/state_test.go
+  s_f84cfa2a991b22::t_ea2f7ecc9f34c4 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "428f3f60dfbd22824e04f8cb1c9e5e8f1d7f7221",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
