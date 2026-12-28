@@ -11,7 +11,7 @@
   "commands.chat.description": "允许机器人通过 /chat 命令在群组中聊天，无需将机器人设为群组管理员。",
   "commands.task.description": "多个智能体（包括 MCP 和 Skill 智能体）互相协作，获取最终结果。",
   "commands.cron.description": "定时任务操作",
-  "state_content": "🟣 您的总 Token 使用量：%d\n\n🟣 您今天的 Token 使用量：%d\n\n🟣 您本周的 Token 使用量：%d\n\n🟣 您本月的 Token 使用量：%d",
+  "state_content": "🟣 总 Token：{{.total}}（输入 {{.total_prompt}} / 输出 {{.total_completion}}）\n\n🟣 今天：{{.today}}（输入 {{.today_prompt}} / 输出 {{.today_completion}}）\n\n🟣 近 7 天：{{.week}}（输入 {{.week_prompt}} / 输出 {{.week_completion}}）\n\n🟣 近 30 天：{{.month}}（输入 {{.month_prompt}} / 输出 {{.month_completion}}）",
   "chat_mode": "🚀**选择聊天模式**",
   "set_mode": "设置模式失败！",
   "command_notice": "🤖**选择命令**",

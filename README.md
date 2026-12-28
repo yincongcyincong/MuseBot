@@ -332,7 +332,7 @@ show current model type and model.
 
 ### /state $state
 
-calculate one user token usage.    
+calculate one user token usage. Total, today, the last 7 days and the last 30 days each show input and output tokens. Quotas use the total.    
 <img width="374" alt="aa92b3c9580da6926a48fc1fc5c37c03" src="https://github.com/user-attachments/assets/0814b3ac-dcf6-4ec7-ae6b-3b8d190a0132" />
 
 ### /photo /edit_photo $photo $edit_photo

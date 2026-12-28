@@ -326,10 +326,12 @@ type LLMConfig struct {
 }
 
 type ContextState struct {
-	Token     int
-	RecordID  int64
-	SkipCheck bool
-	UseRecord bool
+	Token           int
+	PromptToken     int
+	CompletionToken int
+	RecordID        int64
+	SkipCheck       bool
+	UseRecord       bool
 }
 
 type DocInfo struct {

@@ -11,7 +11,7 @@
   "commands.chat.description": "Позволяет боту общаться через команду /chat в группах без необходимости делать бота администратором.",
   "commands.task.description": "Мультиагентное взаимодействие, включая MCP- и skill-агентов, для получения результата.",
   "commands.cron.description": "операция cron",
-  "state_content": "🟣 Всего использовано токенов: %d\n\n🟣 Использовано токенов сегодня: %d\n\n🟣 Использовано токенов на этой неделе: %d\n\n🟣 Использовано токенов в этом месяце: %d",
+  "state_content": "🟣 Всего токенов: {{.total}} (ввод {{.total_prompt}} / вывод {{.total_completion}})\n\n🟣 Сегодня: {{.today}} (ввод {{.today_prompt}} / вывод {{.today_completion}})\n\n🟣 За 7 дней: {{.week}} (ввод {{.week_prompt}} / вывод {{.week_completion}})\n\n🟣 За 30 дней: {{.month}} (ввод {{.month_prompt}} / вывод {{.month_completion}})",
   "chat_mode": "🚀**Выберите режим чата**",
   "set_mode": "Не удалось установить режим!",
   "command_notice": "🤖**Выберите команду**",

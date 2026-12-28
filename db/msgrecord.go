@@ -28,26 +28,30 @@ type UserRecords struct {
 }
 
 type AQ struct {
-	Question   string `json:"question"`
-	Answer     string `json:"answer"`
-	Content    string `json:"content"`
-	Token      int    `json:"token"`
-	Mode       string `json:"mode"`
-	CreateTime int64  `json:"create_time"`
+	Question        string `json:"question"`
+	Answer          string `json:"answer"`
+	Content         string `json:"content"`
+	Token           int    `json:"token"`
+	PromptToken     int    `json:"prompt_token"`
+	CompletionToken int    `json:"completion_token"`
+	Mode            string `json:"mode"`
+	CreateTime      int64  `json:"create_time"`
 }
 
 type Record struct {
-	ID         int64  `json:"id"`
-	UserId     string `json:"user_id"`
-	Question   string `json:"question"`
-	Answer     string `json:"answer"`
-	Content    string `json:"content"`
-	Token      int    `json:"token"`
-	IsDeleted  int    `json:"is_deleted"`
-	CreateTime int64  `json:"create_time"`
-	RecordType int    `json:"record_type"`
-	Mode       string `json:"mode"`
-	UpdateTime int64  `json:"update_time"`
+	ID              int64  `json:"id"`
+	UserId          string `json:"user_id"`
+	Question        string `json:"question"`
+	Answer          string `json:"answer"`
+	Content         string `json:"content"`
+	Token           int    `json:"token"`
+	PromptToken     int    `json:"prompt_token"`
+	CompletionToken int    `json:"completion_token"`
+	IsDeleted       int    `json:"is_deleted"`
+	CreateTime      int64  `json:"create_time"`
+	RecordType      int    `json:"record_type"`
+	Mode            string `json:"mode"`
+	UpdateTime      int64  `json:"update_time"`
 }
 
 var MsgRecord = sync.Map{}
@@ -72,13 +76,15 @@ func InsertMsgRecord(ctx context.Context, userId string, aq *AQ, insertDB bool) 
 
 	if insertDB {
 		go InsertRecordInfo(ctx, &Record{
-			UserId:     userId,
-			Question:   aq.Question,
-			Answer:     aq.Answer,
-			Content:    aq.Content,
-			Token:      aq.Token,
-			Mode:       aq.Mode,
-			RecordType: param.TextRecordType,
+			UserId:          userId,
+			Question:        aq.Question,
+			Answer:          aq.Answer,
+			Content:         aq.Content,
+			Token:           aq.Token,
+			PromptToken:     aq.PromptToken,
+			CompletionToken: aq.CompletionToken,
+			Mode:            aq.Mode,
+			RecordType:      param.TextRecordType,
 		})
 	}
 }
@@ -249,19 +255,23 @@ func GetLastSuccessLLMConf() (txtType, txtModel string) {
 }
 
 func InsertRecordInfo(ctx context.Context, record *Record) (int64, error) {
-	query := `INSERT INTO records (user_id, question, answer, content, token, create_time, is_deleted, record_type, mode, from_bot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	result, err := DB.Exec(query, record.UserId, record.Question, record.Answer, record.Content, record.Token, time.Now().Unix(), record.IsDeleted, record.RecordType, record.Mode, conf.BaseConfInfo.BotName)
+	query := `INSERT INTO records (user_id, question, answer, content, token, prompt_token, completion_token, create_time, is_deleted, record_type, mode, from_bot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	result, err := DB.Exec(query, record.UserId, record.Question, record.Answer, record.Content, record.Token, record.PromptToken, record.CompletionToken, time.Now().Unix(), record.IsDeleted, record.RecordType, record.Mode, conf.BaseConfInfo.BotName)
 	if err != nil {
 		logger.ErrorCtx(ctx, "insertRecord err", "err", err)
 		return 0, err
 	}
 
-	err = AddToken(record.UserId, record.Token)
+	err = AddTokenUsage(record.UserId, record.tokenUsage())
 	if err != nil {
 		logger.ErrorCtx(ctx, "Error update token by user", "err", err)
 	}
 
 	return result.LastInsertId()
+}
+
+func (r *Record) tokenUsage() TokenUsage {
+	return TokenUsage{Total: r.Token, Prompt: r.PromptToken, Completion: r.CompletionToken}
 }
 
 func DeleteRecord(userId string) error {
@@ -270,19 +280,14 @@ func DeleteRecord(userId string) error {
 	return err
 }
 
-func GetTokenByUserIdAndTime(userId string, start, end int64) (int, error) {
-	querySQL := `SELECT sum(token) FROM records WHERE user_id = ? and create_time >= ? and create_time <= ?`
-	row := DB.QueryRow(querySQL, userId, start, end)
-
-	var user User
-	err := row.Scan(&user.Token)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return 0, nil
-		}
-		return 0, err
+func GetTokenByUserIdAndTime(userId string, start, end int64) (TokenUsage, error) {
+	querySQL := `SELECT COALESCE(SUM(token), 0), COALESCE(SUM(prompt_token), 0), COALESCE(SUM(completion_token), 0) FROM records WHERE user_id = ? and create_time >= ? and create_time <= ?`
+	var usage TokenUsage
+	err := DB.QueryRow(querySQL, userId, start, end).Scan(&usage.Total, &usage.Prompt, &usage.Completion)
+	if err == sql.ErrNoRows {
+		return TokenUsage{}, nil
 	}
-	return user.Token, nil
+	return usage, err
 }
 
 func GetLastImageRecord(userId string) (*Record, error) {
@@ -335,7 +340,7 @@ func GetRecordCount(userId string, isDeleted int, recordType string) (int, error
 func GetRecordList(userId string, page, pageSize, isDeleted int, recordType string) ([]Record, error) {
 	where, args := recordFilter(userId, isDeleted, recordType)
 	query := `
-		SELECT id, user_id, question, answer, content, token, is_deleted, create_time, mode, update_time
+		SELECT id, user_id, question, answer, content, token, prompt_token, completion_token, is_deleted, create_time, mode, update_time
 		FROM records` + where + " ORDER BY id DESC LIMIT ? OFFSET ?"
 	pageSize, offset := pageBounds(page, pageSize)
 	args = append(args, pageSize, offset)
@@ -349,7 +354,7 @@ func GetRecordList(userId string, page, pageSize, isDeleted int, recordType stri
 	var records []Record
 	for rows.Next() {
 		var r Record
-		if err := rows.Scan(&r.ID, &r.UserId, &r.Question, &r.Answer, &r.Content, &r.Token, &r.IsDeleted, &r.CreateTime, &r.Mode, &r.UpdateTime); err != nil {
+		if err := rows.Scan(&r.ID, &r.UserId, &r.Question, &r.Answer, &r.Content, &r.Token, &r.PromptToken, &r.CompletionToken, &r.IsDeleted, &r.CreateTime, &r.Mode, &r.UpdateTime); err != nil {
 			return nil, err
 		}
 		records = append(records, r)
@@ -359,12 +364,14 @@ func GetRecordList(userId string, page, pageSize, isDeleted int, recordType stri
 
 func UpdateRecordInfo(record *Record) error {
 	query := `UPDATE records
-			  SET answer = ?, token = token + ?, mode = ?, update_time = ?
+			  SET answer = ?, token = token + ?, prompt_token = prompt_token + ?, completion_token = completion_token + ?, mode = ?, update_time = ?
 			  WHERE id = ?`
 
 	_, err := DB.Exec(query,
 		record.Answer,
 		record.Token,
+		record.PromptToken,
+		record.CompletionToken,
 		record.Mode,
 		time.Now().Unix(),
 		record.ID,
@@ -374,7 +381,7 @@ func UpdateRecordInfo(record *Record) error {
 		return err
 	}
 
-	err = AddToken(record.UserId, record.Token)
+	err = AddTokenUsage(record.UserId, record.tokenUsage())
 	if err != nil {
 		logger.Error("add token fail", "err", err)
 		return err

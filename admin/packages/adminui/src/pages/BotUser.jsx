@@ -127,7 +127,7 @@ function BotUserListPage() {
                 <table className="min-w-full bg-white divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                     <tr>
-                        {[t("id"), t("user_id"), t("mode"), t("token"), t("available_token"), t("create_time"), t("update_time")].map((title) => (
+                        {[t("id"), t("user_id"), t("mode"), t("token"), t("prompt_token"), t("completion_token"), t("available_token"), t("create_time"), t("update_time")].map((title) => (
                             <th
                                 key={title}
                                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
@@ -145,6 +145,8 @@ function BotUserListPage() {
                                 <td className="px-6 py-4 text-sm text-gray-800">{user.user_id}</td>
                                 <td className="px-6 py-4 text-sm text-gray-800">{user.llm_config}</td>
                                 <td className="px-6 py-4 text-sm text-gray-800">{user.token}</td>
+                                <td className="px-6 py-4 text-sm text-gray-800">{user.prompt_token}</td>
+                                <td className="px-6 py-4 text-sm text-gray-800">{user.completion_token}</td>
                                 <td className="px-6 py-4 text-sm text-gray-800">{user.avail_token}</td>
                                 <td className="px-6 py-4 text-sm text-gray-800">
                                     {new Date(user.create_time * 1000).toLocaleString()}
@@ -156,7 +158,7 @@ function BotUserListPage() {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan={5} className="text-center py-6 text-gray-500">
+                            <td colSpan={9} className="text-center py-6 text-gray-500">
                                 No users found.
                             </td>
                         </tr>

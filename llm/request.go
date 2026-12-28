@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/yincongcyincong/MuseBot/conf"
+	"github.com/yincongcyincong/MuseBot/db"
 	"github.com/yincongcyincong/MuseBot/logger"
 	"github.com/yincongcyincong/MuseBot/metrics"
 )
@@ -42,9 +43,12 @@ func (l *LLM) recordCompletion(start time.Time, choices int, usage tokenUsage) e
 
 func (l *LLM) addUsage(usage tokenUsage) {
 	l.Cs.Token += usage.Total
-	l.usage.Prompt += usage.Prompt
-	l.usage.Completion += usage.Completion
-	l.usage.Total += usage.Total
+	l.Cs.PromptToken += usage.Prompt
+	l.Cs.CompletionToken += usage.Completion
+}
+
+func (l *LLM) TokenUsage() db.TokenUsage {
+	return db.TokenUsage{Total: l.Cs.Token, Prompt: l.Cs.PromptToken, Completion: l.Cs.CompletionToken}
 }
 
 func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time, next func() (LLMStreamChunk, error)) (bool, error) {

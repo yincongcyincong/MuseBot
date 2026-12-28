@@ -21,6 +21,8 @@ var (
 			user_id varchar(100) NOT NULL DEFAULT '0',
 			update_time INTEGER NOT NULL DEFAULT '0',
 			token INTEGER NOT NULL DEFAULT '0',
+			prompt_token INTEGER NOT NULL DEFAULT 0,
+			completion_token INTEGER NOT NULL DEFAULT 0,
 			avail_token INTEGER NOT NULL DEFAULT 0,
 			create_time INTEGER NOT NULL DEFAULT '0',
 			from_bot VARCHAR(255) NOT NULL DEFAULT '',
@@ -39,6 +41,8 @@ var (
 			update_time INTEGER NOT NULL DEFAULT '0',
 			is_deleted INTEGER NOT NULL DEFAULT '0',
 			token INTEGER NOT NULL DEFAULT 0,
+			prompt_token INTEGER NOT NULL DEFAULT 0,
+			completion_token INTEGER NOT NULL DEFAULT 0,
 			mode VARCHAR(100) NOT NULL DEFAULT '',
 			record_type INTEGER NOT NULL DEFAULT 0, -- SQLite中用INTEGER代替tinyint
 			from_bot VARCHAR(255) NOT NULL DEFAULT ''
@@ -135,6 +139,8 @@ var (
           user_id varchar(100) NOT NULL DEFAULT '0',
           update_time INT(10) NOT NULL DEFAULT 0,
           token BIGINT NOT NULL DEFAULT 0,
+          prompt_token BIGINT NOT NULL DEFAULT 0,
+          completion_token BIGINT NOT NULL DEFAULT 0,
           avail_token BIGINT NOT NULL DEFAULT 0,
            create_time INT(10) NOT NULL DEFAULT 0,
            from_bot VARCHAR(255) NOT NULL DEFAULT '',
@@ -155,6 +161,8 @@ var (
            update_time INT(10) NOT NULL DEFAULT 0,
           is_deleted INT(10) NOT NULL DEFAULT 0,
           token INT(10) NOT NULL DEFAULT 0,
+          prompt_token INT(10) NOT NULL DEFAULT 0,
+          completion_token INT(10) NOT NULL DEFAULT 0,
            mode VARCHAR(100) NOT NULL DEFAULT '',
            record_type tinyint(1) NOT NULL DEFAULT 0 COMMENT '0:text, 1:image 2:video 3: web',
            from_bot VARCHAR(255) NOT NULL DEFAULT '',
@@ -282,6 +290,9 @@ func InitTable() {
 			logger.Fatal("create mysql table fail", "err", err)
 		}
 	}
+	if err = addMissingColumns(DB, conf.BaseConfInfo.DBType); err != nil {
+		logger.Fatal("migrate table columns fail", "err", err)
+	}
 
 	InsertRecord(context.Background())
 
@@ -310,4 +321,50 @@ func initializeSqlite3Table(db *sql.DB) error {
 	}
 
 	return nil
+}
+
+type tableColumn struct {
+	table      string
+	name       string
+	definition map[string]string
+}
+
+var addedColumns = []tableColumn{
+	{"users", "prompt_token", map[string]string{"sqlite3": "INTEGER NOT NULL DEFAULT 0", "mysql": "BIGINT NOT NULL DEFAULT 0"}},
+	{"users", "completion_token", map[string]string{"sqlite3": "INTEGER NOT NULL DEFAULT 0", "mysql": "BIGINT NOT NULL DEFAULT 0"}},
+	{"records", "prompt_token", map[string]string{"sqlite3": "INTEGER NOT NULL DEFAULT 0", "mysql": "INT(10) NOT NULL DEFAULT 0"}},
+	{"records", "completion_token", map[string]string{"sqlite3": "INTEGER NOT NULL DEFAULT 0", "mysql": "INT(10) NOT NULL DEFAULT 0"}},
+}
+
+func addMissingColumns(db *sql.DB, dbType string) error {
+	for _, column := range addedColumns {
+		definition, ok := column.definition[dbType]
+		if !ok {
+			continue
+		}
+		exists, err := columnExists(db, dbType, column.table, column.name)
+		if err != nil {
+			return fmt.Errorf("check column %s.%s: %w", column.table, column.name, err)
+		}
+		if exists {
+			continue
+		}
+		if _, err := db.Exec("ALTER TABLE " + column.table + " ADD COLUMN " + column.name + " " + definition); err != nil {
+			return fmt.Errorf("add column %s.%s: %w", column.table, column.name, err)
+		}
+		logger.Info("added table column", "table", column.table, "column", column.name)
+	}
+	return nil
+}
+
+func columnExists(db *sql.DB, dbType, table, column string) (bool, error) {
+	var count int
+	var err error
+	switch dbType {
+	case "sqlite3":
+		err = db.QueryRow("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, column).Scan(&count)
+	case "mysql":
+		err = db.QueryRow("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?", table, column).Scan(&count)
+	}
+	return count > 0, err
 }

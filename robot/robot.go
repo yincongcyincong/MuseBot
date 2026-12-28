@@ -853,8 +853,8 @@ func (r *RobotInfo) showStateInfo() {
 		logger.WarnCtx(r.Ctx, "get week token fail", "err", err)
 	}
 
-	template := i18n.GetMessage("state_content", nil)
-	msgContent := fmt.Sprintf(template, userInfo.Token, todayTokey, weekToken, monthToken)
+	total := db.TokenUsage{Total: userInfo.Token, Prompt: userInfo.PromptToken, Completion: userInfo.CompletionToken}
+	msgContent := i18n.GetMessage("state_content", stateTemplateData(total, todayTokey, weekToken, monthToken))
 	r.SendMsg(chatId, msgContent, msgId, tgbotapi.ModeMarkdown, nil)
 
 }
@@ -1188,11 +1188,13 @@ func (r *RobotInfo) InsertRecord() {
 	}
 
 	id, err := db.InsertRecordInfo(r.Ctx, &db.Record{
-		UserId:     userId,
-		Question:   r.Robot.getCommand() + " " + r.Robot.getPrompt(),
-		RecordType: param.TextRecordType,
-		Token:      r.cs.Token,
-		Content:    content,
+		UserId:          userId,
+		Question:        r.Robot.getCommand() + " " + r.Robot.getPrompt(),
+		RecordType:      param.TextRecordType,
+		Token:           r.cs.Token,
+		PromptToken:     r.cs.PromptToken,
+		CompletionToken: r.cs.CompletionToken,
+		Content:         content,
 	})
 	if err != nil {
 		logger.ErrorCtx(r.Ctx, "insert record fail", "err", err)
@@ -1268,7 +1270,7 @@ func (r *RobotInfo) smartMode() bool {
 	case param.Task, "/" + param.Task, "$" + param.Task:
 		r.Robot.setCommand("/" + param.Task)
 	case "/cron":
-		r.cs.Token = llmClient.Cs.Token
+		r.copyContextUsage(llmClient.Cs)
 		_, err = r.InsertCron(smartResult.Cron, smartResult.Prompt)
 		if err != nil {
 			r.SendMsg(chatId, err.Error(), msgId, "", nil)
@@ -1282,8 +1284,24 @@ func (r *RobotInfo) smartMode() bool {
 		}
 	}
 
-	r.cs.Token = llmClient.Cs.Token
+	r.copyContextUsage(llmClient.Cs)
 	return true
+}
+
+func stateTemplateData(total, today, week, month db.TokenUsage) map[string]interface{} {
+	data := make(map[string]interface{}, 12)
+	for name, usage := range map[string]db.TokenUsage{"total": total, "today": today, "week": week, "month": month} {
+		data[name] = usage.Total
+		data[name+"_prompt"] = usage.Prompt
+		data[name+"_completion"] = usage.Completion
+	}
+	return data
+}
+
+func (r *RobotInfo) copyContextUsage(cs *param.ContextState) {
+	r.cs.Token = cs.Token
+	r.cs.PromptToken = cs.PromptToken
+	r.cs.CompletionToken = cs.CompletionToken
 }
 
 func (r *RobotInfo) saveRecord(content, imageContent []byte, recordType, totalToken int) {
@@ -1303,14 +1321,16 @@ func (r *RobotInfo) saveRecord(content, imageContent []byte, recordType, totalTo
 	}
 
 	_, err := db.InsertRecordInfo(r.Ctx, &db.Record{
-		UserId:     userId,
-		Question:   r.Robot.getCommand() + " " + r.Robot.getPrompt(),
-		Answer:     answerPath,
-		Content:    contentPath,
-		Token:      totalToken + r.cs.Token,
-		IsDeleted:  0,
-		RecordType: recordType,
-		Mode:       mode,
+		UserId:          userId,
+		Question:        r.Robot.getCommand() + " " + r.Robot.getPrompt(),
+		Answer:          answerPath,
+		Content:         contentPath,
+		Token:           totalToken + r.cs.Token,
+		PromptToken:     r.cs.PromptToken,
+		CompletionToken: r.cs.CompletionToken,
+		IsDeleted:       0,
+		RecordType:      recordType,
+		Mode:            mode,
 	})
 	if err != nil {
 		logger.ErrorCtx(r.Ctx, "insert record fail", "err", err)
@@ -1357,13 +1377,15 @@ func (r *RobotInfo) saveDocRecord(doc *param.DocInfo, totalToken int) {
 	}
 
 	_, err = db.InsertRecordInfo(r.Ctx, &db.Record{
-		UserId:     userId,
-		Question:   r.Robot.getCommand() + " " + r.Robot.getPrompt(),
-		Content:    path,
-		Token:      totalToken + r.cs.Token,
-		IsDeleted:  0,
-		RecordType: param.DocumentRecordType,
-		Mode:       utils.GetTxtType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw),
+		UserId:          userId,
+		Question:        r.Robot.getCommand() + " " + r.Robot.getPrompt(),
+		Content:         path,
+		Token:           totalToken + r.cs.Token,
+		PromptToken:     r.cs.PromptToken,
+		CompletionToken: r.cs.CompletionToken,
+		IsDeleted:       0,
+		RecordType:      param.DocumentRecordType,
+		Mode:            utils.GetTxtType(db.GetCtxUserInfo(r.Ctx).LLMConfigRaw),
 	})
 	if err != nil {
 		logger.ErrorCtx(r.Ctx, "insert document record fail", "err", err)

@@ -145,6 +145,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | [`webhooks`](db/webhook.go) | 触发凭据摘要、目标和提示词模板 | `InsertWebhook` / `GetWebhookByTokenHash` |
 | [`task_runs`](db/task_runs.go) | 任务状态、执行步骤与事件 | `InsertTaskRun` / `GetTaskRunByRunID` |
 
+`users` 和 `records` 除总量 `token` 外还分别累计 `prompt_token`、`completion_token`。拆分来自服务商返回的用量，只用于统计展示，额度仍按总量扣减。生图、语音等按固定值计费的部分只计入总量。老库启动时由 `addMissingColumns` 补齐缺失的列，历史数据的拆分为 0。
+
 用户和记录的列表与计数分别复用 `userFilter` 和 `recordFilter`。`db/query.go` 统一处理分页与按时间分组的统计。用户统计按用户 ID 去重，记录统计按行计数。
 
 请求上下文里的用户信息通过 `db.GetCtxUserInfo(ctx)` 取用（贯穿 llm 层选择模型/配置）。

@@ -132,7 +132,7 @@ func TestOpenAIChatCompletion(t *testing.T) {
 	}
 
 	user, err := db.GetUserByID(openAIUserPrefix + "client")
-	if err != nil || user == nil || user.Token < 5 {
+	if err != nil || user == nil || user.Token < 5 || user.PromptToken < 3 || user.CompletionToken < 2 {
 		t.Fatalf("usage not recorded on the API user: %+v %v", user, err)
 	}
 	if records := db.GetMsgRecord(openAIUserPrefix + "client"); records != nil && len(records.AQs) > 0 {

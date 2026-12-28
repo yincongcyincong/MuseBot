@@ -74,7 +74,6 @@ type LLM struct {
 	toolFails int
 
 	streaming *bool
-	usage     tokenUsage
 }
 
 type TaskApprovalFunc func(operation, target, detail string) (bool, error)
@@ -237,10 +236,12 @@ func (l *LLM) OverLoop() bool {
 func (l *LLM) InsertOrUpdate() error {
 	if l.Cs.RecordID == 0 {
 		db.InsertMsgRecord(l.Ctx, l.UserId, &db.AQ{
-			Question:   l.Content,
-			Answer:     l.WholeContent,
-			Token:      l.Cs.Token,
-			CreateTime: time.Now().Unix(),
+			Question:        l.Content,
+			Answer:          l.WholeContent,
+			Token:           l.Cs.Token,
+			PromptToken:     l.Cs.PromptToken,
+			CompletionToken: l.Cs.CompletionToken,
+			CreateTime:      time.Now().Unix(),
 		}, true)
 		return nil
 	}
@@ -251,11 +252,13 @@ func (l *LLM) InsertOrUpdate() error {
 		CreateTime: time.Now().Unix(),
 	}, false)
 	err := db.UpdateRecordInfo(&db.Record{
-		ID:     l.Cs.RecordID,
-		Answer: l.WholeContent,
-		Token:  l.Cs.Token,
-		UserId: l.UserId,
-		Mode:   utils.GetTxtType(db.GetCtxUserInfo(l.Ctx).LLMConfigRaw),
+		ID:              l.Cs.RecordID,
+		Answer:          l.WholeContent,
+		Token:           l.Cs.Token,
+		PromptToken:     l.Cs.PromptToken,
+		CompletionToken: l.Cs.CompletionToken,
+		UserId:          l.UserId,
+		Mode:            utils.GetTxtType(db.GetCtxUserInfo(l.Ctx).LLMConfigRaw),
 	})
 	if err != nil {
 		logger.ErrorCtx(l.Ctx, "update record fail", "err", err)
@@ -363,7 +366,7 @@ func formatHistory(summary string, records []*db.AQ) string {
 	return sb.String()
 }
 
-func requestUtilityText(ctx context.Context, userId, prompt string) (string, int, error) {
+func requestUtilityText(ctx context.Context, userId, prompt string) (string, db.TokenUsage, error) {
 	l := NewLLM(WithUserId(userId), WithContent(prompt), WithContext(ctx), WithUtilityModel())
 	l.Cs.UseRecord = false
 	l.LLMClient.GetModel(l)
@@ -371,7 +374,7 @@ func requestUtilityText(ctx context.Context, userId, prompt string) (string, int
 
 	metrics.APIRequestCount.WithLabelValues(l.Model).Inc()
 	content, err := l.LLMClient.SyncSend(ctx, l)
-	return content, l.Cs.Token, err
+	return content, l.TokenUsage(), err
 }
 
 func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*db.AQ) (string, error) {
@@ -379,13 +382,13 @@ func CompressHistory(ctx context.Context, userId, oldSummary string, oldAQs []*d
 		"history": formatHistory(oldSummary, oldAQs),
 	})
 
-	summary, tokens, err := requestUtilityText(ctx, userId, prompt)
+	summary, usage, err := requestUtilityText(ctx, userId, prompt)
 	if err != nil {
 		return "", err
 	}
 
-	if tokens > 0 {
-		if addErr := db.AddToken(userId, tokens); addErr != nil {
+	if usage.Total > 0 {
+		if addErr := db.AddTokenUsage(userId, usage); addErr != nil {
 			logger.ErrorCtx(ctx, "compress add token fail", "err", addErr)
 		}
 	}

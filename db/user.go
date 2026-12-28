@@ -15,14 +15,16 @@ import (
 )
 
 type User struct {
-	ID           int64            `json:"id"`
-	UserId       string           `json:"user_id"`
-	Token        int              `json:"token"`
-	UpdateTime   int64            `json:"update_time"`
-	CreateTime   int64            `json:"create_time"`
-	AvailToken   int              `json:"avail_token"`
-	LLMConfig    string           `json:"llm_config"`
-	LLMConfigRaw *param.LLMConfig `json:"llm_config_raw"`
+	ID              int64            `json:"id"`
+	UserId          string           `json:"user_id"`
+	Token           int              `json:"token"`
+	PromptToken     int              `json:"prompt_token"`
+	CompletionToken int              `json:"completion_token"`
+	UpdateTime      int64            `json:"update_time"`
+	CreateTime      int64            `json:"create_time"`
+	AvailToken      int              `json:"avail_token"`
+	LLMConfig       string           `json:"llm_config"`
+	LLMConfigRaw    *param.LLMConfig `json:"llm_config_raw"`
 }
 
 func InsertUser(userId string, llmConfig string) (int64, error) {
@@ -48,11 +50,11 @@ func InsertUser(userId string, llmConfig string) (int64, error) {
 }
 
 func GetUserByID(userId string) (*User, error) {
-	querySQL := `SELECT id, user_id, llm_config, token, avail_token, update_time, create_time FROM users WHERE user_id = ?`
+	querySQL := `SELECT id, user_id, llm_config, token, prompt_token, completion_token, avail_token, update_time, create_time FROM users WHERE user_id = ?`
 	row := DB.QueryRow(querySQL, userId)
 
 	var user User
-	err := row.Scan(&user.ID, &user.UserId, &user.LLMConfig, &user.Token, &user.AvailToken, &user.UpdateTime, &user.CreateTime)
+	err := row.Scan(&user.ID, &user.UserId, &user.LLMConfig, &user.Token, &user.PromptToken, &user.CompletionToken, &user.AvailToken, &user.UpdateTime, &user.CreateTime)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
@@ -104,9 +106,19 @@ func AddAvailToken(userId string, token int) error {
 	return err
 }
 
+type TokenUsage struct {
+	Total      int
+	Prompt     int
+	Completion int
+}
+
 func AddToken(userId string, token int) error {
-	updateSQL := `UPDATE users SET token = token + ?, update_time = ? WHERE user_id = ?`
-	_, err := DB.Exec(updateSQL, token, time.Now().Unix(), userId)
+	return AddTokenUsage(userId, TokenUsage{Total: token})
+}
+
+func AddTokenUsage(userId string, usage TokenUsage) error {
+	updateSQL := `UPDATE users SET token = token + ?, prompt_token = prompt_token + ?, completion_token = completion_token + ?, update_time = ? WHERE user_id = ?`
+	_, err := DB.Exec(updateSQL, usage.Total, usage.Prompt, usage.Completion, time.Now().Unix(), userId)
 	return err
 }
 
@@ -120,7 +132,7 @@ func userFilter(userID string) (string, []any) {
 func GetUserByPage(page, pageSize int, userId string) ([]User, error) {
 	where, args := userFilter(userId)
 	listSQL := `
-		SELECT id, user_id, llm_config, token, update_time, avail_token, create_time
+		SELECT id, user_id, llm_config, token, prompt_token, completion_token, update_time, avail_token, create_time
 		FROM users` + where + " ORDER BY id DESC LIMIT ? OFFSET ?"
 	pageSize, offset := pageBounds(page, pageSize)
 	args = append(args, pageSize, offset)
@@ -134,7 +146,7 @@ func GetUserByPage(page, pageSize int, userId string) ([]User, error) {
 	var users []User
 	for rows.Next() {
 		var u User
-		if err := rows.Scan(&u.ID, &u.UserId, &u.LLMConfig, &u.Token, &u.UpdateTime, &u.AvailToken, &u.CreateTime); err != nil {
+		if err := rows.Scan(&u.ID, &u.UserId, &u.LLMConfig, &u.Token, &u.PromptToken, &u.CompletionToken, &u.UpdateTime, &u.AvailToken, &u.CreateTime); err != nil {
 			return nil, err
 		}
 		if u.LLMConfig != "" {

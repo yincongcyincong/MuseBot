@@ -87,6 +87,6 @@ func Complete(ctx context.Context, req CompletionRequest) (*CompletionResult, er
 	}
 	return &CompletionResult{
 		Model: l.Model, Content: l.WholeContent, Tokens: l.Cs.Token,
-		PromptTokens: l.usage.Prompt, CompletionTokens: l.usage.Completion,
+		PromptTokens: l.Cs.PromptToken, CompletionTokens: l.Cs.CompletionToken,
 	}, nil
 }

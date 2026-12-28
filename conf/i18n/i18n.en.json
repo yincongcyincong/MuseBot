@@ -11,7 +11,7 @@
   "commands.chat.description": "allows the bot to chat through /chat command in groups.",
   "commands.task.description": "multi agents communicate with each other, including MCP and skill agents, and get the result.",
   "commands.cron.description": "cron operation",
-  "state_content": "🟣 Your Total Token Usage: %d\n\n🟣 Your Today Token Usage: %d\n\n🟣 Your This Week Token Usage: %d\n\n🟣 Your This Month Token Usage: %d",
+  "state_content": "🟣 Total tokens: {{.total}} (input {{.total_prompt}} / output {{.total_completion}})\n\n🟣 Today: {{.today}} (input {{.today_prompt}} / output {{.today_completion}})\n\n🟣 Last 7 days: {{.week}} (input {{.week_prompt}} / output {{.week_completion}})\n\n🟣 Last 30 days: {{.month}} (input {{.month_prompt}} / output {{.month_completion}})",
   "chat_mode": "🚀**Select chat mode**",
   "set_mode": "set mode fail!",
   "command_notice": "🤖**Select command**",

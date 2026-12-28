@@ -300,7 +300,7 @@ docker run -d -v musebot-data:/app/data \
 
 ### `/state`
 
-统计用户的 Token 使用量。
+统计用户的 Token 使用量，总量、今天、近 7 天和近 30 天分别显示输入和输出 Token。额度按总量扣减。
 
 <img width="400" src="https://github.com/user-attachments/assets/0814b3ac-dcf6-4ec7-ae6b-3b8d190a0132"  alt=""/>
 
