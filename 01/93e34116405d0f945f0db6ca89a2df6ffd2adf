@@ -1,0 +1,39 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_f9bed608b63907 171
+http/openai_compat.go
+  s_f84cfa2a991b22::t_4e2a28fe28d939 205,275,281-288
+http/openai_compat_test.go
+  s_f84cfa2a991b22::t_8d02c2dce56ef6 58,64,118,152-153,178,181-199
+llm/completion.go
+  s_f84cfa2a991b22::t_a64bf01b7eb976 25-29,88-91
+llm/llm.go
+  s_f84cfa2a991b22::t_977ac2b1a2f13d 77
+llm/ollama.go
+  s_f84cfa2a991b22::t_2833a485da570e 109-111,166
+llm/openai.go
+  s_f84cfa2a991b22::t_e646481c2bcd9d 85,122-124
+llm/protocol.go
+  s_f84cfa2a991b22::t_c836347f1038f3 47,51-56,425
+llm/request.go
+  s_f84cfa2a991b22::t_190ab6a2f29c67 34,39,43-49
+static/doc/openai_api.md
+  s_f84cfa2a991b22::t_4ec9b3a188573d 50-51
+static/doc/openai_api_ZH.md
+  s_f84cfa2a991b22::t_00980240243cea 50-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "0193e34116405d0f945f0db6ca89a2df6ffd2adf",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
