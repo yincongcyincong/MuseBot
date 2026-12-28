@@ -1,0 +1,135 @@
+admin/db/bot_test.go
+  s_f84cfa2a991b22::t_ce81a977519e84 35,37
+admin/db/db.go
+  s_f84cfa2a991b22::t_4899f58a0a0041 7,13,18-22,29-41,53-54,58-59,61-62,66-78,100-101,167-179,181-184,190-193,196-201
+admin/db/testdata/legacy/mysql_v1.0.15.sql
+  s_f84cfa2a991b22::t_834c602b9f7644 1-18
+admin/db/testdata/legacy/mysql_v1.0.26.sql
+  s_f84cfa2a991b22::t_135d88964edf80 1-20
+admin/db/testdata/legacy/mysql_v1.0.27.sql
+  s_f84cfa2a991b22::t_93419bd924c63d 1-20
+admin/db/testdata/legacy/mysql_v1.0.7.sql
+  s_f84cfa2a991b22::t_1b6824309ba018 1-16
+admin/db/testdata/legacy/mysql_v1.0.8.sql
+  s_f84cfa2a991b22::t_714f273169f7d0 1-17
+admin/db/testdata/legacy/sqlite3_v1.0.15.sql
+  s_f84cfa2a991b22::t_c355e0737eb061 1-21
+admin/db/testdata/legacy/sqlite3_v1.0.26.sql
+  s_f84cfa2a991b22::t_009ee9e30628db 1-20
+admin/db/testdata/legacy/sqlite3_v1.0.27.sql
+  s_f84cfa2a991b22::t_74e15363b165a9 1-22
+admin/db/testdata/legacy/sqlite3_v1.0.7.sql
+  s_f84cfa2a991b22::t_4ba6e5bb806011 1-18
+admin/db/testdata/legacy/sqlite3_v1.0.8.sql
+  s_f84cfa2a991b22::t_35d4fb2d86d92c 1-20
+admin/db/testdata/legacy/sqlite3_v2.0.0.sql
+  s_f84cfa2a991b22::t_445ea986a82a7f 1-20
+admin/db/upgrade_test.go
+  s_f84cfa2a991b22::t_29633571992a09 1-155
+db/db.go
+  s_f84cfa2a991b22::t_dddeb690e4e444 40-41
+db/db_test.go
+  s_f84cfa2a991b22::t_f562bed29b20b7 17,19
+db/migrate/migrate.go
+  s_f84cfa2a991b22::t_920268ea22c46e 1-344
+db/migrate/migrate_test.go
+  s_f84cfa2a991b22::t_3cd993f669fa85 1-102
+db/query_test.go
+  s_f84cfa2a991b22::t_008fa4d80cda25 16
+db/schema.go
+  s_f84cfa2a991b22::t_6fe0d924a59a85 1-317
+db/testdata/legacy/mysql_v0.0.11.sql
+  s_f84cfa2a991b22::t_45b49ef87cdc07 1-19
+db/testdata/legacy/mysql_v0.0.16.sql
+  s_f84cfa2a991b22::t_1cd67ad78dbc6c 1-22
+db/testdata/legacy/mysql_v0.0.21.sql
+  s_f84cfa2a991b22::t_a529153e4df43e 1-23
+db/testdata/legacy/mysql_v0.0.22.sql
+  s_f84cfa2a991b22::t_e83c5c20e8666a 1-23
+db/testdata/legacy/mysql_v0.0.7.sql
+  s_f84cfa2a991b22::t_673636e251df2e 1-15
+db/testdata/legacy/mysql_v0.0.9.sql
+  s_f84cfa2a991b22::t_0d20f5a1b4f575 1-15
+db/testdata/legacy/mysql_v1.0.11.sql
+  s_f84cfa2a991b22::t_7c241476701bca 1-32
+db/testdata/legacy/mysql_v1.0.12.sql
+  s_f84cfa2a991b22::t_09a9caa625701b 1-33
+db/testdata/legacy/mysql_v1.0.13.sql
+  s_f84cfa2a991b22::t_82b785fdaa2aa0 1-33
+db/testdata/legacy/mysql_v1.0.15.sql
+  s_f84cfa2a991b22::t_2926049c108be6 1-38
+db/testdata/legacy/mysql_v1.0.16.sql
+  s_f84cfa2a991b22::t_05271df718c3ba 1-39
+db/testdata/legacy/mysql_v1.0.24.sql
+  s_f84cfa2a991b22::t_97280c9ef67d82 1-42
+db/testdata/legacy/mysql_v1.0.25.sql
+  s_f84cfa2a991b22::t_5a887c74bd425e 1-42
+db/testdata/legacy/mysql_v1.0.31.sql
+  s_f84cfa2a991b22::t_77fe8be50ae972 1-42
+db/testdata/legacy/mysql_v1.0.34.sql
+  s_f84cfa2a991b22::t_c0f31c02dc450e 1-61
+db/testdata/legacy/mysql_v1.0.4.sql
+  s_f84cfa2a991b22::t_a834f746a45690 1-32
+db/testdata/legacy/mysql_v2.0.2.sql
+  s_f84cfa2a991b22::t_de11d7404f0600 1-91
+db/testdata/legacy/mysql_v2.0.3.sql
+  s_f84cfa2a991b22::t_4b6161afe93794 1-110
+db/testdata/legacy/sqlite3_v0.0.11.sql
+  s_f84cfa2a991b22::t_3fe86d632812d4 1-19
+db/testdata/legacy/sqlite3_v0.0.16.sql
+  s_f84cfa2a991b22::t_9c4ff285a12a4f 1-22
+db/testdata/legacy/sqlite3_v0.0.21.sql
+  s_f84cfa2a991b22::t_03f3363c9252f5 1-23
+db/testdata/legacy/sqlite3_v0.0.22.sql
+  s_f84cfa2a991b22::t_5e65a03aac8b6b 1-23
+db/testdata/legacy/sqlite3_v0.0.7.sql
+  s_f84cfa2a991b22::t_cdc4a608f56e19 1-15
+db/testdata/legacy/sqlite3_v1.0.11.sql
+  s_f84cfa2a991b22::t_6459dae586258f 1-32
+db/testdata/legacy/sqlite3_v1.0.12.sql
+  s_f84cfa2a991b22::t_cc6f044de94e95 1-33
+db/testdata/legacy/sqlite3_v1.0.15.sql
+  s_f84cfa2a991b22::t_6b5ce2344fdfb9 1-38
+db/testdata/legacy/sqlite3_v1.0.16.sql
+  s_f84cfa2a991b22::t_686d31880d8320 1-39
+db/testdata/legacy/sqlite3_v1.0.24.sql
+  s_f84cfa2a991b22::t_a09b3c1f504cab 1-42
+db/testdata/legacy/sqlite3_v1.0.31.sql
+  s_f84cfa2a991b22::t_be0d561a5355be 1-42
+db/testdata/legacy/sqlite3_v1.0.34.sql
+  s_f84cfa2a991b22::t_7f3ad2fa891c5d 1-42
+db/testdata/legacy/sqlite3_v1.0.35.sql
+  s_f84cfa2a991b22::t_492fde9f78a6ec 1-60
+db/testdata/legacy/sqlite3_v1.0.4.sql
+  s_f84cfa2a991b22::t_94bb0362055823 1-32
+db/testdata/legacy/sqlite3_v2.0.2.sql
+  s_f84cfa2a991b22::t_9a36ecb43b23df 1-90
+db/testdata/legacy/sqlite3_v2.0.3.sql
+  s_f84cfa2a991b22::t_b44bdae6c49624 1-109
+db/upgrade_test.go
+  s_f84cfa2a991b22::t_91914c296f297d 1-260
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_5ab14a6d9d9e4b 148-152,241,250
+README.md
+  s_f84cfa2a991b22::t_fe1dfc790fbbb0 294-295
+README_RU.md
+  s_f84cfa2a991b22::t_c19833850fba2e 209-210
+README_ZH.md
+  s_f84cfa2a991b22::t_d9e8e56be7b583 183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "2b606b3f597b34ccc5d3baffe648271c5001d02e",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
