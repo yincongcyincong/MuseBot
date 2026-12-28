@@ -1,0 +1,23 @@
+CREATE TABLE users (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id int(11) NOT NULL DEFAULT '0',
+				mode VARCHAR(100) NOT NULL DEFAULT '',
+				updatetime int(10) NOT NULL DEFAULT '0',
+				token int(10) NOT NULL DEFAULT '0',
+				avail_token int(10) NOT NULL DEFAULT 0
+			);
+
+CREATE TABLE records (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id int(11) NOT NULL DEFAULT '0',
+				question TEXT NOT NULL,
+				answer TEXT NOT NULL,
+				content TEXT NOT NULL,
+				create_time int(10) NOT NULL DEFAULT '0',
+				is_deleted int(10) NOT NULL DEFAULT '0',
+				token int(10) NOT NULL DEFAULT 0
+			);
+
+CREATE INDEX idx_records_user_id ON records(user_id);
+
+CREATE INDEX idx_records_create_time ON records(create_time);

@@ -206,6 +206,8 @@ docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin08
 если DB\_TYPE — mysql, укажите ссылку на mysql, например
 `root:admin@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local`, база данных должна быть создана.
 
+При запуске MuseBot обновляет таблицы любой прежней версии. Перед изменением существующей базы SQLite рядом создаётся копия `<файл>.bak-<время>`. Базу MySQL сохраните сами перед обновлением.
+
 ### LANG
 
 выберите язык для бота: Английский (`en`), Китайский (`zh`), Русский (`ru`).

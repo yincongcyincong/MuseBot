@@ -14,9 +14,9 @@ func TestInitializeSqlite3Table(t *testing.T) {
 	}
 	defer db.Close()
 
-	err = initializeSqlite3Table(db)
+	err = upgradeSchema(db, "sqlite3", ":memory:")
 	if err != nil {
-		t.Errorf("initializeSqlite3Table failed: %v", err)
+		t.Errorf("upgradeSchema failed: %v", err)
 	}
 
 	var name string

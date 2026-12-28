@@ -180,7 +180,7 @@ docker run -d -v musebot-data:/app/data \
 | **TYPE**                        | LLM 类型（deepseek/openai/gemini/vol/chatanywhere/aliyun/ollama），均走 OpenAI 兼容格式         | deepseek              |
 | **MEDIA_TYPE**                  | 图片/视频生成模型来源（openai/gemini/vol/aliyun），均走 OpenAI 兼容格式                                | vol                   |
 | **DB_TYPE**                     | 数据库类型（sqlite3/mysql）                                                                | sqlite3               |
-| **DB_CONF**                     | 数据库配置路径或连接字符串                                                                       | ./data/muse_bot.db    |
+| **DB_CONF**                     | 数据库配置路径或连接字符串。启动时会自动把旧版本的表升级到当前结构，修改已有 SQLite 库前会在旁边写一份 `.bak-时间` 备份；MySQL 请在升级前自行备份 | ./data/muse_bot.db    |
 | **LLM_PROXY**                   | LLM 网络代理（如 http://127.0.0.1:7890）                                                   | -                     |
 | **ROBOT_PROXY**                 | 机器人访问代理（如 http://127.0.0.1:7890）                                                    | -                     |
 | **LANG**                        | 语言（en/zh）                                                                           | en                    |

@@ -1,0 +1,42 @@
+CREATE TABLE users (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id varchar(100) NOT NULL DEFAULT '0',
+				update_time int(10) NOT NULL DEFAULT '0',
+				token int(20) NOT NULL DEFAULT '0',
+				avail_token int(20) NOT NULL DEFAULT 0,
+				create_time int(10) NOT NULL DEFAULT '0',
+				from_bot VARCHAR(255) NOT NULL DEFAULT '',
+				llm_config TEXT NOT NULL
+			);
+
+CREATE TABLE records (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id varchar(100) NOT NULL DEFAULT '0',
+				question TEXT NOT NULL,
+				answer TEXT NOT NULL,
+				content TEXT NOT NULL,
+				create_time int(10) NOT NULL DEFAULT '0',
+				update_time int(10) NOT NULL DEFAULT '0',
+				is_deleted int(10) NOT NULL DEFAULT '0',
+				token int(10) NOT NULL DEFAULT 0,
+				mode VARCHAR(100) NOT NULL DEFAULT '',
+				record_type tinyint(1) NOT NULL DEFAULT 0,
+				from_bot VARCHAR(255) NOT NULL DEFAULT ''
+			);
+
+CREATE TABLE rag_files (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				file_name VARCHAR(255) NOT NULL DEFAULT '',
+				file_md5 VARCHAR(255) NOT NULL DEFAULT '',
+				vector_id TEXT NOT NULL DEFAULT '',
+				create_time int(10) NOT NULL DEFAULT '0',
+				update_time int(10) NOT NULL DEFAULT '0',
+				is_deleted int(10) NOT NULL DEFAULT '0',
+				from_bot VARCHAR(255) NOT NULL DEFAULT ''
+			);
+
+CREATE INDEX idx_users_user_id ON users(user_id);
+
+CREATE INDEX idx_records_user_id ON records(user_id);
+
+CREATE INDEX idx_records_create_time ON records(create_time);

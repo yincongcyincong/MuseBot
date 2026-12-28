@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS users (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT(11) NOT NULL DEFAULT 0,
+    mode VARCHAR(30) NOT NULL DEFAULT '',
+    updatetime INT(10) NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS records (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id INT(11) NOT NULL DEFAULT 0,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL
+);
+
+CREATE INDEX idx_records_user_id ON records(user_id);

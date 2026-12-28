@@ -291,6 +291,8 @@ if DB_TYPE is sqlite3, give a file path, such as `./data/telegram_bot.db`
 if DB_TYPE is mysql, give a mysql link, such as
 `root:admin@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local`, database must be created.
 
+On startup MuseBot upgrades tables from any earlier release. Before changing an existing SQLite database it writes a backup next to it named `<file>.bak-<time>`. Back up MySQL yourself before upgrading.
+
 ### LANG
 
 choose a language for bot, English (`en`), Chinese (`zh`), Russian (`ru`).

@@ -1,0 +1,42 @@
+CREATE TABLE IF NOT EXISTS users (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id varchar(100) NOT NULL DEFAULT '0',
+			update_time INTEGER NOT NULL DEFAULT '0',
+			token INTEGER NOT NULL DEFAULT '0',
+			avail_token INTEGER NOT NULL DEFAULT 0,
+			create_time INTEGER NOT NULL DEFAULT '0',
+			from_bot VARCHAR(255) NOT NULL DEFAULT '',
+			llm_config TEXT NOT NULL
+		);
+
+CREATE INDEX IF NOT EXISTS idx_users_user_id ON users(user_id);
+
+CREATE TABLE IF NOT EXISTS records (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id varchar(100) NOT NULL DEFAULT '0',
+			question TEXT NOT NULL,
+			answer TEXT NOT NULL,
+			content TEXT NOT NULL,
+			create_time INTEGER NOT NULL DEFAULT '0',
+			update_time INTEGER NOT NULL DEFAULT '0',
+			is_deleted INTEGER NOT NULL DEFAULT '0',
+			token INTEGER NOT NULL DEFAULT 0,
+			mode VARCHAR(100) NOT NULL DEFAULT '',
+			record_type INTEGER NOT NULL DEFAULT 0, -- SQLite中用INTEGER代替tinyint
+			from_bot VARCHAR(255) NOT NULL DEFAULT ''
+		);
+
+CREATE INDEX IF NOT EXISTS idx_records_user_id ON records(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_records_create_time ON records(create_time);
+
+CREATE TABLE IF NOT EXISTS rag_files (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			file_name VARCHAR(255) NOT NULL DEFAULT '',
+			file_md5 VARCHAR(255) NOT NULL DEFAULT '',
+			vector_id TEXT NOT NULL DEFAULT '',
+			create_time INTEGER NOT NULL DEFAULT '0',
+			update_time INTEGER NOT NULL DEFAULT '0',
+			is_deleted INTEGER NOT NULL DEFAULT '0',
+			from_bot VARCHAR(255) NOT NULL DEFAULT ''
+		);

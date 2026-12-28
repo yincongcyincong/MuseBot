@@ -13,7 +13,7 @@ func TestUserAndRecordQueries(t *testing.T) {
 	require.NoError(t, err)
 	mem.SetMaxOpenConns(1)
 	defer mem.Close()
-	require.NoError(t, initializeSqlite3Table(mem))
+	require.NoError(t, upgradeSchema(mem, "sqlite3", ":memory:"))
 	prev, driver := DB, conf.BaseConfInfo.DBType
 	DB, conf.BaseConfInfo.DBType = mem, "sqlite3"
 	defer func() { DB, conf.BaseConfInfo.DBType = prev, driver }()
