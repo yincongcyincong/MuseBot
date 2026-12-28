@@ -47,7 +47,8 @@ curl http://127.0.0.1:36060/v1/chat/completions \
 | Streaming | `stream: true` returns OpenAI `chat.completion.chunk` events ending with `data: [DONE]`. `stream_options.include_usage` adds a usage chunk |
 | Tools | Only the built-in `web_search`, when `use_tools=true` and `web_search_provider` is not `disabled`. Requests with their own `tools` get 400 |
 | Quota and concurrency | Each key maps to the user `openai_api:<name>`, limited by `token_per_user` and `max_user_chat`. Over the limit returns 429. Adjust that user's quota in the admin console |
-| Usage | `usage` reports `total_tokens` only |
+| Image input | `content` can be an OpenAI multi-part array. `text` and `image_url` parts (a URL or a `data:` base64 image) are passed to the provider unchanged. The selected model must support vision, otherwise the provider returns an error |
+| Usage | `usage` reports `prompt_tokens`, `completion_tokens` and `total_tokens` as returned by the provider, summed across web search rounds. Providers that don't split usage report 0 for the first two |
 
 Errors use the OpenAI shape `{"error":{"message","type","code"}}`:
 

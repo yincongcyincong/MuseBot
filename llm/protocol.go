@@ -44,8 +44,14 @@ type LLMToolState struct {
 type LLMStreamChunk struct {
 	Content   string
 	ToolCalls []LLMToolCall
-	Usage     int
+	Usage     tokenUsage
 	HasUsage  bool
+}
+
+type tokenUsage struct {
+	Prompt     int
+	Completion int
+	Total      int
 }
 
 type llmSamplingOptions struct {
@@ -416,7 +422,7 @@ func receiveLLMStream(ctx context.Context, l *LLM, roundStart time.Time, next fu
 			msgInfo = l.SendMsg(msgInfo, safe)
 		}
 		if chunk.HasUsage {
-			l.Cs.Token += chunk.Usage
+			l.addUsage(chunk.Usage)
 		}
 	}
 }

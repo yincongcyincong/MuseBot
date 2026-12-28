@@ -55,13 +55,13 @@ func useFakeUpstream(t *testing.T) *fakeUpstream {
 			for _, part := range []string{"Hel", "lo"} {
 				_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%q}}]}\n\n", part)
 			}
-			_, _ = fmt.Fprint(w, "data: {\"choices\":[],\"usage\":{\"total_tokens\":7}}\n\n")
+			_, _ = fmt.Fprint(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":4,\"completion_tokens\":3,\"total_tokens\":7}}\n\n")
 			_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"choices": []map[string]any{{"message": map[string]string{"role": "assistant", "content": "Hello"}}},
-			"usage":   map[string]int{"total_tokens": 5},
+			"usage":   map[string]int{"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
 		})
 	}))
 	t.Cleanup(server.Close)
@@ -115,7 +115,7 @@ func TestOpenAIChatCompletion(t *testing.T) {
 	}
 	if resp.Object != "chat.completion" || !strings.HasPrefix(resp.ID, "chatcmpl-") || resp.Model != "deepseek-chat" ||
 		len(resp.Choices) != 1 || resp.Choices[0].Message.Content != "Hello" || resp.Choices[0].FinishReason != openai.FinishReasonStop ||
-		resp.Usage.TotalTokens != 5 {
+		resp.Usage != (openai.Usage{PromptTokens: 3, CompletionTokens: 2, TotalTokens: 5}) {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 
@@ -149,7 +149,8 @@ func TestOpenAIChatCompletionStream(t *testing.T) {
 	}
 	var content strings.Builder
 	var finish openai.FinishReason
-	usage, done := 0, false
+	var usage openai.Usage
+	done := false
 	scanner := bufio.NewScanner(strings.NewReader(w.Body.String()))
 	for scanner.Scan() {
 		data, ok := strings.CutPrefix(scanner.Text(), "data: ")
@@ -174,11 +175,28 @@ func TestOpenAIChatCompletionStream(t *testing.T) {
 			}
 		}
 		if chunk.Usage != nil {
-			usage = chunk.Usage.TotalTokens
+			usage = *chunk.Usage
 		}
 	}
-	if content.String() != "Hello" || finish != openai.FinishReasonStop || usage != 7 || !done {
-		t.Fatalf("content %q finish %q usage %d done %v", content.String(), finish, usage, done)
+	if content.String() != "Hello" || finish != openai.FinishReasonStop || !done ||
+		usage != (openai.Usage{PromptTokens: 4, CompletionTokens: 3, TotalTokens: 7}) {
+		t.Fatalf("content %q finish %q usage %+v done %v", content.String(), finish, usage, done)
+	}
+}
+
+func TestOpenAIChatCompletionImageInput(t *testing.T) {
+	fake := useFakeUpstream(t)
+	const image = "data:image/png;base64,iVBORw0KGgo="
+	w := openAIRequest(t, http.MethodPost, "/v1/chat/completions",
+		`{"messages":[{"role":"user","content":[{"type":"text","text":"what is this"},{"type":"image_url","image_url":{"url":"`+image+`","detail":"low"}}]}]}`, openAITestKey)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	messages := fake.last().Messages
+	parts := messages[len(messages)-1].MultiContent
+	if len(parts) != 2 || parts[0].Text != "what is this" || parts[1].Type != openai.ChatMessagePartTypeImageURL ||
+		parts[1].ImageURL == nil || parts[1].ImageURL.URL != image || parts[1].ImageURL.Detail != openai.ImageURLDetailLow {
+		t.Fatalf("image parts must reach the provider unchanged: %+v", parts)
 	}
 }
 

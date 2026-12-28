@@ -31,13 +31,20 @@ func (s *LLMToolState) completeCalls(ctx context.Context, l *LLM, calls []LLMToo
 	return "", true, s.execute(ctx, l)
 }
 
-func (l *LLM) recordCompletion(start time.Time, choices, tokens int) error {
+func (l *LLM) recordCompletion(start time.Time, choices int, usage tokenUsage) error {
 	metrics.APIRequestDuration.WithLabelValues(l.Model).Observe(time.Since(start).Seconds())
 	if choices == 0 {
 		return errors.New("response is empty")
 	}
-	l.Cs.Token += tokens
+	l.addUsage(usage)
 	return nil
+}
+
+func (l *LLM) addUsage(usage tokenUsage) {
+	l.Cs.Token += usage.Total
+	l.usage.Prompt += usage.Prompt
+	l.usage.Completion += usage.Completion
+	l.usage.Total += usage.Total
 }
 
 func (s *LLMToolState) streamRound(ctx context.Context, l *LLM, start time.Time, next func() (LLMStreamChunk, error)) (bool, error) {

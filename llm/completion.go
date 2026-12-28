@@ -22,9 +22,11 @@ type CompletionRequest struct {
 var ErrCompletionProviderUnsupported = errors.New("the configured text provider does not support OpenAI-compatible completions")
 
 type CompletionResult struct {
-	Model   string
-	Content string
-	Tokens  int
+	Model            string
+	Content          string
+	Tokens           int
+	PromptTokens     int
+	CompletionTokens int
 }
 
 func CompletionTools(webSearch bool) clients.ToolSet {
@@ -83,5 +85,8 @@ func Complete(ctx context.Context, req CompletionRequest) (*CompletionResult, er
 	if err != nil {
 		return nil, err
 	}
-	return &CompletionResult{Model: l.Model, Content: l.WholeContent, Tokens: l.Cs.Token}, nil
+	return &CompletionResult{
+		Model: l.Model, Content: l.WholeContent, Tokens: l.Cs.Token,
+		PromptTokens: l.usage.Prompt, CompletionTokens: l.usage.Completion,
+	}, nil
 }

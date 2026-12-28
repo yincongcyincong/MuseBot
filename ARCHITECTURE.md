@@ -168,7 +168,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - 运维：`/metrics`、`/pong`（健康检查）、`/dashboard`、`/image`
 - OpenAI 兼容：`/v1/chat/completions`、`/v1/models`
 
-[OpenAI 兼容接口](http/openai_compat.go) 不走管理接口的本机限制，改用 `openai_api_keys` 中的 Bearer 密钥鉴权，未配置密钥时返回 404。每个密钥对应用户 `openai_api:<名称>`，沿用该用户的服务商、额度（`token_per_user`）和并发上限（`max_user_chat`），请求里的 `model` 只覆盖本次的文本模型。[llm.Complete](llm/completion.go) 只发送客户端传入的消息，不拼接服务端历史、长期记忆、人设和知识库，也不写聊天记录。工具只开放内置 `web_search`，需要 `use_tools` 且搜索服务未关闭。客户端自带的 `tools` 会被拒绝。上游错误只返回通用的 502 或 429，详细原因写日志。
+[OpenAI 兼容接口](http/openai_compat.go) 不走管理接口的本机限制，改用 `openai_api_keys` 中的 Bearer 密钥鉴权，未配置密钥时返回 404。每个密钥对应用户 `openai_api:<名称>`，沿用该用户的服务商、额度（`token_per_user`）和并发上限（`max_user_chat`），请求里的 `model` 只覆盖本次的文本模型。[llm.Complete](llm/completion.go) 只发送客户端传入的消息，不拼接服务端历史、长期记忆、人设和知识库，也不写聊天记录。工具只开放内置 `web_search`，需要 `use_tools` 且搜索服务未关闭。客户端自带的 `tools` 会被拒绝。多段 `content`（文本与 `image_url`）原样透传。`usage` 的输入和输出 token 由各客户端从服务商响应中累加到 `LLM.usage`。上游错误只返回通用的 502 或 429，详细原因写日志。
 
 管理接口用 [readJSON 和 parseForm](http/request.go) 解析请求。解析失败时，辅助函数已写入参数错误响应，调用方应立即返回。成功和失败响应共用 [writeResponse](utils/http.go) 记录指标。公开的 Webhook 触发接口保留独立的请求体限制与 HTTP 状态码。
 

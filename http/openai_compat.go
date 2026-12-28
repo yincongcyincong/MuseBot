@@ -202,7 +202,7 @@ func OpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 				Message:      openai.ChatCompletionMessage{Role: openai.ChatMessageRoleAssistant, Content: result.Content},
 				FinishReason: openai.FinishReasonStop,
 			}},
-			Usage: openai.Usage{TotalTokens: result.Tokens},
+			Usage: openAIUsage(result),
 		})
 		return
 	}
@@ -272,10 +272,18 @@ func streamOpenAICompletion(ctx context.Context, w http.ResponseWriter, r *http.
 	}
 	write(openai.ChatCompletionStreamResponse{Choices: []openai.ChatCompletionStreamChoice{{FinishReason: openai.FinishReasonStop}}})
 	if includeUsage {
-		write(openai.ChatCompletionStreamResponse{Choices: []openai.ChatCompletionStreamChoice{}, Usage: &openai.Usage{TotalTokens: result.Tokens}})
+		write(openai.ChatCompletionStreamResponse{Choices: []openai.ChatCompletionStreamChoice{}, Usage: new(openAIUsage(result))})
 	}
 	_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 	flusher.Flush()
+}
+
+func openAIUsage(result *llm.CompletionResult) openai.Usage {
+	return openai.Usage{
+		PromptTokens:     result.PromptTokens,
+		CompletionTokens: result.CompletionTokens,
+		TotalTokens:      result.Tokens,
+	}
 }
 
 func recordOpenAIUsage(r *http.Request, userID string, tokens int) {

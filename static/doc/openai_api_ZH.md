@@ -47,7 +47,8 @@ curl http://127.0.0.1:36060/v1/chat/completions \
 | 流式 | 支持 `stream: true`，按 OpenAI 的 `chat.completion.chunk` 格式输出，以 `data: [DONE]` 结束。`stream_options.include_usage` 会追加一个用量块 |
 | 工具 | 只开放内置的 `web_search`，需要 `use_tools=true` 且 `web_search_provider` 不是 `disabled`。请求里自带 `tools` 会返回 400 |
 | 额度与并发 | 每个密钥对应用户 `openai_api:<名称>`，受 `token_per_user` 和 `max_user_chat` 限制，超出时返回 429。可在管理平台调整该用户的额度 |
-| 用量 | 返回的 `usage` 只有 `total_tokens` |
+| 图片输入 | `content` 可以是 OpenAI 的多段数组，`text` 和 `image_url`（URL 或 `data:` base64）原样转给服务商。所选模型需要支持识图，否则由服务商返回错误 |
+| 用量 | `usage` 返回 `prompt_tokens`、`completion_tokens` 和 `total_tokens`，按服务商返回的数累加，联网搜索多轮调用会合计。服务商不返回拆分时前两项为 0 |
 
 错误按 OpenAI 格式返回 `{"error":{"message","type","code"}}`：
 

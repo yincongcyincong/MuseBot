@@ -74,6 +74,7 @@ type LLM struct {
 	toolFails int
 
 	streaming *bool
+	usage     tokenUsage
 }
 
 type TaskApprovalFunc func(operation, target, detail string) (bool, error)

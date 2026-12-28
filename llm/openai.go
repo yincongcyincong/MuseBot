@@ -82,7 +82,7 @@ func (d *OpenAIReq) stream(ctx context.Context, l *LLM) (string, bool, error) {
 			chunk.ToolCalls = append(chunk.ToolCalls, normalizeOpenAIToolCalls(choice.Delta.ToolCalls)...)
 		}
 		if response.Usage != nil {
-			chunk.Usage = response.Usage.TotalTokens
+			chunk.Usage = tokenUsage{Prompt: response.Usage.PromptTokens, Completion: response.Usage.CompletionTokens, Total: response.Usage.TotalTokens}
 			chunk.HasUsage = true
 		}
 		return chunk, nil
@@ -119,7 +119,9 @@ func (d *OpenAIReq) complete(ctx context.Context, l *LLM) (string, bool, error) 
 		return "", false, err
 	}
 
-	if err := l.recordCompletion(start, len(response.Choices), response.Usage.TotalTokens); err != nil {
+	if err := l.recordCompletion(start, len(response.Choices), tokenUsage{
+		Prompt: response.Usage.PromptTokens, Completion: response.Usage.CompletionTokens, Total: response.Usage.TotalTokens,
+	}); err != nil {
 		return "", false, err
 	}
 	message := response.Choices[0].Message
