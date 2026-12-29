@@ -1,0 +1,21 @@
+robot/telegram.go
+  s_f84cfa2a991b22::t_5497aa37b24183 852,872,955
+robot/telegram_reply_test.go
+  s_f84cfa2a991b22::t_3f9c79c0377cea 1-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "08970b3ab055ecaad810dcbafde67a13add9e318",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
