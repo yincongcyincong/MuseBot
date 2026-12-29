@@ -849,6 +849,7 @@ func ForceReply(chatId int64, msgId int, i18MsgId string, bot *tgbotapi.BotAPI) 
 		Selective:  true,
 	}
 	msg.ReplyToMessageID = msgId
+	msg.AllowSendingWithoutReply = true
 	_, err := bot.Send(msg)
 	return err
 }
@@ -868,6 +869,7 @@ func (t *TelegramRobot) sendTextStream(messageChan *MsgChan) {
 		if msg.MsgId == "" {
 			tgMsgInfo := tgbotapi.NewMessage(chatId, msg.Content)
 			tgMsgInfo.ReplyToMessageID = msgId
+			tgMsgInfo.AllowSendingWithoutReply = true
 			tgMsgInfo.ParseMode = parseMode
 			sendInfo, err := t.Bot.Send(tgMsgInfo)
 			if err != nil {
@@ -950,6 +952,7 @@ func (t *TelegramRobot) sendReply(ctx context.Context, out outgoingMessage) stri
 	msg.ParseMode = out.mode
 	msg.ReplyMarkup = out.keyboard
 	msg.ReplyToMessageID = utils.ParseInt(out.replyTo)
+	msg.AllowSendingWithoutReply = true
 	msgInfo, err := t.Bot.Send(msg)
 	if err != nil {
 		logger.WarnCtx(ctx, "send message fail", "err", err)
