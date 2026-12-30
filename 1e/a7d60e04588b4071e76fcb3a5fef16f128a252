@@ -1,0 +1,51 @@
+conf/tools_conf.go
+  s_f84cfa2a991b22::t_3e571a70545052 363,371,384,388,414-428
+llm/shell_tools.go
+  s_f84cfa2a991b22::t_fcb77b4b7578cc 17,36-37,39-42
+llm/shell_tools_test.go
+  s_f84cfa2a991b22::t_41ac3c2acce968 18-57,59,100
+main.go
+  s_f84cfa2a991b22::t_6aca6096466f65 12,24-28,31,48-74
+robot/config_command.go
+  s_f84cfa2a991b22::t_e45adef1a4f675 44
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_0e2bff623afd41 15-16,245
+README.md
+  s_f84cfa2a991b22::t_5012625b61bc12 213
+README_ZH.md
+  s_f84cfa2a991b22::t_9a5558d2e0e26d 197
+conf/conf.go
+  s_f84cfa2a991b22::t_22ab9291b85e51 119-124,250-263,731,739
+doctor/doctor.go
+  s_f84cfa2a991b22::t_e461408041d868 1-233
+doctor/doctor_test.go
+  s_f84cfa2a991b22::t_ab42ac8408f5c2 1-149
+doctor/logs.go
+  s_f84cfa2a991b22::t_e8e8af72a6c78f 1-35
+static/doc/advanced.md
+  s_f84cfa2a991b22::t_5ed92fb6ccbbd6 117
+static/doc/advanced_RU.md
+  s_f84cfa2a991b22::t_3d76edb4bf292d 117
+static/doc/advanced_ZH.md
+  s_f84cfa2a991b22::t_3d74d13d9c0d37 117
+static/doc/conversation_config.md
+  s_f84cfa2a991b22::t_b1580a2d954bc1 30-43
+static/doc/conversation_config_ZH.md
+  s_f84cfa2a991b22::t_11350c754616d8 25-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "1ea7d60e04588b4071e76fcb3a5fef16f128a252",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
