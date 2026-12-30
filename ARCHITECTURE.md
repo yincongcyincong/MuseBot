@@ -12,6 +12,8 @@
 2. 启动媒体清理，加载工具与知识库，再启动 HTTP 服务并注册指标。
 3. 启动聊天渠道、服务注册和定时任务，等待进程退出信号。
 
+`MuseBot doctor` 只调用 `conf.LoadConf` 读取配置，不落盘也不启动服务，由 [doctor](doctor/doctor.go) 检查访问范围、命令白名单、监听地址、密钥文件权限和日志中的令牌，有失败项时退出码为 1。正常启动时同一组检查的警告写入日志。`shell` 工具在 `executeTaskShellTool` 入口用 `conf.IsAdminUser` 校验调用者，非管理员直接拒绝，与审批和自动同意无关。
+
 ### [管理后台](admin/main.go)
 
 后台独立加载[配置](admin/conf/conf.go)，初始化会话、管理数据库和实例健康检查。它通过同一 HTTP 服务提供嵌入的[管理界面](admin/packages/adminui/README.md)、用户接口和机器人代理接口。主服务与后台的端口和访问方式见[安全部署](README_ZH.md#安全部署)。
@@ -240,6 +242,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [内置工具](conf/builtin_tools_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [OpenAI 与 Ollama](llm/provider_contract_test.go) · [后台代理](admin/controller/proxy_test.go) |
 | 数据库升级 | [主服务历史版本](db/upgrade_test.go) · [后台历史版本](admin/db/upgrade_test.go) · [升级步骤与回滚](db/migrate/migrate_test.go) |
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
+| 安全自检与命令权限 | [自检项](doctor/doctor_test.go) · [shell 管理员校验](llm/shell_tools_test.go) |
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [停止生成](robot/stop_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [Word 与 Excel](rag/office_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
 | 定时任务与消息 | [平台分发](robot/task_message_test.go) · [聊天操作](robot/cron_command_test.go) · [HTTP 调度](http/cron_test.go) · [注册异常](robot/cron_test.go) |

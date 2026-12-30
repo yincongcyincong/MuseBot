@@ -210,7 +210,7 @@ Use the environment variables below or pass lowercase flags with underscores, su
 | **CRT_FILE**                    | HTTPS certificate file path                                                                  | -                                                      |
 | **KEY_FILE**                    | HTTPS private key file path                                                                  | -                                                      |
 | **CA_FILE**                     | HTTPS CA certificate file path                                                               | -                                                      |
-| **ADMIN_USER_IDS**              | Comma-separated list of admin user IDs                                                       | -                                                      |
+| **ADMIN_USER_IDS**              | Comma-separated admin user IDs; only admins can use the shell tool                           | -                                                      |
 | **ALLOWED_USER_IDS**            | Comma-separated user IDs allowed to use the bot; empty = all allowed; 0 = all banned         | -                                                      |
 | **ALLOWED_GROUP_IDS**           | Comma-separated group IDs allowed to use the bot; empty = all allowed; 0 = all banned        | -                                                      |
 | **BOT_NAME**                    | Bot name                                                                                     | MuseBot                                                |

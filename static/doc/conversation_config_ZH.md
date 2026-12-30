@@ -22,7 +22,20 @@ export ADMIN_USER_IDS=123456,654321
 ./MuseBot -admin_user_ids=123456,654321
 ```
 
-配置规划器拒绝空管理员列表；查询敏感值时会脱敏。机器人名称、HTTP 监听地址、数据库类型和连接信息属于进程启动配置，不能在运行中修改。
+只有 `admin_user_ids` 里的用户能调用内置的 `shell` 和 `bot_config` 工具。没有管理员或列表含 `0` 时，两个工具对所有人关闭。配置规划器拒绝空管理员列表；查询敏感值时会脱敏。机器人名称、HTTP 监听地址、数据库类型和连接信息属于进程启动配置，不能在运行中修改。
+
+### 自检
+
+用与服务相同的参数、环境变量或 `-conf` 文件运行 `./MuseBot doctor`。它只读取配置不落盘，逐项打印结果，有检查失败时退出码为 1。服务启动时也会把警告和失败写入日志。
+
+| 检查项 | 报告内容 |
+|---|---|
+| access | `allowed_user_ids` 和 `allowed_group_ids` 都为空 |
+| admins | 设置了管理员，但机器人对所有人开放 |
+| commands | 开启 `task_auto_approve` 且白名单含 `bash`、`python3`、`node` 等解释器（失败）；白名单含解释器但仍需审批（警告） |
+| files | 文件根目录是 `/` 或用户主目录；保存的配置、`data/runtime_boundary.json` 或 SQLite 文件可被其他用户读取 |
+| network | `http_host` 监听所有网卡且未配置 `ca_file`，并列出已开启的 `/v1/chat/completions` 和 `/webhook/{token}` |
+| logs | `log/muse_bot.log` 中仍有完整的 Telegram 机器人令牌 |
 
 ## 内置命令与文件
 

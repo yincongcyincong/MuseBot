@@ -194,7 +194,7 @@ docker run -d -v musebot-data:/app/data \
 | **CRT_FILE**                    | HTTPS 公钥文件路径                                                                        | -                     |
 | **KEY_FILE**                    | HTTPS 私钥文件路径                                                                        | -                     |
 | **CA_FILE**                     | HTTPS CA 证书路径                                                                       | -                     |
-| **ADMIN_USER_IDS**              | 管理员用户 ID，逗号分隔                                                                       | -                     |
+| **ADMIN_USER_IDS**              | 管理员用户 ID，逗号分隔；只有管理员能使用 shell 工具                                            | -                     |
 | **ALLOWED_USER_IDS**            | 允许使用的用户 ID，逗号分隔；空=全部可用；0=全部禁用                                                       | -                     |
 | **ALLOWED_GROUP_IDS**           | 允许使用的群组 ID，逗号分隔；空=全部可用；0=全部禁用                                                       | -                     |
 | **BOT_NAME**                    | Bot 名称                                                                              | MuseBot               |

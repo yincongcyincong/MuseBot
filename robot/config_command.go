@@ -37,18 +37,11 @@ var (
 	sensitiveConfig = regexp.MustCompile(`(?i)(token|secret|password|passphrase|credential|db_conf|encoding_aes|cert|key_file|ca_file|crt_file|_ak$|_sk$)`)
 )
 
-func (r *RobotInfo) isAdminUser(userId string) bool {
-	if len(conf.BaseConfInfo.AdminUserIds) == 0 || conf.BaseConfInfo.AdminUserIds["0"] {
-		return false
-	}
-	return conf.BaseConfInfo.AdminUserIds[userId]
-}
-
 func (r *RobotInfo) executeConversationConfigAction(action *param.ConversationConfigAction, userId string, approve llm.TaskApprovalFunc) (string, error) {
 	if action == nil {
 		return "", fmt.Errorf("empty action")
 	}
-	if !r.isAdminUser(userId) {
+	if !conf.IsAdminUser(userId) {
 		return "", fmt.Errorf("configuration actions require an administrator user")
 	}
 	if action.Operation == "" {

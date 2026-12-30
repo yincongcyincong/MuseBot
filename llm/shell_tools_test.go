@@ -15,7 +15,48 @@ import (
 	"github.com/yincongcyincong/MuseBot/utils"
 )
 
+func asShellAdmin(t *testing.T, userID string) {
+	t.Helper()
+	previous := conf.BaseConfInfo.AdminUserIds
+	conf.BaseConfInfo.AdminUserIds = map[string]bool{userID: true}
+	t.Cleanup(func() { conf.BaseConfInfo.AdminUserIds = previous })
+}
+
+func TestTaskShellToolRefusesNonAdmins(t *testing.T) {
+	executable, err := exec.LookPath("true")
+	assert.NoError(t, err)
+	previousAuto := conf.BaseConfInfo.TaskAutoApprove
+	previousAllowed := conf.ToolsConfInfo.AllowedCommands
+	conf.BaseConfInfo.TaskAutoApprove = true
+	conf.ToolsConfInfo.AllowedCommands = executable
+	t.Cleanup(func() {
+		conf.BaseConfInfo.TaskAutoApprove = previousAuto
+		conf.ToolsConfInfo.AllowedCommands = previousAllowed
+	})
+
+	for name, admins := range map[string]map[string]bool{
+		"no admins configured": {},
+		"admins disabled":      {"0": true, "user": true},
+		"someone else":         {"owner": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			previous := conf.BaseConfInfo.AdminUserIds
+			conf.BaseConfInfo.AdminUserIds = admins
+			t.Cleanup(func() { conf.BaseConfInfo.AdminUserIds = previous })
+
+			messageChan := make(chan *param.MsgInfo, 1)
+			l := &LLM{MessageChan: messageChan, UserId: "user", ChatId: "chat", ToolApprovals: true}
+			_, err := l.ExecMcpReq(context.Background(), conf.BuiltinShellTool, map[string]interface{}{
+				"args": []interface{}{executable},
+			})
+			assert.ErrorIs(t, err, errShellNeedsAdmin)
+			assert.Empty(t, messageChan, "a refused call asks for no approval")
+		})
+	}
+}
+
 func TestTaskShellToolRunsApprovedCommand(t *testing.T) {
+	asShellAdmin(t, "user")
 	executable, err := exec.LookPath("true")
 	assert.NoError(t, err)
 
@@ -56,6 +97,7 @@ func TestTaskShellToolRunsApprovedCommand(t *testing.T) {
 }
 
 func TestTaskShellToolDeniedBoundaryApproval(t *testing.T) {
+	asShellAdmin(t, "user")
 	executable, err := exec.LookPath("true")
 	assert.NoError(t, err)
 

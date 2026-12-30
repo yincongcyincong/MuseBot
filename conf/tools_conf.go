@@ -360,7 +360,7 @@ var (
 
 var RuntimeBoundaryFileOverride string
 
-func runtimeBoundaryPath() string {
+func RuntimeBoundaryPath() string {
 	if RuntimeBoundaryFileOverride != "" {
 		return RuntimeBoundaryFileOverride
 	}
@@ -368,7 +368,7 @@ func runtimeBoundaryPath() string {
 }
 
 func loadRuntimeBoundary() {
-	data, err := os.ReadFile(runtimeBoundaryPath())
+	data, err := os.ReadFile(RuntimeBoundaryPath())
 	if err != nil {
 		return
 	}
@@ -381,11 +381,11 @@ func persistRuntimeBoundaryLocked() {
 		logger.Error("marshal runtime boundary fail", "err", err)
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(runtimeBoundaryPath()), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(RuntimeBoundaryPath()), 0755); err != nil {
 		logger.Error("create data direction fail", "err", err)
 		return
 	}
-	if err := os.WriteFile(runtimeBoundaryPath(), data, 0600); err != nil {
+	if err := os.WriteFile(RuntimeBoundaryPath(), data, 0600); err != nil {
 		logger.Error("persist runtime boundary fail", "err", err)
 	}
 }
@@ -409,6 +409,21 @@ func IsCommandAllowed(executable string) bool {
 		}
 	}
 	return false
+}
+
+func AllowedCommands() []string {
+	runtimeBoundaryLoaded.Do(loadRuntimeBoundary)
+
+	runtimeBoundaryMu.Lock()
+	defer runtimeBoundaryMu.Unlock()
+
+	var commands []string
+	for _, allowed := range strings.Split(ToolsConfInfo.AllowedCommands, ",") {
+		if allowed = strings.TrimSpace(allowed); allowed != "" {
+			commands = append(commands, allowed)
+		}
+	}
+	return append(commands, runtimeBoundaryData.Commands...)
 }
 
 func AddAllowedCommand(executable string) {

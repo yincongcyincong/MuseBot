@@ -116,6 +116,12 @@ var (
 )
 
 func InitConf() {
+	LoadConf()
+	logConf()
+	SaveConf()
+}
+
+func LoadConf() {
 	BaseConfInfo.StartTime = time.Now().Unix()
 	flag.StringVar(&BaseConfInfo.TelegramBotToken, "telegram_bot_token", "", "Telegram bot tokens")
 	flag.StringVar(&BaseConfInfo.DiscordBotToken, "discord_bot_token", "", "Discord bot tokens")
@@ -241,8 +247,20 @@ func InitConf() {
 	BaseConfInfo.AllowedUserIds = mergeIDs(BaseConfInfo.AllowedUserIds, *allowedUserIds)
 	BaseConfInfo.AllowedGroupIds = mergeIDs(BaseConfInfo.AllowedGroupIds, *allowedGroupIds)
 	BaseConfInfo.AdminUserIds = mergeIDs(BaseConfInfo.AdminUserIds, *adminUserIds)
-	logConf()
-	SaveConf()
+}
+
+func SavedConfPath() string {
+	return getSaveConf(map[string]string{
+		"bot_name":  BaseConfInfo.BotName,
+		"http_host": BaseConfInfo.HTTPHost,
+	})
+}
+
+func IsAdminUser(userID string) bool {
+	if userID == "" || len(BaseConfInfo.AdminUserIds) == 0 || BaseConfInfo.AdminUserIds["0"] {
+		return false
+	}
+	return BaseConfInfo.AdminUserIds[userID]
 }
 
 func mergeIDs(ids map[string]bool, raw string) map[string]bool {
@@ -710,10 +728,7 @@ func SaveConf() {
 		AllConf[section.name] = section.target
 	}
 
-	fileName := getSaveConf(map[string]string{
-		"bot_name":  BaseConfInfo.BotName,
-		"http_host": BaseConfInfo.HTTPHost,
-	})
+	fileName := SavedConfPath()
 
 	confData, err := json.Marshal(AllConf)
 	if err != nil {
@@ -721,7 +736,7 @@ func SaveConf() {
 		return
 	}
 
-	err = os.WriteFile(fileName, confData, 0644)
+	err = os.WriteFile(fileName, confData, 0600)
 	if err != nil {
 		logger.Error("Failed to write config file", "err", err)
 		return

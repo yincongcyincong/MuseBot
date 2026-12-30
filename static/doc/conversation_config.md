@@ -27,7 +27,20 @@ export ADMIN_USER_IDS=123456,654321
 ./MuseBot -admin_user_ids=123456,654321
 ```
 
-The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, and the file root cannot be changed at runtime because they define the process security boundary.
+Only users in `admin_user_ids` can run the built-in `shell` and `bot_config` tools. With no admins, or with `0` in the list, both tools are off for everyone. The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, and the file root cannot be changed at runtime because they define the process security boundary.
+
+### Self-check
+
+Run `./MuseBot doctor` with the same flags, environment variables or `-conf` file as the service. It loads the config without writing it, prints each finding, and exits with code 1 when any check fails. The service also logs the warnings and failures at startup.
+
+| Check | Reports |
+|---|---|
+| access | `allowed_user_ids` and `allowed_group_ids` are both empty |
+| admins | admins are set while the bot is open to everyone |
+| commands | `task_auto_approve` is on and the allowlist contains an interpreter such as `bash`, `python3` or `node` (fails); interpreters that still need approval (warns) |
+| files | the file root is `/` or the home directory; the saved config, `data/runtime_boundary.json` or the SQLite file is readable by other users |
+| network | `http_host` listens on every interface without `ca_file`, naming `/v1/chat/completions` and `/webhook/{token}` when enabled |
+| logs | `log/muse_bot.log` still holds a full Telegram bot token |
 
 ## Built-in Commands and Files
 
