@@ -1,0 +1,61 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_0be14c298c404b 19,165,181-182,247
+README.md
+  s_f84cfa2a991b22::t_54c4475050fc9c 400,402
+README_ZH.md
+  s_f84cfa2a991b22::t_10c58ae39e39b9 363,365
+admin/controller/login.go
+  s_f84cfa2a991b22::t_3eaf7e8f352353 45-51,54,62,68-69
+admin/controller/login_limit.go
+  s_f84cfa2a991b22::t_958c915ade3a60 1-113
+admin/controller/login_limit_test.go
+  s_f84cfa2a991b22::t_3e99311c54b919 1-100
+http/management_auth.go
+  s_f84cfa2a991b22::t_5ec234aaff17ef 22,30-41
+http/management_auth_test.go
+  s_f84cfa2a991b22::t_787e1e9aaf4023 17,21-28,34-36,59-86
+llm/caller.go
+  s_f84cfa2a991b22::t_18a0bd751ccc4f 1-23
+llm/caller_test.go
+  s_f84cfa2a991b22::t_24d0285d582759 1-100
+llm/config_tools.go
+  s_f84cfa2a991b22::t_7ad474c30563c9 14-15,20-23
+llm/config_tools_test.go
+  s_f84cfa2a991b22::t_dda2def5fe8e5b 13-14,29-30,50-51
+llm/llm.go
+  s_f84cfa2a991b22::t_438dd4205a13b6 549-552
+llm/provider_contract_test.go
+  s_f84cfa2a991b22::t_dae274290d60ac 77-78
+llm/shell_tools.go
+  s_f84cfa2a991b22::t_c763d4755f087b 39-40
+param/param.go
+  s_f84cfa2a991b22::t_e547e684c78e67 335
+robot/cron.go
+  s_f84cfa2a991b22::t_166fb319a72c95 104-107,120-123
+robot/task_message_test.go
+  s_f84cfa2a991b22::t_27056c62d7ce58 88-109
+static/doc/conversation_config.md
+  s_f84cfa2a991b22::t_03a02a6db8b64b 30
+static/doc/conversation_config_ZH.md
+  s_f84cfa2a991b22::t_999a1ac39cdefe 25
+static/doc/webhook.md
+  s_f84cfa2a991b22::t_6318e81727cc05 95
+static/doc/webhook_ZH.md
+  s_f84cfa2a991b22::t_bca8ef995a6002 95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "308ffb65edbef645004b0cf24729b65cdfbaea96",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
