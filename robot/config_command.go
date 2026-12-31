@@ -54,9 +54,9 @@ func (r *RobotInfo) executeConversationConfigAction(action *param.ConversationCo
 	}
 	switch action.Type {
 	case "config":
-		return r.executeConfigAction(action)
+		return r.executeConfigAction(action, approve)
 	case "mcp":
-		return r.executeMCPAction(action)
+		return r.executeMCPAction(action, approve)
 	case "skill":
 		return r.executeSkillAction(action, approve)
 	case "cron":
@@ -108,7 +108,7 @@ func conversationConfigSchema() string {
 	return strings.Join(parts, "\n")
 }
 
-func (r *RobotInfo) executeConfigAction(action *param.ConversationConfigAction) (string, error) {
+func (r *RobotInfo) executeConfigAction(action *param.ConversationConfigAction, approve llm.TaskApprovalFunc) (string, error) {
 	targets := conversationConfigTargets()
 	target, ok := targets[action.ConfigType]
 	if !ok {
@@ -123,6 +123,16 @@ func (r *RobotInfo) executeConfigAction(action *param.ConversationConfigAction) 
 	case "set":
 		if err := validateConversationConfigAction(action); err != nil {
 			return "", err
+		}
+		if isRuntimeImmutableConfigKey(action.Key) {
+			return "", fmt.Errorf("config key %q cannot be changed at runtime", action.Key)
+		}
+		if isSecurityConfigKey(action.Key) {
+			target := action.ConfigType + "." + action.Key
+			detail := fmt.Sprintf("set %s to %s; this changes who can use the bot or which tool calls need approval", target, string(action.Value))
+			if err := requireApproval(approve, llm.ApproveSecurityConfig, target, detail); err != nil {
+				return "", err
+			}
 		}
 		if err := setConversationConfigField(target, action.Key, action.Value); err != nil {
 			return "", err
@@ -232,11 +242,34 @@ func coerceConfigValue(value json.RawMessage, kind reflect.Kind) json.RawMessage
 
 func isRuntimeImmutableConfigKey(key string) bool {
 	switch key {
-	case "bot_name", "http_host", "db_type", "db_conf", "allowed_commands", "file_root_path", "skill_path":
+	case "bot_name", "http_host", "db_type", "db_conf", "allowed_commands", "file_root_path", "skill_path", "mcp_conf_path":
 		return true
 	default:
 		return false
 	}
+}
+
+func isSecurityConfigKey(key string) bool {
+	switch key {
+	case "task_auto_approve", "admin_user_ids", "allowed_user_ids", "allowed_group_ids":
+		return true
+	default:
+		return false
+	}
+}
+
+func requireApproval(approve llm.TaskApprovalFunc, operation, target, detail string) error {
+	if approve == nil {
+		return fmt.Errorf("%s requires user approval", target)
+	}
+	approved, err := approve(operation, target, detail)
+	if err != nil {
+		return err
+	}
+	if !approved {
+		return fmt.Errorf("%s was not approved by the user", target)
+	}
+	return nil
 }
 
 func conversationConfigValue(target interface{}, key string) (string, error) {
@@ -292,14 +325,14 @@ func conversationBuiltinSummary() string {
 		"; file operation root: " + fileRoot
 }
 
-func (r *RobotInfo) executeMCPAction(action *param.ConversationConfigAction) (string, error) {
+func (r *RobotInfo) executeMCPAction(action *param.ConversationConfigAction, approve llm.TaskApprovalFunc) (string, error) {
 	switch action.Operation {
 	case "list":
 		return conversationMCPList()
 	case "set":
-		return upsertConversationMCP(action)
+		return upsertConversationMCP(action, approve)
 	case "delete", "enable", "disable":
-		return changeConversationMCP(r.Ctx, action)
+		return changeConversationMCP(r.Ctx, action, approve)
 	case "sync":
 		conf.ReloadTools()
 		return "synchronized MCP servers and skills", nil
@@ -322,7 +355,7 @@ func conversationMCPList() (string, error) {
 	return strings.Join(parts, "\n"), nil
 }
 
-func upsertConversationMCP(action *param.ConversationConfigAction) (string, error) {
+func upsertConversationMCP(action *param.ConversationConfigAction, approve llm.TaskApprovalFunc) (string, error) {
 	if !configNameReg.MatchString(action.Name) {
 		return "", fmt.Errorf("invalid MCP name")
 	}
@@ -344,6 +377,9 @@ func upsertConversationMCP(action *param.ConversationConfigAction) (string, erro
 	if server.Url == "" && server.Command == "" {
 		return "", fmt.Errorf("MCP url or command is required")
 	}
+	if err := requireApproval(approve, llm.ApproveMCPServer, "MCP server "+action.Name, describeMCPServer(server)); err != nil {
+		return "", err
+	}
 	config.McpServers[action.Name] = server
 	if err := writeMCPConfig(config); err != nil {
 		return "", err
@@ -352,7 +388,7 @@ func upsertConversationMCP(action *param.ConversationConfigAction) (string, erro
 	return "set and synchronized MCP server " + action.Name, nil
 }
 
-func changeConversationMCP(ctx context.Context, action *param.ConversationConfigAction) (string, error) {
+func changeConversationMCP(ctx context.Context, action *param.ConversationConfigAction, approve llm.TaskApprovalFunc) (string, error) {
 	if !configNameReg.MatchString(action.Name) {
 		return "", fmt.Errorf("invalid MCP name")
 	}
@@ -375,6 +411,9 @@ func changeConversationMCP(ctx context.Context, action *param.ConversationConfig
 	case "disable":
 		server.Disabled = true
 	case "enable":
+		if err := requireApproval(approve, llm.ApproveMCPServer, "MCP server "+action.Name, describeMCPServer(server)); err != nil {
+			return "", err
+		}
 		server.Disabled = false
 	default:
 		return "", fmt.Errorf("unsupported MCP operation %q", action.Operation)
@@ -384,6 +423,19 @@ func changeConversationMCP(ctx context.Context, action *param.ConversationConfig
 	}
 	conf.ReloadTools()
 	return action.Operation + "d MCP server " + action.Name, nil
+}
+
+func describeMCPServer(server *mcpParam.MCPConfig) string {
+	if server.Command != "" {
+		argv, _ := json.Marshal(append([]string{server.Command}, server.Args...))
+		envNames := make([]string, 0, len(server.Env))
+		for name := range server.Env {
+			envNames = append(envNames, name)
+		}
+		slices.Sort(envNames)
+		return fmt.Sprintf("start a local process on the bot host: argv %s, env %v", argv, envNames)
+	}
+	return "connect to remote MCP server " + server.Url
 }
 
 func readMCPConfig() (*mcpParam.McpClientGoConfig, error) {

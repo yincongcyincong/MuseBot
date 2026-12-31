@@ -27,7 +27,7 @@ export ADMIN_USER_IDS=123456,654321
 ./MuseBot -admin_user_ids=123456,654321
 ```
 
-Only users in `admin_user_ids` can run the built-in `shell` and `bot_config` tools. With no admins, or with `0` in the list, both tools are off for everyone. The same rule covers MCP tools that run code on the bot host, such as Playwright's `browser_run_code`. Webhook-triggered runs never count as an admin. The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, and the file root cannot be changed at runtime because they define the process security boundary.
+Only users in `admin_user_ids` can run the built-in `shell` and `bot_config` tools. With no admins, or with `0` in the list, both tools are off for everyone. The same rule covers MCP tools that run code on the bot host, such as Playwright's `browser_run_code`. Webhook-triggered runs never count as an admin. The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, the file root, the skill path and `mcp_conf_path` cannot be changed at runtime because they define the process security boundary.
 
 ### Self-check
 
@@ -55,7 +55,7 @@ export ALLOWED_COMMANDS=git,ls
 - `-command_timeout_sec`: maximum command runtime (default 600 seconds); equivalent environment variable is `COMMAND_TIMEOUT_SEC`.
 - Commands run inside the file root. A natural-language request may select an existing working directory inside that root.
 - A command outside the allowlist triggers an interactive approval: the user can add it to the allowlist and run it right away. Approvals are persisted to `data/runtime_boundary.json` and survive restarts.
-- `-task_auto_approve`: auto approve every task tool operation (command runs and runtime config changes) without the interactive `/y` confirmation; equivalent environment variable is `TASK_AUTO_APPROVE` (default `false`).
+- `-task_auto_approve`: auto approve task tool operations (command runs and runtime config changes) without the interactive `/y` confirmation; equivalent environment variable is `TASK_AUTO_APPROVE` (default `false`). Two operations always ask, even with auto-approval: adding or enabling an MCP server (`start_mcp_server`, the prompt shows the full argv or URL), and changing `task_auto_approve`, `admin_user_ids`, `allowed_user_ids` or `allowed_group_ids` (`change_security_config`).
 
 There is no separate file tool: all file operations (list, read, write, edit,
 create, move) go through allowlisted shell commands (`ls`, `cat`, `tee`,

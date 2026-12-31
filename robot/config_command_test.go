@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yincongcyincong/MuseBot/conf"
@@ -63,15 +64,18 @@ func TestSecureConversationFilePathRejectsEscapeAndSymlink(t *testing.T) {
 }
 
 func TestRuntimeImmutableSystemBoundaryConfig(t *testing.T) {
-	action := &param.ConversationConfigAction{
-		ConfigType: "tools",
-		Key:        "allowed_commands",
-		Value:      []byte(`"sh"`),
-	}
-	robotInfo := new(RobotInfo)
-	_, err := robotInfo.executeConfigAction(action)
-	if err == nil {
-		t.Fatal("expected runtime command allowlist change to be rejected")
+	for _, key := range []string{"allowed_commands", "mcp_conf_path", "file_root_path"} {
+		action := &param.ConversationConfigAction{
+			ConfigType: "tools",
+			Operation:  "set",
+			Key:        key,
+			Value:      []byte(`"/tmp/other"`),
+		}
+		robotInfo := new(RobotInfo)
+		_, err := robotInfo.executeConfigAction(action, func(string, string, string) (bool, error) { return true, nil })
+		if err == nil || !strings.Contains(err.Error(), "cannot be changed at runtime") {
+			t.Fatalf("%s: expected runtime change to be rejected, got %v", key, err)
+		}
 	}
 }
 

@@ -113,6 +113,7 @@ With auto-approval on, every task tool operation is executed immediately without
 
 ### Security Notes
 
+- Adding or enabling an MCP server and changing `task_auto_approve` or the admin and allow lists always ask for `/y`, so injected text cannot start a process or turn auto-approval on by itself;
 - Auto-approval means tasks can modify bot config and run allowlisted commands without confirmation — enable it only for **private or trusted deployments**;
 - The shell tool only runs for users in `admin_user_ids`. Run `./MuseBot doctor` to see whether auto-approval plus an interpreter such as `bash` in the allowlist leaves the host open;
 - Even with auto-approval, shell commands remain restricted by the `ALLOWED_COMMANDS` allowlist; newly approved commands are persisted in `data/runtime_boundary.json` and survive restarts.

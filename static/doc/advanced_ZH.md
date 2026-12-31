@@ -113,6 +113,7 @@ TASK_AUTO_APPROVE=true ./MuseBot
 
 ### 安全提醒
 
+- 新增或启用 MCP 服务、修改 `task_auto_approve` 和管理员及白名单列表始终需要 `/y` 确认，注入的文本无法自行启动进程或打开自动同意；
 - 自动同意 = 任务可以不经确认修改机器人配置、执行允许列表内的命令，建议仅在**私有部署或受信任环境**开启；
 - shell 工具只对 `admin_user_ids` 中的用户开放。运行 `./MuseBot doctor` 可检查自动同意与 `bash` 等解释器白名单的组合是否让主机暴露；
 - 即使开启自动同意，shell 命令仍受 `ALLOWED_COMMANDS` 白名单约束；运行中新批准的命令会记录在 `data/runtime_boundary.json`，重启后依然生效。

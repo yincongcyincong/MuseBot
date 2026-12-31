@@ -22,7 +22,7 @@ export ADMIN_USER_IDS=123456,654321
 ./MuseBot -admin_user_ids=123456,654321
 ```
 
-只有 `admin_user_ids` 里的用户能调用内置的 `shell` 和 `bot_config` 工具。没有管理员或列表含 `0` 时，两个工具对所有人关闭。在主机上执行代码的 MCP 工具（如 Playwright 的 `browser_run_code`）同样只对管理员开放。Webhook 触发的任务永远不算管理员。配置规划器拒绝空管理员列表；查询敏感值时会脱敏。机器人名称、HTTP 监听地址、数据库类型和连接信息属于进程启动配置，不能在运行中修改。
+只有 `admin_user_ids` 里的用户能调用内置的 `shell` 和 `bot_config` 工具。没有管理员或列表含 `0` 时，两个工具对所有人关闭。在主机上执行代码的 MCP 工具（如 Playwright 的 `browser_run_code`）同样只对管理员开放。Webhook 触发的任务永远不算管理员。配置规划器拒绝空管理员列表；查询敏感值时会脱敏。机器人名称、HTTP 监听地址、数据库类型和连接信息、命令白名单、文件根目录、Skill 目录和 `mcp_conf_path` 属于进程启动配置，不能在运行中修改。
 
 ### 自检
 
@@ -50,7 +50,7 @@ export ALLOWED_COMMANDS=git,ls
 * `-command_timeout_sec`：单次命令最长执行时间（默认 600 秒），等价环境变量是 `COMMAND_TIMEOUT_SEC`。
 * 命令在文件根目录内执行；也可以通过自然语言指定根目录内的已存在工作目录。
 * 不在白名单里的命令会触发交互审批：用户批准后该命令会加入白名单并立即执行。审批结果持久化到 `data/runtime_boundary.json`，重启后仍然生效。
-* `-task_auto_approve`：自动同意所有任务工具操作（命令执行、配置修改），无需交互输入 `/y` 确认；等价环境变量是 `TASK_AUTO_APPROVE`（默认 `false`）。
+* `-task_auto_approve`：自动同意任务工具操作（命令执行、配置修改），无需交互输入 `/y` 确认；等价环境变量是 `TASK_AUTO_APPROVE`（默认 `false`）。以下两类操作即使开启自动同意也必须确认：新增或启用 MCP 服务（`start_mcp_server`，提示里列出完整的启动命令或地址），以及修改 `task_auto_approve`、`admin_user_ids`、`allowed_user_ids`、`allowed_group_ids`（`change_security_config`）。
 
 没有独立的文件工具：所有文件操作（列出、读取、写入、编辑、创建、移动）都通过白名单内的 shell 命令完成（`ls`、`cat`、`tee`、`mkdir`、`mv` 等）。命令的工作目录限制在配置的文件根目录内，根外路径作为工作目录会被拒绝。批准的新命令会持久化到 `data/runtime_boundary.json`。
 

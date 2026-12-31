@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,13 @@ import (
 )
 
 const taskToolApprovalTimeout = 5 * time.Minute
+
+const (
+	ApproveMCPServer      = "start_mcp_server"
+	ApproveSecurityConfig = "change_security_config"
+)
+
+var alwaysAskOperations = []string{ApproveMCPServer, ApproveSecurityConfig}
 
 type taskToolApproval struct {
 	Token     string
@@ -30,7 +38,7 @@ func taskApprovalOwner(userID, chatID string) string {
 }
 
 func requestTaskToolApproval(ctx context.Context, l *LLM, operation, target, detail string) (bool, error) {
-	if conf.BaseConfInfo.TaskAutoApprove {
+	if conf.BaseConfInfo.TaskAutoApprove && !slices.Contains(alwaysAskOperations, operation) {
 		logger.InfoCtx(ctx, "task tool auto approved", "operation", operation, "target", target, "detail", detail)
 		return true, nil
 	}

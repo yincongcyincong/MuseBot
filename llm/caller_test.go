@@ -98,3 +98,30 @@ func TestExternalCallersAreNeverAdmin(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ran)
 }
+
+func TestAutoApproveStillAsksForHighRiskOperations(t *testing.T) {
+	previous := conf.BaseConfInfo.TaskAutoApprove
+	conf.BaseConfInfo.TaskAutoApprove = true
+	t.Cleanup(func() { conf.BaseConfInfo.TaskAutoApprove = previous })
+
+	quiet := &LLM{MessageChan: make(chan *param.MsgInfo, 1), UserId: "auto", ChatId: "chat"}
+	approved, err := requestTaskToolApproval(context.Background(), quiet, "shell", ".", "run ls")
+	require.NoError(t, err)
+	require.True(t, approved)
+	require.Empty(t, quiet.MessageChan, "ordinary operations stay auto approved")
+
+	for _, operation := range []string{ApproveMCPServer, ApproveSecurityConfig} {
+		t.Run(operation, func(t *testing.T) {
+			messages := make(chan *param.MsgInfo, 1)
+			l := &LLM{MessageChan: messages, UserId: "auto", ChatId: "chat"}
+			result := make(chan bool, 1)
+			go func() {
+				ok, _ := requestTaskToolApproval(context.Background(), l, operation, "target", "detail")
+				result <- ok
+			}()
+			require.NotNil(t, <-messages, "a prompt is sent even with task_auto_approve")
+			require.True(t, ResolveTaskToolApproval("auto", "chat", "", false))
+			require.False(t, <-result)
+		})
+	}
+}
