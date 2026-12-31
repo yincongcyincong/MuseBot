@@ -1,0 +1,39 @@
+ARCHITECTURE.md
+  s_f84cfa2a991b22::t_79c9131d9ada3a 15,247
+llm/caller_test.go
+  s_f84cfa2a991b22::t_a78cbf922f5643 101-127
+llm/tool_approval.go
+  s_f84cfa2a991b22::t_fd78211373b1c7 6,19-25,41
+robot/config_approval_test.go
+  s_f84cfa2a991b22::t_f1b6f2000dfe7d 1-103
+robot/config_command.go
+  s_f84cfa2a991b22::t_d373a626515601 57,59,111,127-136,245,252-274,328,333,335,358,380-382,391,414-416,428-440
+robot/config_command_test.go
+  s_f84cfa2a991b22::t_15c0e634b7e93d 7,67-78
+static/doc/advanced.md
+  s_f84cfa2a991b22::t_6fd6794752ea13 116
+static/doc/advanced_RU.md
+  s_f84cfa2a991b22::t_bf5c73c2f21592 116
+static/doc/advanced_ZH.md
+  s_f84cfa2a991b22::t_2ffcae318f993d 116
+static/doc/conversation_config.md
+  s_f84cfa2a991b22::t_215b3a9cb6eb1f 30,58
+static/doc/conversation_config_ZH.md
+  s_f84cfa2a991b22::t_1cdd8e09149a8f 25,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "76ca158f54a04621f8395a52c557e35fbac9c7f9",
+  "prompts": {},
+  "sessions": {
+    "s_f84cfa2a991b22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "84b3438f-4d6e-4d67-b016-9394a44f2702",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <648588267@qq.com>"
+    }
+  }
+}
