@@ -92,4 +92,5 @@ Supported `source`: `generic` (JSON payload). `github` / `alertmanager` adapters
 - Tokens are 32 random bytes; lookups go through a SHA-256 hash, so the plaintext never touches the database or logs.
 - The trigger endpoint answers unknown or disabled tokens with a plain `404`, revealing nothing.
 - Management endpoints follow the same exposure model as `/cron/*` (internal/ops network). If you expose `:36060` publicly, front it with a reverse proxy that only forwards `/webhook/<token>` paths, or enable mTLS (`crt_file`/`key_file`).
+- A webhook run never counts as an admin, even when its target or creator is in `admin_user_ids`. The `shell` and `bot_config` tools and MCP tools that run code on the host (`browser_run_code`, `browser_run_code_unsafe`) refuse it, so a leaked token cannot run commands.
 - Multi-instance: each bot instance only answers webhooks registered by itself (`from_bot` scoping), so point the sender at the right instance's port.

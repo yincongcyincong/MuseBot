@@ -546,6 +546,10 @@ func (l *LLM) ExecMcpReq(ctx context.Context, funcName string, property map[stri
 	}
 
 	service, tool = mc.Conf.Name, originalName
+	if isHostCodeMCPTool(originalName) && !l.adminCaller() {
+		logger.WarnCtx(ctx, "host code MCP tool refused for non-admin caller", "userID", l.UserId, "function", funcName)
+		return "", errHostCodeNeedsAdmin
+	}
 	metrics.MCPRequestCount.WithLabelValues(service, tool).Inc()
 	startTime := time.Now()
 

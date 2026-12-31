@@ -92,4 +92,5 @@ Webhook 与 cron 复用同一投递链路，渠道支持矩阵完全一致。创
 - Token 为 32 字节随机数；查找走 SHA-256 哈希，明文不落库、不进日志。
 - 触发端点对未知或已禁用的 token 统一返回 `404`，不泄露任何信息。
 - 管理端点与 `/cron/*` 的暴露模型一致（内网/运维面）。若需将 `:36060` 暴露公网，请用反向代理只转发 `/webhook/<token>` 路径，或启用 mTLS（`crt_file`/`key_file`）。
+- Webhook 触发的任务永远不算管理员，即使目标或创建者在 `admin_user_ids` 中。`shell`、`bot_config` 以及在主机上执行代码的 MCP 工具（`browser_run_code`、`browser_run_code_unsafe`）都会拒绝，令牌泄露也无法执行命令。
 - 多实例：每个 bot 实例只响应自己名下（`from_bot`）的 webhook，发送方需指向正确实例的端口。

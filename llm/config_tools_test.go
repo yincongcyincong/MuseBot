@@ -10,7 +10,8 @@ import (
 )
 
 func TestExecuteTaskConfigToolSurfacesActionFailure(t *testing.T) {
-	l := &LLM{ConfigExecutor: func(action *param.ConversationConfigAction,
+	asShellAdmin(t, "owner")
+	l := &LLM{UserId: "owner", ConfigExecutor: func(action *param.ConversationConfigAction,
 		approve TaskApprovalFunc) (string, error) {
 		return "", fmt.Errorf("configuration actions require an administrator user")
 	}}
@@ -25,7 +26,8 @@ func TestExecuteTaskConfigToolSurfacesActionFailure(t *testing.T) {
 }
 
 func TestExecuteTaskConfigToolMixedActions(t *testing.T) {
-	l := &LLM{ConfigExecutor: func(action *param.ConversationConfigAction,
+	asShellAdmin(t, "owner")
+	l := &LLM{UserId: "owner", ConfigExecutor: func(action *param.ConversationConfigAction,
 		approve TaskApprovalFunc) (string, error) {
 		if action.Operation == "delete" {
 			return "", fmt.Errorf("not found")
@@ -45,7 +47,8 @@ func TestExecuteTaskConfigToolMixedActions(t *testing.T) {
 }
 
 func TestExecuteTaskConfigToolAllActionsSucceed(t *testing.T) {
-	l := &LLM{ConfigExecutor: func(action *param.ConversationConfigAction,
+	asShellAdmin(t, "owner")
+	l := &LLM{UserId: "owner", ConfigExecutor: func(action *param.ConversationConfigAction,
 		approve TaskApprovalFunc) (string, error) {
 		return "ok", nil
 	}}

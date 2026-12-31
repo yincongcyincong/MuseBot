@@ -16,7 +16,7 @@
 
 ### [管理后台](admin/main.go)
 
-后台独立加载[配置](admin/conf/conf.go)，初始化会话、管理数据库和实例健康检查。它通过同一 HTTP 服务提供嵌入的[管理界面](admin/packages/adminui/README.md)、用户接口和机器人代理接口。主服务与后台的端口和访问方式见[安全部署](README_ZH.md#安全部署)。
+后台独立加载[配置](admin/conf/conf.go)，初始化会话、管理数据库和实例健康检查。[登录](admin/controller/login_limit.go)按来源 IP（5 次）和用户名（20 次）统计 15 分钟内的失败，达到上限后锁定 15 分钟并返回 429。它通过同一 HTTP 服务提供嵌入的[管理界面](admin/packages/adminui/README.md)、用户接口和机器人代理接口。主服务与后台的端口和访问方式见[安全部署](README_ZH.md#安全部署)。
 
 ## 2. 模块划分（顶层包）
 
@@ -162,7 +162,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - [调度器](robot/cron.go)启动后等待 10 秒，再从数据库恢复已启用的任务。启动恢复、聊天创建和 HTTP 注册共用 `AddCron`，按秒解析表达式并回写调度 ID。
 - [聊天命令](robot/cron_command.go)负责从会话中选择私聊或群聊目标，处理斜杠命令和自然语言操作。[HTTP 管理接口](http/cron.go)创建任务时仍要求 `target_id` 非空才立即注册。只有 `group_id` 的任务会保存，更新或重启恢复时可注册。
 - `/cron_del` 仅接受正整数 ID。`/cron_clear` 和对话中的清空操作共用删除流程。数据库更新成功后，按机器人、创建者和任务 ID 移除本进程的调度项，避免只清理第一页记录。已经开始执行的任务会继续运行。
-- [平台消息分发](robot/task_message.go)由 `ExecCron` 和 `ExecWebhook` 共用。每次触发共用一个日志 ID，每个收件人单独创建 `RobotInfo`，跳过交互检查并关闭历史记录。Telegram 先私聊后群聊，个人 QQ 顺序相反。钉钉保留会话 Webhook 原文。
+- [平台消息分发](robot/task_message.go)由 `ExecCron` 和 `ExecWebhook` 共用。每次触发共用一个日志 ID，每个收件人单独创建 `RobotInfo`，跳过交互检查并关闭历史记录。Telegram 先私聊后群聊，个人 QQ 顺序相反。钉钉保留会话 Webhook 原文。`ExecWebhook` 额外把 `ContextState.External` 置为真，[LLM.adminCaller](llm/caller.go) 据此拒绝管理员专属工具，防止持有触发令牌的外部调用方借用目标用户或创建者的管理员身份。
 
 ## 8. HTTP 接口（http 包）
 
@@ -177,6 +177,8 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 - OpenAI 兼容：`/v1/chat/completions`、`/v1/models`
 
 [OpenAI 兼容接口](http/openai_compat.go) 不走管理接口的本机限制，改用 `openai_api_keys` 中的 Bearer 密钥鉴权，未配置密钥时返回 404。每个密钥对应用户 `openai_api:<名称>`，沿用该用户的服务商、额度（`token_per_user`）和并发上限（`max_user_chat`），请求里的 `model` 只覆盖本次的文本模型。[llm.Complete](llm/completion.go) 只发送客户端传入的消息，不拼接服务端历史、长期记忆、人设和知识库，也不写聊天记录。工具只开放内置 `web_search`，需要 `use_tools` 且搜索服务未关闭。客户端自带的 `tools` 会被拒绝。多段 `content`（文本与 `image_url`）原样透传。`usage` 的输入和输出 token 由各客户端从服务商响应中累加到 `LLM.usage`。上游错误只返回通用的 502 或 429，详细原因写日志。
+
+[管理接口的本机限制](http/management_auth.go)拒绝带 `Origin` 或任一 `Sec-Fetch-*` 头的请求，浏览器（包括 Playwright MCP 驱动的浏览器）在本机打开地址栏或页面内发请求都会被挡下，命令行工具和后台代理不受影响。`shell`、`bot_config` 和 `browser_run_code`、`browser_run_code_unsafe` 只对管理员开放。
 
 管理接口用 [readJSON 和 parseForm](http/request.go) 解析请求。解析失败时，辅助函数已写入参数错误响应，调用方应立即返回。成功和失败响应共用 [writeResponse](utils/http.go) 记录指标。公开的 Webhook 触发接口保留独立的请求体限制与 HTTP 状态码。
 
@@ -242,7 +244,7 @@ robot.RobotInfo.Exec ──► 白名单/建档/校验/smartMode
 | 工具声明、回放和后台转发 | [模型协议](mcpclient/client_test.go) · [内置工具](conf/builtin_tools_test.go) · [工具快照](conf/tools_conf_test.go) · [消息回放](llm/tool_replay_test.go) · [OpenAI 与 Ollama](llm/provider_contract_test.go) · [后台代理](admin/controller/proxy_test.go) |
 | 数据库升级 | [主服务历史版本](db/upgrade_test.go) · [后台历史版本](admin/db/upgrade_test.go) · [升级步骤与回滚](db/migrate/migrate_test.go) |
 | 配置、查询和音频 | [环境变量](conf/env_conf_test.go) · [运行时配置重载](conf/overrides_test.go) · [启动优先级与落盘](conf/startup_conf_test.go) · [命令行展示](http/config_fields_test.go) · [后台展示](admin/controller/config_fields_test.go) · [SQLite 查询](db/query_test.go) · [音频管道](utils/audio_conversion_test.go) |
-| 安全自检与命令权限 | [自检项](doctor/doctor_test.go) · [shell 管理员校验](llm/shell_tools_test.go) |
+| 安全自检与权限 | [自检项](doctor/doctor_test.go) · [shell 管理员校验](llm/shell_tools_test.go) · [Webhook 与主机代码工具](llm/caller_test.go) · [Webhook 调用方标记](robot/task_message_test.go) · [浏览器访问管理接口](http/management_auth_test.go) · [后台登录限流](admin/controller/login_limit_test.go) |
 | 平台、命令和菜单 | [平台路由](robot/routing_test.go) · [平台回复](robot/reply_test.go) · [命令分发](robot/command_dispatch_test.go) · [停止生成](robot/stop_test.go) · [模型菜单](robot/model_menu_test.go) · [服务商优先级与模型回退](utils/llm_test.go) |
 | MCP 与文档处理 | [HTTP 配置](http/mcp_config_test.go) · [MCP 禁用与删除](http/mcp_mutation_test.go) · [对话配置](robot/mcp_config_test.go) · [聊天附件](rag/document_test.go) · [Word 与 Excel](rag/office_test.go) · [知识库](rag/knowledge_test.go) · [向量检索与重试](rag/qdrant_test.go) |
 | 定时任务与消息 | [平台分发](robot/task_message_test.go) · [聊天操作](robot/cron_command_test.go) · [HTTP 调度](http/cron_test.go) · [注册异常](robot/cron_test.go) |

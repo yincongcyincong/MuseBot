@@ -11,9 +11,15 @@ import (
 	"github.com/yincongcyincong/MuseBot/param"
 )
 
+var errConfigNeedsAdmin = errors.New("the bot_config tool is limited to admin_user_ids")
+
 func (l *LLM) executeTaskConfigTool(ctx context.Context, property map[string]interface{}) (string, error) {
 	if l.ConfigExecutor == nil {
 		return "", fmt.Errorf("config executor is unavailable in this context")
+	}
+	if !l.adminCaller() {
+		logger.WarnCtx(ctx, "bot_config tool refused for non-admin caller", "userID", l.UserId)
+		return "", errConfigNeedsAdmin
 	}
 
 	rawActions, ok := configToolActions(property)

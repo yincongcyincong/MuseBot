@@ -36,8 +36,8 @@ type taskShellResult struct {
 var errShellNeedsAdmin = errors.New("the shell tool is limited to admin_user_ids")
 
 func (l *LLM) executeTaskShellTool(ctx context.Context, property map[string]interface{}) (string, error) {
-	if !conf.IsAdminUser(l.UserId) {
-		logger.WarnCtx(ctx, "shell tool refused for non-admin user", "userID", l.UserId)
+	if !l.adminCaller() {
+		logger.WarnCtx(ctx, "shell tool refused for non-admin caller", "userID", l.UserId)
 		return "", errShellNeedsAdmin
 	}
 	args, err := taskCommandArgs(property)

@@ -85,3 +85,25 @@ func TestTaskMessages(t *testing.T) {
 		dispatchTask(t.Context(), &db.Cron{Type: platform, TargetID: "2"}, func(*RobotInfo) { t.Fatalf("%s dispatched without client", platform) })
 	}
 }
+
+func TestWebhookRunsAsExternalCaller(t *testing.T) {
+	telegram := GetTelegramBot()
+	t.Cleanup(func() { setTelegramBot(telegram) })
+	setTelegramBot(new(tg.BotAPI))
+
+	ctx := context.WithValue(t.Context(), "log_id", "hook")
+	var runs int
+	execWebhook(ctx, &db.Webhook{Type: param.Telegram, TargetID: "2", GroupID: "-4", CreateBy: "1", Command: "/task"}, "do it",
+		func(info *RobotInfo) {
+			defer info.Cancel()
+			runs++
+			require.True(t, info.cs.External)
+			require.True(t, info.cs.SkipCheck)
+		})
+	require.Equal(t, 2, runs)
+
+	dispatchTask(ctx, &db.Cron{Type: param.Telegram, TargetID: "2"}, func(info *RobotInfo) {
+		defer info.Cancel()
+		require.False(t, info.cs.External)
+	})
+}

@@ -19,13 +19,24 @@ func requireManagementAccess(next http.HandlerFunc) http.HandlerFunc {
 		if name, _, err := net.SplitHostPort(host); err == nil {
 			host = name
 		}
-		if isLoopback(peer) && (strings.EqualFold(host, "localhost") || isLoopback(host)) &&
-			r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Site") != "cross-site" {
+		if isLoopback(peer) && (strings.EqualFold(host, "localhost") || isLoopback(host)) && !fromBrowser(r) {
 			next(w, r)
 			return
 		}
 		http.Error(w, "Management API requires local access or a verified client certificate", http.StatusForbidden)
 	}
+}
+
+func fromBrowser(r *http.Request) bool {
+	if r.Header.Get("Origin") != "" {
+		return true
+	}
+	for _, name := range []string{"Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest", "Sec-Fetch-User"} {
+		if r.Header.Get(name) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func isLoopback(host string) bool {

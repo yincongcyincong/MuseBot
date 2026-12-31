@@ -101,6 +101,10 @@ func ExecCron(c *db.Cron) {
 }
 
 func ExecWebhook(ctx context.Context, wh *db.Webhook, prompt string) {
+	execWebhook(ctx, wh, prompt, (*RobotInfo).Exec)
+}
+
+func execWebhook(ctx context.Context, wh *db.Webhook, prompt string, run func(*RobotInfo)) {
 	_, logId := logger.GetBotNameAndLogId(ctx)
 	execCtx := context.WithValue(context.WithValue(context.Background(),
 		"bot_name", conf.BaseConfInfo.BotName), "log_id", logId)
@@ -113,5 +117,8 @@ func ExecWebhook(ctx context.Context, wh *db.Webhook, prompt string) {
 		Command:  wh.Command,
 		Prompt:   prompt,
 		CreateBy: wh.CreateBy,
-	}, (*RobotInfo).Exec)
+	}, func(r *RobotInfo) {
+		r.cs.External = true
+		run(r)
+	})
 }

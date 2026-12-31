@@ -74,6 +74,8 @@ func TestOpenAISyncToolReplay(t *testing.T) {
 			defer server.Close()
 			routeProvider(t, param.OpenAi, &fakeProvider{server: server})
 			l := newChatLLM(t)
+			asShellAdmin(t, "replay-admin")
+			l.UserId = "replay-admin"
 			var actions []string
 			l.ConfigExecutor = func(action *param.ConversationConfigAction, _ TaskApprovalFunc) (string, error) {
 				label := action.Type + " " + action.Operation

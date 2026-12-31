@@ -42,8 +42,16 @@ func UserLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	keys := loginKeys(r, u.Username)
+	if wait := loginGuard.retryAfter(keys); wait > 0 {
+		logger.WarnCtx(ctx, "login locked after repeated failures", "username", u.Username, "remote", r.RemoteAddr)
+		writeLoginLocked(w, wait)
+		return
+	}
+
 	user, err := db.GetUserByUsername(u.Username)
 	if err != nil {
+		loginGuard.fail(keys)
 		logger.ErrorCtx(ctx, "login error", "reason", "user not found", "username", u.Username, "err", err)
 		utils.Failure(ctx, w, r, param.CodeLoginFail, param.MsgLoginFail, nil)
 		return
@@ -51,10 +59,13 @@ func UserLogin(w http.ResponseWriter, r *http.Request) {
 
 	passwordOk, isLegacyHash := db.VerifyPassword(u.Password, user.Password)
 	if !passwordOk {
+		loginGuard.fail(keys)
 		logger.ErrorCtx(ctx, "login error", "reason", "wrong password", "username", u.Username)
 		utils.Failure(ctx, w, r, param.CodeLoginFail, param.MsgLoginFail, nil)
 		return
 	}
+
+	loginGuard.succeed(keys)
 
 	if isLegacyHash {
 		if err := db.UpdateUserPassword(user.ID, u.Password); err != nil {

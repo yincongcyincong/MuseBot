@@ -332,6 +332,7 @@ type ContextState struct {
 	RecordID        int64
 	SkipCheck       bool
 	UseRecord       bool
+	External        bool
 }
 
 type DocInfo struct {

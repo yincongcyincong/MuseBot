@@ -397,9 +397,9 @@ the MuseBotAdmin management platform. Both restart automatically if they crash.
 
 The examples [publish both ports on the host’s loopback address](https://docs.docker.com/engine/network/port-publishing/). The admin console controls bot settings and MCP services. Keep port `18080` off the public internet.
 
-- **First login** — Open the [admin console](http://127.0.0.1:18080) on the Docker host. Sign in with username `admin` and password `admin`. Set a strong, unique password immediately when prompted.
+- **First login** — Open the [admin console](http://127.0.0.1:18080) on the Docker host. Sign in with username `admin` and password `admin`. Set a strong, unique password immediately when prompted. After 5 failed sign-ins from one IP, or 20 for one username, that IP or username is locked for 15 minutes.
 - **Remote access** — Run `ssh -N -L 127.0.0.1:18080:127.0.0.1:18080 user@server` on your computer, replacing `user@server` with your SSH username and server address. Keep the tunnel open and use the same link in your local browser. If you use a reverse proxy, require HTTPS and additional authentication.
-- **Public webhooks** — Use an HTTPS reverse proxy on the host to forward only the required callback paths to `127.0.0.1:36060`. Keep the rest of the service, including the configuration API, private.
+- **Public webhooks** — Use an HTTPS reverse proxy on the host to forward only the required callback paths to `127.0.0.1:36060`. Keep the rest of the service, including the configuration API, private. Webhook runs never count as an admin, so they cannot use `shell`, `bot_config` or Playwright's `browser_run_code`.
 - **OpenAI-compatible API** — With `openai_api_keys` set, OpenAI SDKs can call `/v1/chat/completions`. Forward only `/v1/` when exposing it. See the [guide](static/doc/openai_api.md).
 - **Existing installations** — Restrict external access first, then recreate the container with the updated port mappings. Keep your existing `/app/data` mount and environment variables to avoid starting with an empty database. If you still use the default password, change it immediately and check for unfamiliar MCP services.
 

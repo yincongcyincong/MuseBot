@@ -27,7 +27,7 @@ export ADMIN_USER_IDS=123456,654321
 ./MuseBot -admin_user_ids=123456,654321
 ```
 
-Only users in `admin_user_ids` can run the built-in `shell` and `bot_config` tools. With no admins, or with `0` in the list, both tools are off for everyone. The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, and the file root cannot be changed at runtime because they define the process security boundary.
+Only users in `admin_user_ids` can run the built-in `shell` and `bot_config` tools. With no admins, or with `0` in the list, both tools are off for everyone. The same rule covers MCP tools that run code on the bot host, such as Playwright's `browser_run_code`. Webhook-triggered runs never count as an admin. The planner rejects empty admin lists and redacts sensitive values when queried. Bot name, HTTP host, database type, database connection, the command allowlist, and the file root cannot be changed at runtime because they define the process security boundary.
 
 ### Self-check
 
