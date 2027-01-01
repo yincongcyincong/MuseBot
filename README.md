@@ -418,6 +418,7 @@ The built-in `web_search` tool returns up to eight results with titles, source U
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Required `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Required `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (Google results) | Required `SEARCHAPI_API_KEY` |
+| `serpapi` | [SerpApi](https://serpapi.com/google-light-api) (Google results) | Required `SERPAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Required `TINYFISH_API_KEY` |
 | `contextdev` | [Context.dev](https://docs.context.dev/search/overview) (web search) | Required `CONTEXT_DEV_API_KEY` |
 | `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | Required `OLOSTEP_API_KEY` |

@@ -341,6 +341,7 @@ docker pull crpi-i1dsvpjijxpgjgbv.cn-hangzhou.personal.cr.aliyuncs.com/jackyin08
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | Обязательный `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | Обязательный `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google) (результаты Google) | Обязательный `SEARCHAPI_API_KEY` |
+| `serpapi` | [SerpApi](https://serpapi.com/google-light-api) (результаты Google) | Обязательный `SERPAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | Обязательный `TINYFISH_API_KEY` |
 | `contextdev` | [Context.dev](https://docs.context.dev/search/overview) (веб-поиск) | Обязательный `CONTEXT_DEV_API_KEY` |
 | `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | Обязательный `OLOSTEP_API_KEY` |

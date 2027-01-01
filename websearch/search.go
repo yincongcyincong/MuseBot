@@ -46,6 +46,7 @@ var providers = map[string]provider{
 	"keenable":   keenable.search,
 	"sofya":      sofya.search,
 	"searchapi":  searchAPI.search,
+	"serpapi":    serpAPI.search,
 	"tinyfish":   tinyFish.search,
 	"contextdev": contextDev.search,
 	"olostep":    olostep.search,

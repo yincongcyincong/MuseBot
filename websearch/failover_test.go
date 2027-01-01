@@ -3,6 +3,8 @@ package websearch
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -49,6 +51,24 @@ func TestSearchFailsOverInOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, output, "https://example.org/olostep")
 	require.Equal(t, []string{"tinyfish", "olostep"}, *calls)
+}
+
+func TestSearchFallsBackWhenSerpAPIHasNoResults(t *testing.T) {
+	t.Setenv("SERPAPI_API_KEY", "local-test")
+	useSearchTransport(t, func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(`{"error":"Google Light hasn't returned any results for this query."}`)),
+		}, nil
+	})
+	calls := stubProviders(t, map[string]provider{
+		"serpapi": serpAPI.search,
+		"default": succeeding("https://example.org/default"),
+	})
+	output, err := Search(t.Context(), "serpapi,default", Request{Query: "go"})
+	require.NoError(t, err)
+	require.Contains(t, output, "https://example.org/default")
+	require.Equal(t, []string{"serpapi", "default"}, *calls)
 }
 
 func TestSearchReportsEveryFailure(t *testing.T) {
