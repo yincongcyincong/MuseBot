@@ -14,6 +14,7 @@ import (
 type httpProvider struct {
 	name        string
 	bearerEnv   string
+	secretURL   bool
 	build       func(context.Context, string) (*http.Request, error)
 	decode      func([]byte) ([]Result, error)
 	statusError func(*http.Request, int, []byte) error
@@ -27,6 +28,10 @@ var searchHTTPClient = &http.Client{
 		}
 		return nil
 	},
+}
+
+var noRedirectSearchHTTPClient = &http.Client{
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
 func postJSON(ctx context.Context, endpoint string, payload any) (*http.Request, error) {
@@ -59,9 +64,13 @@ func (p httpProvider) search(ctx context.Context, input Request) ([]Result, erro
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "MuseBot/"+p.name+"Search")
-	resp, err := searchHTTPClient.Do(req)
+	client := searchHTTPClient
+	if p.secretURL {
+		client = noRedirectSearchHTTPClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, p.requestError(ctx, "request", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
@@ -69,7 +78,7 @@ func (p httpProvider) search(ctx context.Context, input Request) ([]Result, erro
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, p.requestError(ctx, "response read", err)
 	}
 	if len(data) > maxBytes {
 		return nil, fmt.Errorf("%s search response exceeds %d bytes", p.name, maxBytes)
@@ -82,4 +91,14 @@ func (p httpProvider) search(ctx context.Context, input Request) ([]Result, erro
 		return nil, fmt.Errorf("decode %s search results: %w", p.name, err)
 	}
 	return apiResults(p.name, items)
+}
+
+func (p httpProvider) requestError(ctx context.Context, action string, err error) error {
+	if !p.secretURL {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fmt.Errorf("%s search %s failed", p.name, action)
 }

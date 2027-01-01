@@ -383,6 +383,7 @@ docker run -d -v musebot-data:/app/data \
 | `specstream` | [SpecStream](https://specstream.ai/search-api) | 必填 `SPECSTREAM_API_KEY` |
 | `sofya` | [Sofya](https://sofya.co/docs) | 必填 `SOFYA_API_KEY` |
 | `searchapi` | [SearchApi](https://www.searchapi.io/docs/google)（Google 搜索结果） | 必填 `SEARCHAPI_API_KEY` |
+| `serpapi` | [SerpApi](https://serpapi.com/google-light-api)（Google 搜索结果） | 必填 `SERPAPI_API_KEY` |
 | `tinyfish` | [TinyFish Search](https://docs.tinyfish.ai/tinysearch/api/search) | 必填 `TINYFISH_API_KEY` |
 | `contextdev` | [Context.dev](https://docs.context.dev/search/overview)（网页搜索） | 必填 `CONTEXT_DEV_API_KEY` |
 | `olostep` | [Olostep Search](https://docs.olostep.com/features/search) | 必填 `OLOSTEP_API_KEY` |

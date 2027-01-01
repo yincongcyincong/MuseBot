@@ -3,10 +3,14 @@ package websearch
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
 )
@@ -32,6 +36,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 		{"keenable", "KEENABLE_API_KEY", `{"results":[` + item + `]}`},
 		{"specstream", "SPECSTREAM_API_KEY", `{"data":{"sources":[` + item + `]}}`},
 		{"searchapi", "SEARCHAPI_API_KEY", `{"organic_results":[{"link":"https://example.org","title":"result","snippet":"text"}]}`},
+		{"serpapi", "SERPAPI_API_KEY", `{"organic_results":[{"link":"https://example.org","title":"result","snippet":"text"}]}`},
 		{"tinyfish", "TINYFISH_API_KEY", `{"results":[` + item + `]}`},
 		{"contextdev", "CONTEXT_DEV_API_KEY", `{"results":[` + item + `]}`},
 		{"olostep", "OLOSTEP_API_KEY", `{"result":{"links":[` + item + `]}}`},
@@ -67,6 +72,7 @@ func TestSearchHTTPResponseBoundary(t *testing.T) {
 
 func TestSearchRejectsBeforeTransport(t *testing.T) {
 	t.Setenv("OUTCRAWL_API_KEY", "  ")
+	t.Setenv("SERPAPI_API_KEY", " ")
 	t.Setenv("TINYFISH_API_KEY", " ")
 	t.Setenv("CONTEXT_DEV_API_KEY", " ")
 	t.Setenv("OLOSTEP_API_KEY", " ")
@@ -78,6 +84,7 @@ func TestSearchRejectsBeforeTransport(t *testing.T) {
 		{"disabled", "example", "disabled"},
 		{"unknown", "example", "unknown"},
 		{"outcrawl", "example", "OUTCRAWL_API_KEY"},
+		{"serpapi", "example", "SERPAPI_API_KEY"},
 		{"tinyfish", "example", "TINYFISH_API_KEY"},
 		{"contextdev", "example", "CONTEXT_DEV_API_KEY"},
 		{"olostep", "example", "OLOSTEP_API_KEY"},
@@ -91,6 +98,7 @@ func TestSearchRejectsBeforeTransport(t *testing.T) {
 }
 
 func TestSearchHTTPRedirects(t *testing.T) {
+	t.Setenv("SERPAPI_API_KEY", "local-test")
 	t.Setenv("TINYFISH_API_KEY", "local-test")
 	t.Setenv("KEENABLE_API_KEY", "local-test")
 	for _, tc := range []struct {
@@ -104,6 +112,7 @@ func TestSearchHTTPRedirects(t *testing.T) {
 		{"downgrade", "tinyfish", "http://api.search.tinyfish.ai/next", 1, false},
 		{"redirect limit", "tinyfish", "/loop", 10, false},
 		{"other provider", "keenable", "https://other.example/next", 1, false},
+		{"query key same origin", "serpapi", "/next", 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			requests := 0
@@ -113,7 +122,9 @@ func TestSearchHTTPRedirects(t *testing.T) {
 					defer r.Body.Close()
 				}
 				require.LessOrEqual(t, requests, tc.requests)
-				require.Equal(t, "local-test", r.Header.Get("X-API-Key"))
+				if tc.provider != "serpapi" {
+					require.Equal(t, "local-test", r.Header.Get("X-API-Key"))
+				}
 				if r.URL.Path == "/next" {
 					return &http.Response{
 						StatusCode: http.StatusOK,
@@ -136,6 +147,30 @@ func TestSearchHTTPRedirects(t *testing.T) {
 			require.Empty(t, output)
 			require.ErrorContains(t, err, "redirect refused")
 			require.NotContains(t, err.Error(), "private response")
+		})
+	}
+}
+
+func TestSerpAPISearchRedactsTransportErrors(t *testing.T) {
+	const key = "serpapi-test-key+&"
+	t.Setenv("SERPAPI_API_KEY", key)
+	for _, stage := range []string{"request", "response read"} {
+		t.Run(stage, func(t *testing.T) {
+			useSearchTransport(t, func(r *http.Request) (*http.Response, error) {
+				err := fmt.Errorf("failed to fetch %s using key %s", r.URL, key)
+				if stage == "request" {
+					return nil, err
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(iotest.ErrReader(err))}, nil
+			})
+			output, err := Search(t.Context(), "serpapi", Request{Query: "go"})
+			require.Empty(t, output)
+			require.Error(t, err)
+			require.NotContains(t, err.Error(), "serpapi.com/search.json")
+			require.NotContains(t, err.Error(), key)
+			require.NotContains(t, err.Error(), url.QueryEscape(key))
+			require.Nil(t, errors.Unwrap(err))
+			require.ErrorContains(t, err, "SerpApi search "+stage+" failed")
 		})
 	}
 }
